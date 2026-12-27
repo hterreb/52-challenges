@@ -70,7 +70,7 @@ export const library: Challenge[] = [
   /* Mind */
   c('mind', 'meditate', 'Meditate', a('13 minutes', 7, 13, 'minutes'), a('5 minutes', 7, 5, 'minutes'), { checkType: 'timer', note: 'Suggest eight weeks' }),
   c('mind', 'pray', 'Pray', a('At a set time each day'), a('One short prayer'), { topics: ['prayer'] }),
-  c('mind', 'gratitude', 'Gratitude journal', a('Three good things'), a('One good thing'), { checkType: 'write', note: 'Weekly after week 1' }),
+  c('mind', 'gratitude', 'Gratitude journal', a('Three good things'), a('One good thing'), { checkType: 'write', note: 'One day a week after week 1' }),
   c('mind', 'breathing', 'Breathing break', a('5 minutes', 7, 5, 'minutes'), a('1 minute', 7, 1, 'minutes'), { checkType: 'timer' }),
   c('mind', 'journal', 'Journal', a('One page'), a('Three lines'), { title: 'Write a journal', checkType: 'write' }),
   c('mind', 'read', 'Read', a('20 minutes', 7, 20, 'minutes'), a('Five pages'), { checkType: 'timer' }),

@@ -26,7 +26,7 @@ function specRows() {
             days: Number(days),
             check: /\bCheck\b/.test(notes),
             food: /\bFood\b/.test(notes),
-            note: notes.replace(/\b(Check|Food)\b,?/g, '').trim() || undefined,
+            note: notes.replace(/\b(Check|Food)\b,?|\*\*\[D\d+\]\*\*/g, '').trim() || undefined,
           }
         })
     })
