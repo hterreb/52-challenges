@@ -1,7 +1,7 @@
 # Deploy
 
 > summary: How a person deploys 52 Chaser to Cloudflare: D1 database, migrations, VAPID keys, secrets, and what the server stores and for how long.
-> Nothing is deployed automatically.
+> The app runs at `52.chaser.page`. Nothing is deployed automatically.
 
 ## Steps
 
@@ -12,17 +12,19 @@ Use Node 24. Run all commands in the repository folder.
 3. Create the database: `npx wrangler d1 create 52-challenges`.
 4. Put the ID that the command prints into `database_id` in `wrangler.jsonc`.
 5. Create the tables: `npx wrangler d1 migrations apply 52-challenges --remote`.
-6. Build and deploy: `npm run build`, then `npx wrangler deploy`.
+6. Build and deploy: `npm run build`, then `npx wrangler deploy`. The first deploy also connects `52.chaser.page` (`routes` in `wrangler.jsonc`). The domain must be in the same Cloudflare account.
 7. Create the push keys: `node scripts/vapid-keys.mjs`. Do not save the output in the repository.
 8. Set the three secrets. Each command asks for the value:
    - `npx wrangler secret put VAPID_PUBLIC_KEY`
    - `npx wrangler secret put VAPID_PRIVATE_KEY`
    - `npx wrangler secret put VAPID_SUBJECT` (a `mailto:` address or an `https:` URL that the push services can contact)
-9. Check: open `/api/health` and `/api/push-key` on the deployed address.
+9. Check: open `/api/health` and `/api/push-key` on `https://52.chaser.page`.
 
 Without the secrets, the app works and reminders answer “not set up”.
 
 For local development, copy `.dev.vars.example` to `.dev.vars`, fill it in, and run `npx wrangler d1 migrations apply 52-challenges --local`.
+
+Steps 1 to 6 were done on 28 December 2026. For an update, repeat step 6. If there is a new file in `worker/migrations`, do step 5 first.
 
 ## Private sync
 

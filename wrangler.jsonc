@@ -3,16 +3,19 @@
   "name": "52-challenges",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  // The only address (D16). The data on a phone belongs to it, so there is no second one on workers.dev.
+  "routes": [{ "pattern": "52.chaser.page", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  // Placeholder ID: put the real one in before the first deploy. Local development does not need it.
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "52-challenges",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "2be13a38-bc4d-463a-ba7d-c7a767274e8f",
       "migrations_dir": "worker/migrations"
     }
   ],
