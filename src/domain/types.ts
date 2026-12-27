@@ -212,12 +212,38 @@ export interface Change {
   record: Synced
 }
 
+/**
+ * off: the server has sync switched off. stale: the server sent an older copy. deleted: the copy
+ * on the server is gone. unreadable: the copy cannot be decrypted or is not valid.
+ */
+export type SyncProblem = 'off' | 'unreachable' | 'stale' | 'deleted' | 'unreadable' | 'tooLarge'
+
 /** Stays on this device: never in a backup, never in sync. */
 export interface DeviceSettings {
   theme: 'system' | 'light' | 'dark'
-  reminders: { on: boolean; asked: boolean; showNames: boolean }
+  reminders: {
+    on: boolean
+    asked: boolean
+    showNames: boolean
+    /** The entry on the reminder server. `sent` is what was last sent, at `at`. */
+    server?: { id: string; secret: string; sent: string; at: Instant }
+    problem?: 'notSetUp' | 'unreachable'
+  }
   usageConsent?: boolean
-  sync?: { consentAt: Instant; code: string; lastSyncAt?: Instant }
+  /** Counts not yet sent, and the once-only counters this phone has counted (D13). */
+  usage?: { queue: Record<string, number>; once: string[] }
+  sync?: {
+    consentAt: Instant
+    code: string
+    lastSyncAt?: Instant
+    /** Newest server version seen. An older one is refused. */
+    version?: number
+    /** Hash of the data last synced. */
+    synced?: string
+    /** There are changes that still have to be sent. */
+    pending?: boolean
+    problem?: SyncProblem
+  }
   installSkipped?: boolean
   lastBackupAt?: Instant
 }
