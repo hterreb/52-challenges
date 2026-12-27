@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { CardView, LocalDate } from '../../domain/types'
 import { useNav } from '../../nav'
-import { Button, Field, NumberStepper, TextArea } from '../../ui'
+import { useAppState } from '../../store'
+import { Button, ChipGroup, Field, NumberStepper, TextArea } from '../../ui'
 import { PersonSuggestion } from '../people'
 import { useActions, type Entry } from './actions'
 import { Timer } from './Timer'
@@ -17,6 +18,7 @@ export function CheckInControls({ card, date }: { card: CardView; date: LocalDat
   const [person, setPerson] = useState('')
   const [notReached, setNotReached] = useState(false)
   const counted = checkType === 'atLeast' || checkType === 'atMost'
+  const names = [...new Set(useAppState()?.people.map((p) => p.name))].sort().map((name) => ({ value: name, label: name }))
 
   const done = async (day: LocalDate, entry: Entry) => {
     const outcome = await checkIn(card, day, entry)
@@ -63,9 +65,11 @@ export function CheckInControls({ card, date }: { card: CardView; date: LocalDat
   if (checkType === 'person') {
     return (
       <div className="ui-stackv">
-        <PersonSuggestion challengeId={card.challenge.id} onPick={setPerson} />
-        <Field label="Who was it?" hint="You can leave this empty." value={person} onChange={(e) => setPerson(e.target.value)} />
+        {names.length > 0 && <ChipGroup legend="Your people" hideLegend options={names} value={person} onChange={setPerson} />}
+        <Field label="Who was it? (you can leave this empty)" value={person} onChange={(e) => setPerson(e.target.value)} />
         {button({ person: person.trim() || undefined })}
+        {/* Under the button, so that checking in stays one tap. */}
+        <PersonSuggestion challengeId={card.challenge.id} onPick={setPerson} />
       </div>
     )
   }

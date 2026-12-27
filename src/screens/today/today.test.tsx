@@ -184,7 +184,18 @@ describe('check-in types', () => {
   it('person: takes a name', async () => {
     await take('lib:friend')
     render(<App />)
-    fireEvent.change(await screen.findByLabelText('Who was it?'), { target: { value: ' Sam ' } })
+    fireEvent.change(await screen.findByLabelText(/Who was it/), { target: { value: ' Sam ' } })
+    await press('Done for today')
+    await says('With Sam')
+  })
+})
+
+describe('people', () => {
+  it('offers the names from the people list', async () => {
+    await ok({ type: 'savePerson', person: { name: 'Sam', kind: 'friend' } })
+    await take('lib:friend')
+    render(<App />)
+    fireEvent.click(await screen.findByRole('radio', { name: 'Sam' }))
     await press('Done for today')
     await says('With Sam')
   })

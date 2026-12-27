@@ -14,8 +14,6 @@ import './today.css'
 export { CardSheet } from './CardSheet'
 export { KeptChecks } from './KeptChecks'
 
-const OUTINGS = ['lib:book-outing', 'lib:go-on-outing']
-
 /** What is said under the front card: the check-in, or why there is none. */
 function TodayActions({ card, today, closed, close }: {
   card: CardView
@@ -234,8 +232,8 @@ export function TodayScreen({ today }: { today: TodayView }) {
       ) : (
         front && (
           <>
-            {OUTINGS.includes(front.challenge.id) && <OutingHint challengeId={front.challenge.id} />}
             <TodayActions key={front.runId} card={front} today={today} closed={closed} close={close} />
+            <OutingHint challengeId={front.challenge.id} />
             {front.challenge.safety === 'smoking' && <p className="ui-quiet td-say">{safetyChecks.smoking.limits[0]}</p>}
           </>
         )

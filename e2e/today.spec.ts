@@ -180,3 +180,15 @@ test('a paused card says when it comes back', async ({ page }) => {
   await page.getByRole('button', { name: 'Come back early' }).click()
   await expect(page.getByRole('button', { name: 'Done for today' })).toBeVisible()
 })
+
+test('people from the list can be picked without scrolling', async ({ page }) => {
+  await open(page, ['lib:friend'], at(1), (state) => {
+    state.people.push({ id: 'person:a', updatedAt: 1, name: 'Sam', kind: 'friend' })
+    state.people.push({ id: 'person:b', updatedAt: 1, name: 'Alex', kind: 'friend' })
+  })
+  await expect(page.getByRole('radio', { name: 'Sam' })).toBeAttached()
+  await shot(page, 'people')
+  await reachable(page, 'Done for today')
+  await accessible(page)
+  await noSidewaysScroll(page)
+})
