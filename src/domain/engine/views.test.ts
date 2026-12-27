@@ -253,3 +253,25 @@ describe('people and outings', () => {
     expect(engine.todayView(sim.state, at(START)).mode).toBe('choose')
   })
 })
+
+describe('what a filled week of the year holds', () => {
+  it('names each card with its days, and only closed weeks have a result', () => {
+    const sim = new Sim()
+    const walk = sim.take('walk')
+    sim.check(walk, 1, 2)
+    sim.on(addDays(sim.week!.startedOn, 7))
+    sim.review()
+    const [first, second] = sim.year().details
+    expect(sim.year().details).toHaveLength(2)
+    expect(first).toMatchObject({ from: START, cards: [{ runId: walk, count: 2, needed: 7, result: 'short' }] })
+    expect(second.cards[0]).toMatchObject({ count: 0, result: undefined })
+  })
+
+  it('marks the cell of a pause', () => {
+    const sim = new Sim()
+    sim.take('walk')
+    sim.day(2).ok({ type: 'startPause', kind: 'health', from: day(2) })
+    sim.day(9)
+    expect(sim.year().details[1]).toEqual({ from: day(2), pause: 'health', cards: [] })
+  })
+})

@@ -364,9 +364,20 @@ export interface YearCell {
   suit?: Suit
 }
 
+/** What happened in one filled cell of the year. */
+export interface YearDetail {
+  /** First day of the week, or of the seven paused days. */
+  from: LocalDate
+  pause?: Pause['kind']
+  /** The cards of that week, newest first. Empty for a pause. */
+  cards: { runId: string; title: string; suit: Suit; amount: string; count: number; needed: number; result?: WeekResult }[]
+}
+
 export interface YearView {
   /** Always 52. */
   cells: YearCell[]
+  /** One for each filled cell, at the same index as in `cells`. */
+  details: YearDetail[]
   /** Position in the year, 1 to 52. */
   position: number
   /** Which year this is, from 1. */

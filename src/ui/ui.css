@@ -422,6 +422,21 @@ button:disabled {
   grid-template-columns: repeat(13, minmax(0, 1fr));
   gap: var(--space-1);
 }
+.ui-year--tap {
+  gap: 0 2px;
+}
+/* 13 in a row on a phone leaves no 48 px of width, so the height makes up for it. */
+.ui-year--tap button {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--size-touch);
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+}
+.ui-year--tap button[aria-pressed='true'] { border-bottom-color: var(--ink); }
 .ui-mini {
   display: block;
   width: 100%;
