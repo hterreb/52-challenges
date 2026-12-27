@@ -60,12 +60,14 @@ it('starts on a later day within the next two weeks', async () => {
   expect(screen.getByText(/It starts on .*nothing to check in/)).toBeTruthy()
 })
 
-it('asks iPhone Safari to install first, and remembers “look around”', async () => {
+it('offers iPhone Safari to install, says the data is not shared, and remembers “carry on”', async () => {
   agent(SAFARI)
   const first = render(<App />)
-  await title('Install it first')
+  await title('Add it to your Home Screen?')
+  expect(screen.getByText(/works fully in Safari/)).toBeTruthy()
+  expect(screen.getByText(/starts empty, because it doesn’t share data with Safari/)).toBeTruthy()
   expect(screen.getByText('Tap Share')).toBeTruthy()
-  await tap('Look around in Safari first')
+  await tap('Carry on in Safari')
   await title('Are you 18 or over?')
   await waitFor(async () => expect((await loadDevice()).installSkipped).toBe(true))
   first.unmount()
@@ -76,7 +78,7 @@ it('asks iPhone Safari to install first, and remembers “look around”', async
 it('tells other iPhone browsers to open the page in Safari', async () => {
   agent(CHROME)
   render(<App />)
-  await title('Install it first')
+  await title('Add it to your Home Screen?')
   expect(screen.getByText(/open this page in Safari/)).toBeTruthy()
 })
 

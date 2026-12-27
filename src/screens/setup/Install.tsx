@@ -1,4 +1,7 @@
-/** iPhone and iPad in a browser tab: the installed app has separate storage, so install comes first. */
+/**
+ * iPhone and iPad in a browser tab (D42). The app works fully here. Installing is an offer, and the
+ * installed app has its own storage, so someone with data gets help to take it along.
+ */
 import type { ReactNode } from 'react'
 import { APP_NAME } from '../../config'
 import { Button, Screen } from '../../ui'
@@ -16,6 +19,7 @@ const add = picture(
     <path d="M16 10v12M10 16h12" />
   </>,
 )
+const file = picture(<path d="M8 3h11l6 6v20H8zM19 3v6h6M16 14v10m0 0-4-4m4 4 4-4" />)
 const open = <img className="su-picture" src="/favicon.svg" alt="" />
 
 function Step({ picture, title, children }: { picture: ReactNode; title: string; children: ReactNode }) {
@@ -29,34 +33,71 @@ function Step({ picture, title, children }: { picture: ReactNode; title: string;
   )
 }
 
+const addSteps = (
+  <>
+    <Step picture={share} title="Tap Share">
+      in Safari’s bar
+    </Step>
+    <Step picture={add} title="Choose Add to Home Screen">
+      then tap Add
+    </Step>
+  </>
+)
+
 export function InstallScreen({ safari, onSkip }: { safari: boolean; onSkip: () => void }) {
   return (
-    <Screen title="Install it first">
+    <Screen title="Add it to your Home Screen?">
       <p>
-        Your card is saved in the installed app, not in {safari ? 'Safari' : 'this browser'}. If you start here, you’d lose your first week.
+        {APP_NAME} works fully in {safari ? 'Safari' : 'this browser'}. On your Home Screen it also opens like any app
+        and can send reminders.
+      </p>
+      <p>
+        The installed app starts empty, because it doesn’t share data with {safari ? 'Safari' : 'this browser'}. It’s
+        easiest to choose now. You can still move later with a backup file.
       </p>
       {!safari && (
         <>
-          <p>To install {APP_NAME}, open this page in Safari. Copy this address, open Safari and paste it in the bar.</p>
+          <p>To install it, open this page in Safari. Copy this address, open Safari and paste it in the bar.</p>
           <p className="su-address">{location.origin}</p>
           <p>Then, in Safari:</p>
         </>
       )}
       <ol className="su-steps">
-        <Step picture={share} title="Tap Share">
-          in Safari’s bar
-        </Step>
-        <Step picture={add} title="Choose Add to Home Screen">
-          then tap Add
-        </Step>
+        {addSteps}
         <Step picture={open} title="Open it from your Home Screen">
-          and pick your first card
+          and start there
         </Step>
       </ol>
       <div className="ui-grow" />
-      <Button variant="quiet" onClick={onSkip}>
-        {safari ? 'Look around in Safari first' : 'Look around here first'}
-      </Button>
+      <Button onClick={onSkip}>{safari ? 'Carry on in Safari' : 'Carry on here'}</Button>
     </Screen>
+  )
+}
+
+/** For someone who already has data in the browser: how to take it to the installed app. */
+export function MoveToApp({ safari }: { safari: boolean }) {
+  return (
+    <section className="ui-stackv" aria-labelledby="su-move">
+      <h3 id="su-move">Move to your Home Screen</h3>
+      <p>
+        The installed app starts empty, because it doesn’t share data with {safari ? 'Safari' : 'this browser'}. A
+        backup file takes yours along:
+      </p>
+      <ol className="su-steps">
+        <Step picture={file} title="Save a backup">
+          with the button above, and keep the file on this phone
+        </Step>
+        {!safari && (
+          <Step picture={share} title="Open this page in Safari">
+            at <span className="su-address">{location.origin}</span>
+          </Step>
+        )}
+        {addSteps}
+        <Step picture={open} title="Open it from your Home Screen">
+          answer the first question, then tap Load a backup under “Used the app before?”
+        </Step>
+      </ol>
+      <p>From then on, use the installed app. What you do here doesn’t reach it.</p>
+    </section>
   )
 }
