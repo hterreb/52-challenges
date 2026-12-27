@@ -2,7 +2,7 @@
 
 > summary: Rules that were settled after the first draft of the spec, with the reason for each.
 > They win over `product-requirements.md` and `design-guide.html` where those are unclear.
-> IDs (D1 to D50) are stable. Code comments and tests refer to them.
+> IDs (D1 to D51) are stable. Code comments and tests refer to them.
 > D22 to D50 come from the spec audit on 28 December 2026. Where they differ from D1 to D21, they win.
 > Replaced: D1 and D2 in full, the 28-day count in D7 (see D31), and the noon limit in D10 (see D47). All others still apply.
 
@@ -23,7 +23,7 @@
 | D13 | Usage counts are off until the person agrees. They are plain counters with no ID, names or text. An own challenge is counted as “own”. | Privacy section of the spec. |
 | D14 | Private sync is off by default, asks for explicit consent, and encrypts on the phone. It must not be switched on in production before a legal review. | Privacy section of the spec. |
 | D15 | Cards are built as HTML text with SVG shapes, sized in rem. | Text in the sample SVG cards does not wrap at 200%. |
-| D16 | The name “52 Challenges” is a working title. It is one constant in `src/config.ts`. | It will change. |
+| D16 | The name is “52 Chaser”. The tagline is “Start one small challenge a week. Keep the ones that suit you.” Both are constants in `src/config.ts`. They replace the working title “52 Challenges”. The address is `52.chaser.page`. The repository, the package, the Cloudflare names and the calendar IDs keep `52-challenges`. | The number 52 is the core of the idea, and the address spells the name. The old name was already used for card games and is close to many savings apps. |
 | D17 | “Hide food challenges” hides every challenge about eating. “Only one food challenge at a time” applies only to those marked **Food** in the library. | They are two different rules. |
 | D18 | “Later” in the spec (a shared week with a friend, more languages, app store versions) is not part of this build. | The spec does not define it. |
 | D19 | The alcohol warning shows on days 1 to 3 of every alcohol week, not only the first. | It is the safer reading of the spec. |
@@ -58,12 +58,13 @@
 | D48 | A week closes only when its review is answered. Boons, good weeks and badges (the comeback badge too) are given at that moment, never before. A boon needs all seven check-ins (D50). A covered week is a good week without a boon, as before. The habit question is part of the review, so no card is kept without an answer. | A reward stands for a finished week that the person has looked at. |
 | D49 | After week 52 the app plans the next 52 weeks in the same way. Cards that are saved for later and cards the person has not had yet come first. Running cards, good weeks, boons and badges carry on. | A new year is not a new start from zero. |
 | D50 | Every card needs seven check-ins a week, one for each day. A card with fewer than seven active days fills the other days with a rest day, which is a check-in too. A workout card needs four workouts and three rest days. On all other cards it is called a “day off”. A week is full when all seven days are checked in and enough of them are active. There are never more rest days than seven minus the active days. A fifth workout fills its day but earns nothing extra. While rest days are left, the second button says “Rest day” or “Day off” instead of “Not today”. A rest day can be checked in at any time of the day. Boons cover active days only, because a rest day can still be checked in later (D47). A paused day counts as a day off, so a paused week can still reach its goal (D28). Every card shows seven shapes, and a rest day has its own shape. | One rule for every card, and rest is part of the plan. |
+| D51 | The logo is Corner card: a tilted white card with 52 and the four suits. Below 48 pixels it shows only the number. The look is Fresh deck: ink (`#1D2147`) and a pattern of the four suits. It is used for the icon, the splash screen, the website, store pictures and print. The app itself keeps its green table. | It says cards and 52 straight away, and it needs no new colour. |
 
 ## Open, and only a person can close them
 
 1. A clinician reviews the safety wording and the support contacts. They also decide if the alcohol warning should last longer than days 1 to 3, because withdrawal can last up to 7 days.
 2. Five people try the card and boon screens.
 3. A small group tests on real iPhones and Android phones.
-4. The final name, the domain and the trademark check.
+4. The trademark check for “52 Chaser” (D16) and the logo (D51).
 5. A legal review of sync and of the privacy text.
 6. The launch countries, and how the app makes money.

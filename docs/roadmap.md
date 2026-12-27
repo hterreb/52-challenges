@@ -1,6 +1,6 @@
 # Roadmap
 
-> summary: The build plan for 52 Challenges: waves of parallel tasks, what each task delivers, and which spec feature it covers.
+> summary: The build plan for 52 Chaser: waves of parallel tasks, what each task delivers, and which spec feature it covers.
 > Wave 3b holds the rule changes from the spec audit on 28 December 2026 (D22 to D50 in `decisions.md`).
 > Feature numbers are those in `product-requirements.md`. “Later” features are not included (D18).
 

@@ -4,7 +4,7 @@ import { now } from './clock'
 import { db, loadStored, replaceStored, saveDevice, TABLES } from './db'
 import { parseState } from './validate'
 
-/** Written into the file. It stays when the working title changes. */
+/** Written into the file. It stays when the name changes. */
 const APP_ID = 'fifty-two'
 /** Raise it when the data changes in a way that an older app cannot read. */
 const FORMAT = 1

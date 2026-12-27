@@ -72,7 +72,7 @@ describe('backup', () => {
     await saveDevice({ theme: 'dark', sync: { consentAt: 1, code: 'secret-code' } })
     const before = await loadStored()
     const { filename, blob } = await createBackup()
-    expect(filename).toMatch(/^52-challenges-backup-\d{4}-\d\d-\d\d\.json$/)
+    expect(filename).toMatch(/^52-chaser-backup-\d{4}-\d\d-\d\d\.json$/)
     const text = await blob.text()
     expect(text).not.toContain('secret-code')
     const json = JSON.parse(text)

@@ -185,7 +185,7 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
         <h3 id="st-about">About</h3>
         <Row name="privacy" label="Privacy" />
         <p>
-          {APP_NAME}. {APP_DESCRIPTION} The name is a working title.
+          {APP_NAME}. {APP_DESCRIPTION}
         </p>
         <p className="ui-quiet">
           This app isn’t medical advice, and a clinician hasn’t reviewed its safety wording yet. Fonts: Bitter and

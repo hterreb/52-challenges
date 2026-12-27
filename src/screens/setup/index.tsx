@@ -1,5 +1,6 @@
 /** Set-up: install first on iPhone and iPad, then age, topics and start day. The first card is the next screen. */
 import { useState, type ReactNode } from 'react'
+import { APP_NAME } from '../../config'
 import { addDays, localDate } from '../../domain/engine/dates'
 import { guessCountry } from '../../domain/safety'
 import type { LocalDate, Topic } from '../../domain/types'
@@ -87,7 +88,7 @@ export function SetupFlow() {
       return screen(
         'Are you 18 or over?',
         <>
-          <p>52 Challenges gives you one small challenge a week. Some are about alcohol, smoking or fasting, so it’s for adults only.</p>
+          <p>Each week you get one small challenge. Some are about alcohol, smoking or fasting, so this app is for adults only.</p>
           <div className="ui-grow" />
           <div className="ui-stackv">
             <Button onClick={() => setStep('topics')}>Yes, I’m 18 or over</Button>
@@ -106,7 +107,7 @@ export function SetupFlow() {
       return screen(
         'Thank you for looking',
         <>
-          <p>52 Challenges is for adults, so we’ll stop here. Nothing about you has been saved.</p>
+          <p>{APP_NAME} is for adults, so we’ll stop here. Nothing about you has been saved.</p>
           <p>If there’s something you’d like to change, an adult you trust can help you find a good way to start.</p>
         </>,
       )

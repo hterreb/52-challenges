@@ -1,8 +1,8 @@
-# 52 Challenges: product requirements
+# 52 Chaser: product requirements
 
-27 December 2026. “52 Challenges” is a working title. Rules marked **[D…]** were settled after the first draft; the reasons are in `decisions.md`.
+27 December 2026. The name and the tagline are settled in **[D16]**. Rules marked **[D…]** were settled after the first draft; the reasons are in `decisions.md`.
 
-52 Challenges is an installable web app that gives you one small challenge a week, lets you keep the ones that suit you, and turns them into habits one at a time.
+52 Chaser is an installable web app that gives you one small challenge a week, lets you keep the ones that suit you, and turns them into habits one at a time.
 
 **In this document**
 
