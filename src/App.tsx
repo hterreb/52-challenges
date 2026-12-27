@@ -1,9 +1,110 @@
-import { APP_NAME } from './config'
+import { useEffect } from 'react'
+import type { TodayView } from './domain/types'
+import { NavProvider, useNav, type OpenSheet } from './nav'
+import { isTodayOpen, setIconBadge, useUpdate } from './pwa'
+import { BoonsSheet } from './screens/boons'
+import { CardsScreen } from './screens/cards'
+import { ChooseScreen, ChooseSheet, OwnSheet, WaitingScreen } from './screens/choose'
+import { RemindersSheet, SyncSheet, UsageSheet } from './screens/connect'
+import { OutingsSheet, PeopleSheet } from './screens/people'
+import { ReviewScreen } from './screens/review'
+import { PrivacySheet, SettingsSheet, StorageProblemScreen, SupportSheet } from './screens/settings'
+import { SetupFlow } from './screens/setup'
+import { TodayScreen } from './screens/today'
+import { YearScreen } from './screens/year'
+import { useDevice, useStorageProblem, useToday } from './store'
+import { BottomBar, Button, Notice } from './ui'
+
+function TodayTab({ today }: { today: TodayView }) {
+  switch (today.mode) {
+    case 'choose':
+      return <ChooseScreen />
+    case 'waiting':
+      return <WaitingScreen today={today} />
+    case 'review':
+      return <ReviewScreen today={today} />
+    default:
+      return <TodayScreen today={today} />
+  }
+}
+
+function OpenedSheet({ name, param }: OpenSheet) {
+  switch (name) {
+    case 'boons':
+      return <BoonsSheet />
+    case 'choose':
+      return <ChooseSheet challengeId={param} />
+    case 'own':
+      return <OwnSheet challengeId={param} />
+    case 'settings':
+      return <SettingsSheet />
+    case 'support':
+      return <SupportSheet />
+    case 'privacy':
+      return <PrivacySheet />
+    case 'people':
+      return <PeopleSheet />
+    case 'outings':
+      return <OutingsSheet />
+    case 'reminders':
+      return <RemindersSheet />
+    case 'sync':
+      return <SyncSheet />
+    case 'usage':
+      return <UsageSheet />
+  }
+}
+
+function UpdateNotice() {
+  const update = useUpdate()
+  if (!update.ready) return null
+  return (
+    <Notice
+      title="A new version is ready"
+      actions={[
+        <Button key="now" variant="outline" onClick={update.apply}>
+          Update now
+        </Button>,
+      ]}
+    />
+  )
+}
+
+function Main() {
+  const { tab, setTab, sheets } = useNav()
+  const today = useToday()
+  const problem = useStorageProblem()
+  const theme = useDevice()?.theme
+
+  useEffect(() => {
+    if (!theme || theme === 'system') delete document.documentElement.dataset.theme
+    else document.documentElement.dataset.theme = theme
+  }, [theme])
+  useEffect(() => {
+    if (today) setIconBadge(isTodayOpen(today))
+  }, [today])
+
+  if (problem) return <StorageProblemScreen problem={problem} />
+  if (!today) return null
+  if (today.mode === 'setup') return <SetupFlow />
+  return (
+    <>
+      <UpdateNotice />
+      {tab === 'today' && <TodayTab today={today} />}
+      {tab === 'cards' && <CardsScreen />}
+      {tab === 'year' && <YearScreen />}
+      <BottomBar current={tab} onSelect={setTab} />
+      {sheets.map((sheet, i) => (
+        <OpenedSheet key={`${i}:${sheet.name}`} {...sheet} />
+      ))}
+    </>
+  )
+}
 
 export function App() {
   return (
-    <main>
-      <h1>{APP_NAME}</h1>
-    </main>
+    <NavProvider>
+      <Main />
+    </NavProvider>
   )
 }
