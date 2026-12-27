@@ -1,0 +1,58 @@
+/** The reminder notification: what it says, showing it, and what a tap on it does. No React: the service worker uses it. */
+import { APP_NAME } from '../config'
+import { engine } from '../domain/engine'
+import type { CardView, TodayView } from '../domain/types'
+import { loadDevice, loadState } from '../store/db'
+import { setIconBadge } from './badge'
+
+const openCards = (today: TodayView): CardView[] =>
+  today.mode === 'running' ? today.cards.filter((card) => !card.doneToday && card.count < card.needed) : []
+
+/** True while something can still be done today. A waiting weekly review counts. */
+export function isTodayOpen(today: TodayView): boolean {
+  return today.mode === 'review' || openCards(today).length > 0
+}
+
+/** Lock-screen text. It names a challenge only if the person turned that on. `today` is missing if reading failed. */
+export function reminderText(today: TodayView | undefined, showNames: boolean): string {
+  if (today?.mode === 'paused' || today?.mode === 'waiting') return 'Nothing to do today.'
+  if (today?.mode === 'running') {
+    const titles = openCards(today).map((card) => card.challenge.title)
+    if (titles.length === 0) return 'Done for today.'
+    if (showNames) {
+      return `${titles.length === 1 ? 'Your card is' : 'Your cards are'} waiting: ${titles.join(', ')}.`
+    }
+  }
+  return 'Your card is waiting.'
+}
+
+/** iPhone needs a visible notification for every push, so this shows one whatever happens. */
+export async function showReminder(registration: ServiceWorkerRegistration): Promise<void> {
+  let today: TodayView | undefined
+  let showNames = false
+  try {
+    today = engine.todayView(await loadState(), new Date())
+    showNames = (await loadDevice()).reminders.showNames
+  } catch {
+    // Show the general text.
+  }
+  // `renotify` is not in the TypeScript types. It lets a new reminder be noticed although it replaces the old one.
+  const options = {
+    body: reminderText(today, showNames),
+    tag: 'reminder',
+    renotify: true,
+    icon: '/pwa-192x192.png',
+    badge: '/badge-96x96.png',
+  }
+  await registration.showNotification(APP_NAME, options)
+  if (today) await setIconBadge(isTodayOpen(today))
+}
+
+/** Focuses the open app, or opens it on Today. */
+export async function openApp(clients: {
+  matchAll(options: { type: 'window'; includeUncontrolled: true }): Promise<ReadonlyArray<{ focus(): Promise<unknown> }>>
+  openWindow(url: string): Promise<unknown>
+}): Promise<void> {
+  const [open] = await clients.matchAll({ type: 'window', includeUncontrolled: true })
+  await (open ? open.focus() : clients.openWindow('/'))
+}
