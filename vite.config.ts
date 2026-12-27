@@ -25,7 +25,7 @@ export default defineConfig({
       // src/pwa/update.ts registers the service worker itself.
       injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
-      injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'] },
+      injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2,webmanifest}'] },
       manifest: {
         id: '/',
         name: APP_NAME,
@@ -38,7 +38,6 @@ export default defineConfig({
         display: 'standalone',
         start_url: '/',
         scope: '/',
-        orientation: 'portrait',
         categories: ['lifestyle', 'health'],
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
