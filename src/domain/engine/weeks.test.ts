@@ -61,6 +61,14 @@ describe('the shared week (D1)', () => {
     expect(sim.card(walk).count).toBe(0)
   })
 
+  it('says when a card taken now would start', () => {
+    const sim = new Sim({ startOn: day(3) })
+    expect(sim.view().newCardStartsOn).toBe(day(3))
+    sim.day(3).take('walk')
+    expect(sim.view().newCardStartsOn).toBe(day(3)) // Day 1 joins the open week.
+    expect(sim.day(5).view().newCardStartsOn).toBe(day(10))
+  })
+
   it('opens the review on day 7 only when every card has its goal', () => {
     const sim = new Sim()
     const walk = sim.take('walk')

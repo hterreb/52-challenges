@@ -209,6 +209,7 @@ export function todayView(m: Model, after: (results: RunWeek[]) => Model): Today
     boons: m.balance,
     pause: pause && { pause, day: daysBetween(pause.from, today) + 1 },
     review: mode === 'review' ? reviewView(m, after) : undefined,
+    newCardStartsOn: m.newCardStart(),
     canAddCard: mode !== 'setup' && active.length < MAX_ACTIVE && toAdd === 0,
     goodWeeksToAdd: active.length < MAX_ACTIVE && toAdd > 0 ? toAdd : undefined,
     keptDue:

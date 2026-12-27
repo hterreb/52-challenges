@@ -1,0 +1,80 @@
+.ch-step {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  outline: 0;
+}
+.ch-step > * { flex-shrink: 0; }
+/* The choices lie on the top of the card. */
+.ch-preview .ui-strip { border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.ch-preview .ui-group {
+  position: relative;
+  margin-top: -1.25rem;
+}
+.ch-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.ch-row .ui-button {
+  width: auto;
+  flex: 1 1 auto;
+}
+.ch-check-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ch-check-head h3 { min-width: 0; }
+.ch-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: var(--space-1);
+}
+.ch-box {
+  display: grid;
+  gap: var(--space-2);
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) 1rem;
+}
+.ch-box a,
+.ch-support a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch);
+  font-weight: 700;
+}
+.ch-support {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.ch-support li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+.ch-support b { flex-basis: 100%; }
+.ch-suits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr));
+  gap: var(--space-2);
+}
+.ch-suits .ui-chip { padding-inline: var(--space-1); }
+.ch-suits .ui-chip span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ch-suits .ui-chip:has(:checked) .ui-suit { fill: currentColor; }
