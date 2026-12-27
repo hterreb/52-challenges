@@ -1,0 +1,45 @@
+import { APP_NAME } from '../config'
+import { now } from './clock'
+import { db, loadStored, replaceStored, saveDevice, TABLES } from './db'
+import { parseState } from './validate'
+
+/** Written into the file. It stays when the working title changes. */
+const APP_ID = 'fifty-two'
+/** Raise it when the data changes in a way that an older app cannot read. */
+const FORMAT = 1
+export const MAX_BACKUP_BYTES = 50 * 1024 * 1024
+
+export type BackupProblem = 'tooLarge' | 'unreadable' | 'notABackup' | 'newerFormat' | 'damaged'
+export type RestoreResult = { ok: true } | { ok: false; reason: BackupProblem }
+
+export async function createBackup(): Promise<{ filename: string; blob: Blob }> {
+  const at = now()
+  const data = await loadStored()
+  const day = [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+  const json = JSON.stringify({ app: APP_ID, format: FORMAT, createdAt: at.toISOString(), data })
+  // A full phone must still be able to hand out the file.
+  await saveDevice({ lastBackupAt: at.getTime() }).catch(() => {})
+  return {
+    filename: `${APP_NAME.toLowerCase().replaceAll(' ', '-')}-backup-${day}.json`,
+    blob: new Blob([json], { type: 'application/json' }),
+  }
+}
+
+/** Replaces everything except the settings of this device, or changes nothing. Rejects if storage fails. */
+export async function restoreBackup(file: Blob): Promise<RestoreResult> {
+  const refuse = (reason: BackupProblem) => ({ ok: false, reason }) as const
+  if (file.size > MAX_BACKUP_BYTES) return refuse('tooLarge')
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(await file.text())
+  } catch {
+    return refuse('unreadable')
+  }
+  const { app, format, data } = (parsed ?? {}) as { app?: unknown; format?: unknown; data?: unknown }
+  if (app !== APP_ID || typeof format !== 'number') return refuse('notABackup')
+  if (format > FORMAT) return refuse('newerFormat')
+  const state = format === FORMAT ? parseState(data) : undefined
+  if (!state) return refuse('damaged')
+  await db.transaction('rw', TABLES, () => replaceStored(state))
+  return { ok: true }
+}
