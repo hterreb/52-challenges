@@ -1,6 +1,6 @@
 # Architecture
 
-> summary: How the 52 Challenges web app is built: stack, folders, data flow, who owns which file, and the contracts between the parts.
+> summary: How the 52 Starts web app is built: stack, folders, data flow, who owns which file, and the contracts between the parts.
 > The shared types are in `src/domain/types.ts`. Read that file together with this one.
 
 ## Stack

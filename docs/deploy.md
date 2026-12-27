@@ -1,6 +1,6 @@
 # Deploy
 
-> summary: How a person deploys 52 Challenges to Cloudflare: D1 database, migrations, VAPID keys, secrets, and what the server stores and for how long.
+> summary: How a person deploys 52 Starts to Cloudflare: D1 database, migrations, VAPID keys, secrets, and what the server stores and for how long.
 > Nothing is deployed automatically.
 
 ## Steps

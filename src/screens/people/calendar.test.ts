@@ -11,7 +11,7 @@ describe('outingIcs', () => {
       [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//52 Challenges//EN',
+        'PRODID:-//52 Starts//EN',
         'BEGIN:VEVENT',
         'UID:outing:abc@52-challenges',
         'DTSTAMP:20270102T080509Z',
