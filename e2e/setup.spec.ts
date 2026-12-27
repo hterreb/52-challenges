@@ -78,11 +78,23 @@ test.describe('iPhone in Safari', () => {
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
   })
 
-  test('install comes first, and looking around continues', async ({ page }) => {
+  test('installing is offered, and carrying on in Safari works', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1, name: 'Install it first' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Add it to your Home Screen?' })).toBeVisible()
     await check(page)
-    await page.getByRole('button', { name: 'Look around in Safari first' }).click()
+    await page.getByRole('button', { name: 'Carry on in Safari' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Are you 18 or over?' })).toBeVisible()
+  })
+
+  test('Settings helps to move the data to the installed app', async ({ page }) => {
+    await page.goto('/?now=2027-01-02T08:00')
+    await page.getByRole('button', { name: 'Carry on in Safari' }).click()
+    await page.getByRole('button', { name: 'Yes, I’m 18 or over' }).click()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await page.getByRole('button', { name: 'Show my first card' }).click()
+    await page.getByRole('button', { name: 'Year' }).click()
+    await page.getByRole('button', { name: 'Settings' }).click()
+    await expect(page.getByRole('heading', { name: 'Move to your Home Screen' })).toBeVisible()
+    await check(page)
   })
 })

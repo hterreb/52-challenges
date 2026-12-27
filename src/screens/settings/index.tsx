@@ -3,7 +3,7 @@ import { APP_DESCRIPTION, APP_NAME, SECOND_RELEASE } from '../../config'
 import { countries } from '../../domain/safety'
 import type { AppState, DeviceSettings, Topic } from '../../domain/types'
 import { useNav, type SheetName } from '../../nav'
-import { unsubscribePush } from '../../pwa'
+import { clearShownReminders, unsubscribePush } from '../../pwa'
 import { eraseEverything, saveDevice, useAppState, useDevice } from '../../store'
 import { Button, ChipGroup, Field, Notice, Sheet, ToggleRow } from '../../ui'
 import { HiddenCards } from '../cards/HiddenCards'
@@ -14,7 +14,7 @@ import './settings.css'
 
 export { LoadBackup } from './Backup'
 export { PrivacySheet } from './Privacy'
-export { StorageProblemScreen } from './StorageProblem'
+export { CrashGuard, StorageProblemScreen } from './StorageProblem'
 export { SupportSheet } from './Support'
 
 const TOPICS: { topic: Topic; label: string }[] = [
@@ -49,6 +49,8 @@ function Erase() {
       // Before the data goes, so that no reminder arrives for an empty app.
       await unsubscribePush().catch(() => {})
       await eraseEverything()
+      // A reminder or badge still on show would name what was just erased.
+      await clearShownReminders()
       goTo('today')
     } catch {
       setProblem('Nothing was erased. Please try again.')
