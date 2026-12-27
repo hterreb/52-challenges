@@ -1,0 +1,7 @@
+/** App-wide constants. Also read by vite.config.ts (manifest and page title), so no imports here. */
+
+/** Working title (D16). This is the only place it is written. */
+export const APP_NAME = '52 Challenges'
+export const APP_DESCRIPTION = 'One small challenge a week.'
+/** Page background of the light theme, as in the design guide. */
+export const THEME_COLOR = '#E9F0EC'
