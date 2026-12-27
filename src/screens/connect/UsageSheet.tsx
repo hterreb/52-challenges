@@ -10,7 +10,7 @@ const COUNTED = [
   'That a second week started',
   'That a challenge first became steady, and was first kept',
   'Missed days, with and without a boon, and whether you checked in the next day',
-  'Which challenges from our list you hid or swapped. Ones you wrote count only as “own”',
+  'Which challenges from our list you hid or swapped. Ones you wrote count only as “own”. Cards with a safety check about alcohol or fasting are never counted',
 ]
 
 export function UsageSheet() {

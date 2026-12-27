@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { fixtureLibrary, Sim } from '../domain/engine/fixtures'
 import type { AppState } from '../domain/types'
-import { USAGE_COUNTERS } from './contract'
-import { countUsage } from './usage'
+import { USAGE_KEYS } from './contract'
+import { countUsage, leaveUncounted } from './usage'
 
 const count = (before: AppState, after: AppState) =>
   Object.fromEntries(countUsage(before, after, fixtureLibrary).map((c) => [c.key, c.n]))
@@ -13,6 +13,11 @@ function counted(sim: Sim, step: () => void) {
   step()
   return count(before, sim.state)
 }
+
+const hidden = (state: AppState, ...hiddenChallenges: string[]): AppState => ({
+  ...state,
+  settings: { ...state.settings, hiddenChallenges },
+})
 
 describe('countUsage', () => {
   it('counts the first week once it is reviewed, and the second week', () => {
@@ -66,8 +71,29 @@ describe('countUsage', () => {
     ])
     for (const { key, ...rest } of counts) {
       expect(Object.keys(rest)).toEqual(['n'])
-      expect((USAGE_COUNTERS as readonly string[]).includes(key) || /^(hidden|swapped):(own|lib:[a-z0-9-]+)$/.test(key)).toBe(true)
+      expect(USAGE_KEYS.has(key)).toBe(true)
     }
     expect(JSON.stringify(counts)).not.toContain('Margaret')
+  })
+
+  it('never counts the hiding of a card with a safety check that can put it away', () => {
+    const sim = new Sim()
+    const amount = { text: 'No beer', days: 7 as const }
+    sim.ok({
+      type: 'saveOwn',
+      challenge: {
+        suit: 'without', name: 'No beer', title: 'No beer', standard: amount, light: amount, checkType: 'tap',
+        topics: [], food: false, workout: false, evening: true, boonCover: true,
+      },
+    })
+    const own = sim.state.own[0].id
+    expect(countUsage(sim.state, hidden(sim.state, 'lib:alcohol', 'lib:overnight-fast', own))).toEqual([])
+    expect(countUsage(sim.state, hidden(sim.state, 'lib:smoking'))).toEqual([{ key: 'hidden:lib:smoking', n: 1 }])
+  })
+
+  it('leaves out a card that was marked before it was hidden', () => {
+    const { state } = new Sim()
+    leaveUncounted('lib:tidy')
+    expect(countUsage(state, hidden(state, 'lib:tidy'))).toEqual([])
   })
 })

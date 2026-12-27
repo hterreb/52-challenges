@@ -3,6 +3,9 @@
  * All bodies are JSON. Writes must come from the app's own origin with
  * `content-type: application/json`. Secrets go in `authorization: Bearer <secret>`.
  */
+import { library } from '../domain/library'
+import { safetyChecks } from '../domain/safety/checks'
+import type { SafetyKind } from '../domain/types'
 
 export type ApiError =
   | 'not_found' | 'bad_request' | 'forbidden' | 'too_large' | 'rate_limited'
@@ -16,9 +19,13 @@ export interface OkResponse {
   ok: true
 }
 
-/* ---------- Reminders (D12) ---------- */
+/* ---------- Reminders (D12, D41) ---------- */
 
 export const MAX_REMINDER_TIMES = 3
+/** The furthest a “quiet until” date may lie ahead. */
+export const MAX_QUIET_DAYS = 400
+/** An entry the app has not sent for this long is deleted. Longer than the longest quiet time. */
+export const REMINDER_EXPIRY_MONTHS = 14
 
 /** `GET /api/push-key`. 503 `not_set_up` when the server has no keys. */
 export interface PushKeyResponse {
@@ -34,6 +41,8 @@ export interface ReminderRequest {
   times: string[]
   /** IANA name, such as 'Europe/London'. */
   timeZone: string
+  /** Local date in `timeZone`. No reminder is sent before it (D41). The server never learns why. */
+  quietUntil?: string
 }
 
 /**
@@ -113,6 +122,15 @@ export const USAGE_COUNTERS = [
 export type UsageSubject = `lib:${string}` | 'own'
 
 export type UsageKey = (typeof USAGE_COUNTERS)[number] | `hidden:${UsageSubject}` | `swapped:${UsageSubject}`
+
+/** A card with a safety check that can put it away is never counted, or the count would give away an answer (D44). */
+export const isCounted = (challenge: { safety?: SafetyKind }) => !(challenge.safety && safetyChecks[challenge.safety].blocks)
+
+/** Every counter that can exist. The Worker takes no other. */
+export const USAGE_KEYS: ReadonlySet<string> = new Set([
+  ...USAGE_COUNTERS,
+  ...[...library.filter(isCounted).map((c) => c.id), 'own'].flatMap((subject) => [`hidden:${subject}`, `swapped:${subject}`]),
+])
 
 export const MAX_USAGE_ENTRIES = 50
 export const MAX_USAGE_N = 10

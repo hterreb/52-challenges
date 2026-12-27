@@ -4,7 +4,9 @@ import { localDate } from '../../domain/engine/dates'
 import type { Challenge } from '../../domain/types'
 import { NavProvider, useNav } from '../../nav'
 import { App } from '../../App'
-import { dispatch, eraseEverything, loadState, now } from '../../store'
+import { safetyChecks } from '../../domain/safety'
+import { countUsage } from '../../net/usage'
+import { dispatch, eraseEverything, loadState, now, observeCommands, saveDevice } from '../../store'
 import { ChooseSheet, OwnSheet } from '.'
 
 const tap = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name }))
@@ -170,6 +172,20 @@ describe('safety checks', () => {
     fireEvent.change(screen.getByLabelText('My amount'), { target: { value: 'No wine' } })
     await tap('Take this card')
     expect(await screen.findByRole('heading', { name: 'Going without alcohol' })).toBeTruthy()
+  })
+
+  it('does not count the card that such a check puts away (D44)', async () => {
+    await saveDevice({ usageConsent: true })
+    const counted: string[] = []
+    observeCommands((before, after) => counted.push(...countUsage(before, after).map((c) => c.key)))
+    show(<ChooseSheet challengeId="lib:tidy" />)
+    fireEvent.click(await screen.findByRole('radio', { name: 'My own amount' }))
+    fireEvent.change(screen.getByLabelText('My amount'), { target: { value: 'No wine' } })
+    await tap('Take this card')
+    await tap(safetyChecks.alcohol.answers!.some)
+    await waitFor(async () => expect((await loadState()).settings.hiddenChallenges).toEqual(['lib:tidy']))
+    expect(counted).toEqual([])
+    observeCommands(undefined)
   })
 })
 

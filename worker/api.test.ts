@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import config from '../wrangler.jsonc?raw'
-import { MAX_SYNC_DATA, USAGE_COUNTERS } from '../src/net/contract'
+import { MAX_SYNC_DATA, USAGE_COUNTERS, USAGE_KEYS } from '../src/net/contract'
 import worker from './index'
 import type { Env } from './http'
 import { call, testEnv } from './test-env'
@@ -106,7 +106,7 @@ describe('usage counts', () => {
   it('adds to one row for each day and key, and keeps nothing else', async () => {
     const counts = [
       { key: 'week1.done', n: 1 },
-      { key: 'swapped:lib:no-sugar', n: 2 },
+      { key: 'swapped:lib:sugary-drinks', n: 2 },
       { key: 'hidden:own', n: 1 },
     ]
     expect((await call(env, 'POST', '/api/usage', { body: { counts }, headers: { 'cf-connecting-ip': '192.0.2.1', 'user-agent': 'X' } })).status).toBe(200)
@@ -115,7 +115,7 @@ describe('usage counts', () => {
     await send([{ key: 'week1.done', n: 1 }])
     expect(await stored()).toEqual([
       { day: '2027-01-10', key: 'hidden:own', count: 1 },
-      { day: '2027-01-10', key: 'swapped:lib:no-sugar', count: 2 },
+      { day: '2027-01-10', key: 'swapped:lib:sugary-drinks', count: 2 },
       { day: '2027-01-10', key: 'week1.done', count: 2 },
       { day: '2027-01-11', key: 'week1.done', count: 1 },
     ])
@@ -125,16 +125,28 @@ describe('usage counts', () => {
     expect((await send(USAGE_COUNTERS.map((key) => ({ key, n: 1 })))).status).toBe(200)
   })
 
+  it('takes a count for every library card that can be counted', async () => {
+    const keys = [...USAGE_KEYS].filter((key) => key.includes(':'))
+    expect(keys).toContain('hidden:lib:walk')
+    expect(keys).toContain('swapped:lib:smoking')
+    for (let i = 0; i < keys.length; i += 50) {
+      expect((await send(keys.slice(i, i + 50).map((key) => ({ key, n: 1 })))).status).toBe(200)
+    }
+  })
+
   it.each([
     ['an unknown key', [{ key: 'name', n: 1 }]],
     ['an own challenge by ID', [{ key: 'hidden:own:1234', n: 1 }]],
     ['free text', [{ key: 'hidden:lib:My secret', n: 1 }]],
+    ['a challenge that is not in the library', [{ key: 'hidden:lib:my-secret', n: 1 }]],
+    ['a hidden card with a safety check', [{ key: 'hidden:lib:alcohol', n: 1 }]],
+    ['a swapped card with a safety check', [{ key: 'swapped:lib:overnight-fast', n: 1 }]],
     ['a large number', [{ key: 'week1.done', n: 11 }]],
     ['a negative number', [{ key: 'week1.done', n: -1 }]],
     ['a fraction', [{ key: 'week1.done', n: 1.5 }]],
     ['a repeated key', [{ key: 'week1.done', n: 1 }, { key: 'week1.done', n: 1 }]],
     ['another field', [{ key: 'week1.done', n: 1, id: 'abc' }]],
-    ['too many entries', Array.from({ length: 51 }, (_, i) => ({ key: `hidden:lib:c${i}`, n: 1 }))],
+    ['too many entries', [...USAGE_KEYS].slice(0, 51).map((key) => ({ key, n: 1 }))],
     ['nothing', []],
   ])('refuses %s', async (_, counts) => {
     expect((await send(counts)).status).toBe(400)

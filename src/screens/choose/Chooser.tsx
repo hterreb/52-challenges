@@ -4,7 +4,7 @@ import { engine } from '../../domain/engine'
 import { safetyChecks, screenOwn } from '../../domain/safety'
 import type { Amount, CardView, Challenge, Command, Level, Refusal, SafetyKind, TodayView } from '../../domain/types'
 import { useNav } from '../../nav'
-import { countSwap } from '../../net'
+import { countSwap, leaveUncounted } from '../../net'
 import { dispatch, useAppState, useNow, useToday } from '../../store'
 import { Button, CardStrip, ChoiceGroup, ChoiceRow, Field, Notice, NumberStepper } from '../../ui'
 import { CuePicker, emptyCue, toCue, type CueDraft } from './CuePicker'
@@ -111,7 +111,10 @@ export function Chooser({ title, challengeId, initialCue, frame }: Props) {
         onSome={() => {
           setCheck({ ...check, advice: true })
           // Only that the card is hidden is saved, never the answer.
-          if (safetyChecks[kind].blocks) void send({ type: 'hideChallenge', challengeId: check.challenge.id })
+          if (!safetyChecks[kind].blocks) return
+          // Before the save, so that the hide is never counted (D44).
+          leaveUncounted(check.challenge.id)
+          void send({ type: 'hideChallenge', challengeId: check.challenge.id })
         }}
       />,
     )

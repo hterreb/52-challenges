@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { addDays, localDate } from '../../domain/engine/dates'
 import type { AppState, Instant } from '../../domain/types'
 import { useNav } from '../../nav'
@@ -6,7 +6,9 @@ import {
   createBackup, readBackup, restoreBackup, saveDevice, useDevice, useNow,
   type BackupContents, type BackupProblem,
 } from '../../store'
+import { useInstall } from '../../pwa'
 import { Button, Notice } from '../../ui'
+import { MoveToApp } from '../setup/Install'
 import './settings.css'
 
 const REFUSALS: Record<BackupProblem, string> = {
@@ -17,6 +19,8 @@ const REFUSALS: Record<BackupProblem, string> = {
   damaged: 'Parts of that file are damaged, so nothing was loaded. Try another backup.',
 }
 const UNCHANGED = ' What’s on your phone hasn’t changed.'
+
+export const FILE_WARNING = 'Anyone who has a backup file can read it.'
 
 const day = (at: Instant) =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(at)
@@ -65,6 +69,21 @@ function summary(data: AppState) {
 }
 
 type Pending = { file: File; contents: Extract<BackupContents, { ok: true }> }
+
+/** Whether the phone keeps the data when space runs low (D45). `undefined` while asking. */
+function useProtected(installed: boolean) {
+  const [kept, setKept] = useState<boolean>()
+  useEffect(() => {
+    const ask = async () => {
+      const storage = navigator.storage
+      if (await storage?.persisted?.()) return true
+      // Browsers are readiest to agree once the app is installed. In a tab, one may ask the person.
+      return installed && (await storage?.persist?.()) === true
+    }
+    ask().then(setKept, () => setKept(false))
+  }, [installed])
+  return kept
+}
 
 /** Load a file: check it, show what is in it, and replace only after a second tap. */
 export function LoadBackup() {
@@ -149,6 +168,8 @@ export function Backup({ startOn }: { startOn?: string }) {
   const device = useDevice()
   const at = useNow()
   const [message, setMessage] = useState<string>()
+  const { state: install } = useInstall()
+  const kept = useProtected(install === 'installed')
   const last = device?.lastBackupAt
   // 30 days since the last file, or since the first week if there is none.
   const since = last ? localDate(new Date(last)) : startOn
@@ -164,13 +185,24 @@ export function Backup({ startOn }: { startOn?: string }) {
   }
 
   return (
-    <section className="ui-stackv" aria-labelledby="st-backup">
-      <h3 id="st-backup">Backup</h3>
-      <p>{last ? `Last backup: ${day(last)}.` : 'No backup yet.'}</p>
-      {old && <p className="ui-quiet">It’s been more than 30 days. A new one only takes a moment.</p>}
-      <Button onClick={() => void save()}>Save a backup</Button>
-      <p role="status">{message}</p>
-      <LoadBackup />
-    </section>
+    <>
+      <section className="ui-stackv" aria-labelledby="st-backup">
+        <h3 id="st-backup">Backup</h3>
+        {kept !== undefined && (
+          <p>
+            {kept
+              ? 'Your phone protects your data from being cleared to free space.'
+              : 'Your phone doesn’t protect your data from being cleared, so a backup is your safety net.'}
+          </p>
+        )}
+        <p>{last ? `Last backup: ${day(last)}.` : 'No backup yet.'}</p>
+        {old && <p className="ui-quiet">It’s been more than 30 days. A new one only takes a moment.</p>}
+        <Button onClick={() => void save()}>Save a backup</Button>
+        <p className="ui-quiet">{FILE_WARNING}</p>
+        <p role="status">{message}</p>
+        <LoadBackup />
+      </section>
+      {(install === 'iosSafari' || install === 'iosOther') && <MoveToApp safari={install === 'iosSafari'} />}
+    </>
   )
 }

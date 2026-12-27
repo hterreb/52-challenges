@@ -128,13 +128,19 @@ export async function applySync(remote: unknown): Promise<boolean> {
   return true
 }
 
-/** All tables, the settings of this device included. */
+/** All tables, the settings of this device included, and what screens keep in localStorage. */
 export async function eraseEverything(): Promise<void> {
   await save(() =>
     store.db.transaction('rw', store.db.tables, async () => {
       for (const table of store.db.tables) await table.clear()
     }),
   )
+  try {
+    // The whole origin is this app, so everything in it is ours.
+    localStorage.clear()
+  } catch {
+    // Without access to it, nothing was ever stored there.
+  }
 }
 
 /* ---------- Reading ---------- */

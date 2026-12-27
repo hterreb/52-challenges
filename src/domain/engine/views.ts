@@ -168,7 +168,7 @@ export function reviewItems(m: Model): { runWeek: RunWeek; run: Run; item: Revie
       suggestLight: result === 'short',
       // Notes come from the library (Part 2 of the spec).
       weeklyOption:
-        challenge.note === 'One day a week after week 1' && after >= 1 && runWeek.amount.days > 1
+        challenge.note === 'One active day a week after week 1' && after >= 1 && runWeek.amount.days > 1
           ? { ...runWeek.amount, days: 1 }
           : undefined,
       suggestEightWeeks: challenge.note === 'Suggest eight weeks' && result !== 'short' && after === 2,

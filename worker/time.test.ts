@@ -57,6 +57,22 @@ describe('next send time', () => {
     ])
   })
 
+  it.each([
+    // [zone, quiet until, the first send from noon UTC on 10 January]
+    ['UTC', '2027-01-12', '2027-01-12T08:00:00.000Z'],
+    ['UTC', '2027-03-01', '2027-03-01T08:00:00.000Z'],
+    ['Pacific/Auckland', '2027-01-13', '2027-01-12T19:00:00.000Z'],
+    ['America/Los_Angeles', '2027-01-12', '2027-01-12T16:00:00.000Z'],
+    // A date that has passed changes nothing.
+    ['UTC', '2027-01-01', '2027-01-11T08:00:00.000Z'],
+  ])('sends nothing before the quiet date in %s: %s', (zone, quiet, first) => {
+    expect(new Date(nextSend(['08:00'], zone, Date.parse('2027-01-10T12:00:00Z'), quiet)).toISOString()).toBe(first)
+  })
+
+  it('includes midnight on the quiet date itself', () => {
+    expect(new Date(nextSend(['00:00'], 'UTC', Date.parse('2027-01-10T12:00:00Z'), '2027-01-20')).toISOString()).toBe('2027-01-20T00:00:00.000Z')
+  })
+
   it('knows which time zones exist', () => {
     expect(isTimeZone('Europe/London')).toBe(true)
     expect(isTimeZone('Mars/Olympus')).toBe(false)

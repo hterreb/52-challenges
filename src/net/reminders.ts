@@ -1,10 +1,13 @@
-/** Reminders (D12): the server gets a push address, up to three times and a time zone. Nothing else. */
-import { localDate } from '../domain/engine/dates'
+/**
+ * Reminders (D12, D41): the server gets a push address, up to three times, a time zone and a date
+ * before which it stays quiet. It never learns why.
+ */
+import { addDays, localDate } from '../domain/engine/dates'
 import type { AppState, DeviceSettings, LocalDate, LocalTime } from '../domain/types'
 import { currentSubscription, pushSupport, subscribePush, unsubscribePush, type PushSupport, type SubscribeResult } from '../pwa'
-import { loadDevice, loadState, now, saveDevice } from '../store'
+import { eraseEverything, loadDevice, loadState, now, saveDevice } from '../store'
 import { api, queue } from './api'
-import { MAX_REMINDER_TIMES, type PushKeyResponse, type ReminderCreated, type ReminderRequest } from './contract'
+import { MAX_QUIET_DAYS, MAX_REMINDER_TIMES, type PushKeyResponse, type ReminderCreated, type ReminderRequest } from './contract'
 
 type Reminders = DeviceSettings['reminders']
 
@@ -15,11 +18,41 @@ const inOrder = queue()
 export const isPaused = (state: AppState, today: LocalDate) =>
   state.pauses.some((p) => !p.deleted && p.from <= today && (p.backOn === undefined || today < p.backOn))
 
-/** The times of the running cards’ cues. The same time is one reminder. None during a pause. */
+const activeRuns = (state: AppState) => state.runs.filter((run) => run.state === 'active' && !run.deleted)
+
+/**
+ * One time for each card, the evening time for a card without one (D39). The same time is one reminder.
+ * A card that has not started counts only while no card has.
+ */
 export function reminderTimes(state: AppState, today: LocalDate): LocalTime[] {
-  if (isPaused(state, today)) return []
-  const times = state.runs.flatMap((run) => (run.state === 'active' && !run.deleted && run.cue?.time ? [run.cue.time] : []))
+  const active = activeRuns(state)
+  const started = active.filter((run) => run.startedOn <= today)
+  const times = (started.length ? started : active).map((run) => run.cue?.time ?? state.settings.eveningTime)
   return [...new Set(times)].sort().slice(0, MAX_REMINDER_TIMES)
+}
+
+/** Every running card has a check-in today. A rest day is one too (D50). */
+function dayDone(state: AppState, today: LocalDate): boolean {
+  const running = activeRuns(state).filter((run) => run.startedOn <= today)
+  return running.length > 0 && running.every((run) => state.checkIns.some((c) => c.runId === run.id && c.date === today && !c.deleted))
+}
+
+/**
+ * The first day a reminder is wanted again, if that is not today (D41): after a day that is done,
+ * after a pause, and not before the first card starts. An open pause gets the longest time the
+ * server takes, renewed whenever the app is used.
+ */
+export function quietUntil(state: AppState, at: Date): LocalDate | undefined {
+  const today = localDate(at)
+  const latest = addDays(today, MAX_QUIET_DAYS)
+  let day = dayDone(state, today) ? addDays(today, 1) : today
+  // In date order, so that a pause which follows another is seen too.
+  for (const pause of state.pauses.filter((p) => !p.deleted).sort((a, b) => a.from.localeCompare(b.from))) {
+    if (pause.from <= day && (pause.backOn === undefined || day < pause.backOn)) day = pause.backOn ?? latest
+  }
+  const [firstStart] = activeRuns(state).map((run) => run.startedOn).sort()
+  if (firstStart && firstStart > day) day = firstStart
+  if (day > today) return day < latest ? day : latest
 }
 
 async function update(patch: Partial<Reminders>) {
@@ -53,7 +86,8 @@ async function run() {
     if (await currentSubscription()) await unsubscribePush()
     return
   }
-  const times = reminderTimes(await loadState(), localDate(now()))
+  const state = await loadState()
+  const times = reminderTimes(state, localDate(now()))
   if (!times.length) {
     if (server) await forget(server)
     return
@@ -67,15 +101,18 @@ async function run() {
     subscription: { endpoint: subscription.endpoint },
     times,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    quietUntil: quietUntil(state, now()),
   }
   const sent = JSON.stringify(body)
   const at = now().getTime()
-  if (server?.sent === sent && at - server.at < REFRESH_MS) return
+  if (server?.sent === sent && at - server.at < REFRESH_MS) return update({ problem: undefined })
 
   let status = 0
   if (server) {
     status = (await api('PUT', `/api/reminders/${server.id}`, { token: server.secret, body })).status
     if (status === 200) return update({ server: { ...server, sent, at }, problem: undefined })
+    // The server may have taken it and only the answer was lost, so nothing counts as sent.
+    await update({ server: { ...server, sent: '' } })
   }
   // New, or the server no longer knows the old entry.
   if (!server || status === 404) {
@@ -111,6 +148,24 @@ export function turnRemindersOff() {
   return inOrder(async () => {
     await update({ on: false, problem: undefined })
     await run()
+  })
+}
+
+/**
+ * “Erase everything”: the server entry and the push subscription go first. The data is erased in any
+ * case. False: the server could not be reached, so its entry is still there.
+ */
+export function eraseWithReminders(): Promise<boolean> {
+  return inOrder(async () => {
+    const { server } = (await loadDevice()).reminders
+    let removed = true
+    if (server) {
+      const { status } = await api('DELETE', `/api/reminders/${server.id}`, { token: server.secret })
+      removed = status === 200 || status === 404
+    }
+    await unsubscribePush().catch(() => {})
+    await eraseEverything()
+    return removed
   })
 }
 

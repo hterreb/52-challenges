@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import worker from './index'
 import type { Env } from './http'
 import { isPushAddress } from './push'
+import { MAX_QUIET_DAYS } from '../src/net/contract'
 import { BATCH_SIZE, sendDue } from './reminders'
 import { call, testEnv } from './test-env'
 
@@ -72,7 +73,7 @@ describe('registration', () => {
     expect(answer.status).toBe(201)
     const [row] = await rows()
     expect(Object.keys(row).sort()).toEqual(
-      ['endpoint', 'id', 'next_send', 'retry_slot', 'secret_hash', 'time_zone', 'times'].sort(),
+      ['endpoint', 'id', 'next_send', 'quiet_until', 'retry_slot', 'secret_hash', 'time_zone', 'times', 'used_at'].sort(),
     )
     expect(row.next_send).toBe(at('2027-01-10T12:30:00Z'))
     expect(JSON.stringify(row)).not.toContain(answer.body.secret)
@@ -86,6 +87,9 @@ describe('registration', () => {
     ['an unknown zone', { ...entry(), timeZone: 'Nowhere/City' }],
     ['another field', { ...entry(), name: 'Sam' }],
     ['a foreign address', entry('https://internal.example/hook')],
+    ['a quiet date that does not exist', { ...entry(), quietUntil: '2027-02-30' }],
+    ['a quiet date that is not a date', { ...entry(), quietUntil: 'for ever' }],
+    ['a quiet date too far ahead', { ...entry(), quietUntil: '2028-02-16' }],
   ])('refuses %s', async (_, body) => {
     expect((await call(env, 'POST', '/api/reminders', { body })).status).toBe(400)
     expect(await rows()).toEqual([])
@@ -121,6 +125,44 @@ describe('registration', () => {
       expect(answer.body).toEqual({ error: 'not_found' })
     }
     expect((await rows())[0].times).toBe('["12:30"]')
+  })
+})
+
+describe('quiet until', () => {
+  it('takes a date up to the limit', async () => {
+    const latest = new Date(at('2027-01-10T00:00:00Z') + MAX_QUIET_DAYS * 86_400_000).toISOString().slice(0, 10)
+    expect((await call(env, 'POST', '/api/reminders', { body: { ...entry(), quietUntil: latest } })).status).toBe(201)
+    expect((await rows())[0].quiet_until).toBe(latest)
+  })
+
+  it('sends nothing before the date and starts again by itself', async () => {
+    await call(env, 'POST', '/api/reminders', { body: { ...entry(), quietUntil: '2027-01-12' } })
+    await cron('2027-01-10T12:30:00Z')
+    await cron('2027-01-11T12:30:00Z')
+    expect(push).not.toHaveBeenCalled()
+    await cron('2027-01-12T12:30:00Z')
+    await cron('2027-01-13T12:30:00Z')
+    expect(push).toHaveBeenCalledTimes(2)
+  })
+
+  it('is set and taken back by replacing the entry', async () => {
+    const { id, secret } = await register()
+    await call(env, 'PUT', `/api/reminders/${id}`, { token: secret, body: { ...entry(), quietUntil: '2027-01-11' } })
+    expect((await rows())[0].next_send).toBe(at('2027-01-11T12:30:00Z'))
+    await call(env, 'PUT', `/api/reminders/${id}`, { token: secret, body: entry() })
+    expect(await rows()).toMatchObject([{ quiet_until: null, next_send: at('2027-01-10T12:30:00Z') }])
+  })
+})
+
+describe('old entries', () => {
+  it('are deleted 14 months after the app last sent them, and not before', async () => {
+    const { id, secret } = await register()
+    vi.setSystemTime(at('2027-03-01T08:00:00Z'))
+    await call(env, 'PUT', `/api/reminders/${id}`, { token: secret, body: { ...entry(), quietUntil: '2028-04-01' } })
+    await cron('2028-04-25T00:00:00Z')
+    expect(await rows()).toHaveLength(1)
+    await cron('2028-05-05T00:00:00Z')
+    expect(await rows()).toEqual([])
   })
 })
 
