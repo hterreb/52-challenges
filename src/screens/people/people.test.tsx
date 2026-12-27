@@ -184,8 +184,8 @@ describe('outings', () => {
         <OutingHint challengeId="lib:walk" />
       </NavProvider>,
     )
-    expect(await screen.findAllByRole('button', { name: 'Open the outing planner' })).toHaveLength(2)
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Open the outing planner' })).toHaveLength(2))
     await act(() => dispatch({ type: 'saveOuting', outing: { what: 'Cinema', date: '2999-01-09', time: '19:00' } }))
-    expect((await screen.findAllByText('Next outing: Cinema')).length).toBe(2)
+    await waitFor(() => expect(screen.getAllByText('Next outing: Cinema')).toHaveLength(2))
   })
 })
