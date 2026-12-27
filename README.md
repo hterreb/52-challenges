@@ -1,4 +1,4 @@
-# 52 Starts
+# 52 Chaser
 
 **Start one small challenge a week. Keep the ones that suit you.**
 

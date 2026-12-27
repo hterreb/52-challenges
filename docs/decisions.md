@@ -23,7 +23,7 @@
 | D13 | Usage counts are off until the person agrees. They are plain counters with no ID, names or text. An own challenge is counted as “own”. | Privacy section of the spec. |
 | D14 | Private sync is off by default, asks for explicit consent, and encrypts on the phone. It must not be switched on in production before a legal review. | Privacy section of the spec. |
 | D15 | Cards are built as HTML text with SVG shapes, sized in rem. | Text in the sample SVG cards does not wrap at 200%. |
-| D16 | The name is “52 Starts”. The tagline is “Start one small challenge a week. Keep the ones that suit you.” Both are constants in `src/config.ts`. They replace the working title “52 Challenges”. The repository, the package, the Cloudflare names and the calendar IDs keep `52-challenges`. | The number 52 is the core of the idea. The old name was already used for card games and is close to many savings apps. |
+| D16 | The name is “52 Chaser”. The tagline is “Start one small challenge a week. Keep the ones that suit you.” Both are constants in `src/config.ts`. They replace the working title “52 Challenges”. The planned address is `52.chaser.page`. The repository, the package, the Cloudflare names and the calendar IDs keep `52-challenges`. | The number 52 is the core of the idea, and the address spells the name. The old name was already used for card games and is close to many savings apps. |
 | D17 | “Hide food challenges” hides every challenge about eating. “Only one food challenge at a time” applies only to those marked **Food** in the library. | They are two different rules. |
 | D18 | “Later” in the spec (a shared week with a friend, more languages, app store versions) is not part of this build. | The spec does not define it. |
 | D19 | The alcohol warning shows on days 1 to 3 of every alcohol week, not only the first. | It is the safer reading of the spec. |
@@ -64,6 +64,6 @@
 1. A clinician reviews the safety wording and the support contacts. They also decide if the alcohol warning should last longer than days 1 to 3, because withdrawal can last up to 7 days.
 2. Five people try the card and boon screens.
 3. A small group tests on real iPhones and Android phones.
-4. The domain and the trademark check for “52 Starts” (D16).
+4. The trademark check for “52 Chaser”, and connecting `52.chaser.page` (D16).
 5. A legal review of sync and of the privacy text.
 6. The launch countries, and how the app makes money.

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-> summary: 52 Starts, an installable web app that gives you one small challenge a week. This file holds the working rules for agents.
+> summary: 52 Chaser, an installable web app that gives you one small challenge a week. This file holds the working rules for agents.
 > GitHub: hterreb/52-challenges (public).
 
 ## Sources of truth, in this order
