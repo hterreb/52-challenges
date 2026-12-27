@@ -1,1 +1,45 @@
-export {}
+/**
+ * Shared components. Plain React and CSS, data through props, no store access.
+ * Importing from 'src/ui' also loads the tokens, fonts and styles.
+ *
+ * Cards
+ *   Card         { card: CardView; compact?; sub?: string (default: cue text);
+ *                  paused?: { backOn?: LocalDate } }   (a filled pip stamps by itself)
+ *   CardStrip    { card: CardView; onCheck(); }        check button is disabled when it cannot be used
+ *   Stack        { children }   older CardStrips first (oldest on top), the front Card last
+ * Marks
+ *   SuitIcon     { suit; label? }                      SUIT_NAMES: Record<Suit, string>
+ *   GoodWeekTrack{ goodWeeks }
+ *   BoonSeal     { held?: boolean (default true) }
+ *   BoonRow      { balance; max? (4) }
+ *   BoonBalance  { balance; onClick() }                for the Screen `right` slot
+ *   WeekChip     { n: number | 'K'; suit }
+ *   YearGrid     { cells: YearCell[] }                 includes its key
+ * Controls
+ *   Button       button props + { variant?: 'solid' | 'outline' | 'quiet' }
+ *   ChoiceGroup  { legend; hideLegend?; children: ChoiceRow[] }
+ *   ChoiceRow    input props (name, value, checked, onChange, disabled) + { label; hint?; cost? }
+ *   ToggleRow    { label; included; onChange(included) }
+ *   ChipGroup    { legend; hideLegend?; options: { value, label }[]; value?; onChange(value) }
+ *   ScalePicker  { legend; hideLegend?; max: 5 | 7; value?: number; onChange(n); lowLabel?; highLabel? }
+ *   NumberStepper{ label; value; onChange(n); min?; max?; step?; unit? }
+ *   Field        input props + { label; hint? }
+ *   TextArea     textarea props + { label; hint? }
+ * Layout and messages
+ *   Screen       { title; right?; children }           renders <main> with the h1
+ *   BottomBar    { current: Tab; onSelect(tab) }       Tab = 'today' | 'cards' | 'year'
+ *   Sheet        { title; onClose(); children }        full-screen dialog, open while mounted
+ *   Notice       { title; children?; actions?: Button[] }
+ *   Badge        { children }                          a chip that is not tappable
+ *   Toast        { message?: string; onDone() }        keep it mounted; it calls onDone after 4 s
+ *
+ * CSS helpers: ui-grow (pushes what follows to the bottom of a Screen), ui-stackv (column of
+ * buttons or rows), ui-quiet (secondary text).
+ */
+import './tokens.css'
+import './ui.css'
+
+export { Card, CardStrip, Stack } from './Card'
+export { BoonBalance, BoonRow, BoonSeal, GoodWeekTrack, SuitIcon, SUIT_NAMES, WeekChip, YearGrid } from './marks'
+export { Button, ChipGroup, ChoiceGroup, ChoiceRow, Field, NumberStepper, ScalePicker, TextArea, ToggleRow } from './controls'
+export { Badge, BottomBar, Notice, Screen, Sheet, Toast, type Tab } from './layout'
