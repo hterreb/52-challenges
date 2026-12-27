@@ -4,6 +4,7 @@ import { engine } from '../../domain/engine'
 import { safetyChecks, screenOwn } from '../../domain/safety'
 import type { Amount, CardView, Challenge, Command, Level, Refusal, SafetyKind, TodayView } from '../../domain/types'
 import { useNav } from '../../nav'
+import { countSwap } from '../../net'
 import { dispatch, useAppState, useNow, useToday } from '../../store'
 import { Button, CardStrip, ChoiceGroup, ChoiceRow, Field, Notice, NumberStepper } from '../../ui'
 import { CuePicker, emptyCue, toCue, type CueDraft } from './CuePicker'
@@ -131,6 +132,7 @@ export function Chooser({ title, challengeId, initialCue, frame }: Props) {
     const offer = engine.suggest(state, now, next)
     if (!offer || offer.id === c.id) return toast('That’s the only one left for now.')
     setSkipped(next)
+    void countSwap(c.id).catch(() => {})
     setPicked(undefined)
     setProblem(undefined)
   }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { APP_DESCRIPTION, APP_NAME } from '../../config'
+import { APP_DESCRIPTION, APP_NAME, SECOND_RELEASE } from '../../config'
 import { countries } from '../../domain/safety'
 import type { AppState, DeviceSettings, Topic } from '../../domain/types'
 import { useNav, type SheetName } from '../../nav'
@@ -110,8 +110,8 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
     <>
       {problem && <p role="alert">{problem}</p>}
       <section className="ui-stackv" aria-label="People and support">
-        <Row name="people" label="People" />
-        <Row name="outings" label="Outings" />
+        {SECOND_RELEASE && <Row name="people" label="People" />}
+        {SECOND_RELEASE && <Row name="outings" label="Outings" />}
         <Row name="support" label="Support" state={countryName(country)} />
       </section>
 
@@ -173,7 +173,7 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
 
       <section className="ui-stackv" aria-label="Reminders and sharing">
         <Row name="reminders" label="Reminders" state={device.reminders.on ? 'On' : 'Off'} />
-        <Row name="sync" label="Private sync" state={device.sync ? 'On' : 'Off'} />
+        {SECOND_RELEASE && <Row name="sync" label="Private sync" state={device.sync ? 'On' : 'Off'} />}
         <Row name="usage" label="Usage counts" state={device.usageConsent ? 'On' : 'Off'} />
       </section>
 

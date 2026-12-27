@@ -3,6 +3,7 @@ import { safetyChecks } from '../../domain/safety'
 import type { CardView, TodayView } from '../../domain/types'
 import { useNav } from '../../nav'
 import { BoonBalance, Button, Card, CardStrip, GoodWeekTrack, Notice, Screen, Stack } from '../../ui'
+import { SECOND_RELEASE } from '../../config'
 import { OutingHint } from '../people'
 import { useActions } from './actions'
 import { CheckInControls } from './CheckInControls'
@@ -233,7 +234,7 @@ export function TodayScreen({ today }: { today: TodayView }) {
         front && (
           <>
             <TodayActions key={front.runId} card={front} today={today} closed={closed} close={close} />
-            <OutingHint challengeId={front.challenge.id} />
+            {SECOND_RELEASE && <OutingHint challengeId={front.challenge.id} />}
             {front.challenge.safety === 'smoking' && <p className="ui-quiet td-say">{safetyChecks.smoking.limits[0]}</p>}
           </>
         )

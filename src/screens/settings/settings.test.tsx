@@ -150,3 +150,10 @@ it('has a clear screen for full and for blocked storage', () => {
   screen.getByText(/private window/)
   screen.getByRole('button', { name: 'Try again' })
 })
+
+it('offers reminders and usage counts, but nothing that waits for the second release', async () => {
+  await openSettings()
+  expect(screen.getByRole('button', { name: /^Reminders/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /^Usage counts/ })).toBeTruthy()
+  for (const name of [/^People/, /^Outings/, /^Private sync/]) expect(screen.queryByRole('button', { name })).toBeNull()
+})

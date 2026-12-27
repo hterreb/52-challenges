@@ -33,17 +33,11 @@ export function useNav(): Nav {
   return nav
 }
 
-/** `?sheet=sync` opens a sheet at the start. e2e builds only. */
-function firstSheets(): OpenSheet[] {
-  const name = import.meta.env.VITE_E2E === '1' && new URLSearchParams(location.search).get('sheet')
-  return name ? [{ name: name as SheetName }] : []
-}
-
 const depthOf = (state: unknown) => (state as { depth?: number } | null)?.depth ?? 0
 
 export function NavProvider({ children }: { children: ReactNode }) {
   const [tab, setTab] = useState<Tab>('today')
-  const [sheets, setSheets] = useState<OpenSheet[]>(firstSheets)
+  const [sheets, setSheets] = useState<OpenSheet[]>([])
   const [message, setMessage] = useState<string>()
 
   useEffect(() => {

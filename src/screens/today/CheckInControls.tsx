@@ -3,6 +3,7 @@ import type { CardView, LocalDate } from '../../domain/types'
 import { useNav } from '../../nav'
 import { useAppState } from '../../store'
 import { Button, ChipGroup, Field, NumberStepper, TextArea } from '../../ui'
+import { SECOND_RELEASE } from '../../config'
 import { PersonSuggestion } from '../people'
 import { useActions, type Entry } from './actions'
 import { Timer } from './Timer'
@@ -69,7 +70,7 @@ export function CheckInControls({ card, date }: { card: CardView; date: LocalDat
         <Field label="Who was it? (you can leave this empty)" value={person} onChange={(e) => setPerson(e.target.value)} />
         {button({ person: person.trim() || undefined })}
         {/* Under the button, so that checking in stays one tap. */}
-        <PersonSuggestion challengeId={card.challenge.id} onPick={setPerson} />
+        {SECOND_RELEASE && <PersonSuggestion challengeId={card.challenge.id} onPick={setPerson} />}
       </div>
     )
   }
