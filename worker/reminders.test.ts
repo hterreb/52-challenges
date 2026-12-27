@@ -1,0 +1,257 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import worker from './index'
+import type { Env } from './http'
+import { isPushAddress } from './push'
+import { BATCH_SIZE, sendDue } from './reminders'
+import { call, testEnv } from './test-env'
+
+let proxy: Awaited<ReturnType<typeof testEnv>>['proxy']
+let env: Env
+let publicKey: CryptoKey
+let status = 201
+let responseHeaders: Record<string, string> = {}
+const push = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status, headers: responseHeaders }))
+
+const at = (iso: string) => Date.parse(iso)
+const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/abc'
+const entry = (endpoint = ENDPOINT, times = ['12:30']) => ({ subscription: { endpoint }, times, timeZone: 'UTC' })
+const rows = async () => (await env.DB.prepare('SELECT * FROM reminders').all<Record<string, unknown>>()).results
+const register = async (body: unknown = entry()) =>
+  (await call(env, 'POST', '/api/reminders', { body })).body as { id: string; secret: string }
+const cron = (iso: string) =>
+  worker.scheduled({ scheduledTime: at(iso) } as ScheduledController, env)
+
+beforeAll(async () => {
+  const test = await testEnv()
+  proxy = test.proxy
+  const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair
+  publicKey = pair.publicKey
+  env = {
+    DB: test.DB,
+    RATE_LIMIT: { limit: async () => ({ success: true }) },
+    VAPID_PUBLIC_KEY: Buffer.from((await crypto.subtle.exportKey('raw', pair.publicKey)) as ArrayBuffer).toString('base64url'),
+    VAPID_PRIVATE_KEY: ((await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey).d,
+    VAPID_SUBJECT: 'mailto:ops@example.com',
+  }
+})
+afterAll(() => proxy.dispose())
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: at('2027-01-10T08:00:00Z') })
+  vi.stubGlobal('fetch', push)
+  push.mockClear()
+  status = 201
+  responseHeaders = {}
+  await env.DB.prepare('DELETE FROM reminders').run()
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('push key', () => {
+  it('gives the public key', async () => {
+    expect((await call(env, 'GET', '/api/push-key')).body).toEqual({ key: env.VAPID_PUBLIC_KEY })
+  })
+
+  it('says when push is not set up, and then takes no registrations', async () => {
+    const bare: Env = { ...env, VAPID_PRIVATE_KEY: '' }
+    for (const answer of [await call(bare, 'GET', '/api/push-key'), await call(bare, 'POST', '/api/reminders', { body: entry() })]) {
+      expect(answer.status).toBe(503)
+      expect(answer.body).toEqual({ error: 'not_set_up' })
+    }
+  })
+})
+
+describe('registration', () => {
+  it('stores only the address, the times, the zone, the next send time and a hash of the secret', async () => {
+    const answer = await call(env, 'POST', '/api/reminders', {
+      body: { ...entry(), subscription: { endpoint: ENDPOINT, expirationTime: null, keys: { p256dh: 'x', auth: 'y' } } },
+    })
+    expect(answer.status).toBe(201)
+    const [row] = await rows()
+    expect(Object.keys(row).sort()).toEqual(
+      ['endpoint', 'id', 'next_send', 'retry_slot', 'secret_hash', 'time_zone', 'times'].sort(),
+    )
+    expect(row.next_send).toBe(at('2027-01-10T12:30:00Z'))
+    expect(JSON.stringify(row)).not.toContain(answer.body.secret)
+  })
+
+  it.each([
+    ['four times', entry(ENDPOINT, ['08:00', '12:00', '18:00', '20:00'])],
+    ['no time', entry(ENDPOINT, [])],
+    ['a repeated time', entry(ENDPOINT, ['08:00', '08:00'])],
+    ['a time that does not exist', entry(ENDPOINT, ['24:00'])],
+    ['an unknown zone', { ...entry(), timeZone: 'Nowhere/City' }],
+    ['another field', { ...entry(), name: 'Sam' }],
+    ['a foreign address', entry('https://internal.example/hook')],
+  ])('refuses %s', async (_, body) => {
+    expect((await call(env, 'POST', '/api/reminders', { body })).status).toBe(400)
+    expect(await rows()).toEqual([])
+  })
+
+  it('accepts three times', async () => {
+    expect((await call(env, 'POST', '/api/reminders', { body: entry(ENDPOINT, ['08:00', '12:00', '18:00']) })).status).toBe(201)
+  })
+
+  it('keeps one entry for each push address', async () => {
+    await register()
+    await register()
+    expect(await rows()).toHaveLength(1)
+  })
+
+  it('lets the owner replace and delete the entry', async () => {
+    const { id, secret } = await register()
+    const put = await call(env, 'PUT', `/api/reminders/${id}`, { token: secret, body: entry(ENDPOINT, ['09:00']) })
+    expect(put.status).toBe(200)
+    expect((await rows())[0].next_send).toBe(at('2027-01-10T09:00:00Z'))
+    expect((await call(env, 'DELETE', `/api/reminders/${id}`, { token: secret })).status).toBe(200)
+    expect(await rows()).toEqual([])
+  })
+
+  it('refuses a wrong or missing secret and an unknown ID in the same way', async () => {
+    const { id, secret } = await register()
+    for (const answer of [
+      await call(env, 'DELETE', `/api/reminders/${id}`, { token: `${secret}x` }),
+      await call(env, 'PUT', `/api/reminders/${id}`, { body: entry(ENDPOINT, ['09:00']) }),
+      await call(env, 'DELETE', '/api/reminders/unknown', { token: secret }),
+    ]) {
+      expect(answer.status).toBe(404)
+      expect(answer.body).toEqual({ error: 'not_found' })
+    }
+    expect((await rows())[0].times).toBe('["12:30"]')
+  })
+})
+
+describe('push addresses', () => {
+  it('accepts the four push services', () => {
+    for (const url of [
+      ENDPOINT,
+      'https://web.push.apple.com/QGf',
+      'https://updates.push.services.mozilla.com/wpush/v2/gAAA',
+      'https://wns2-by3p.notify.windows.com/w/?token=a',
+    ]) {
+      expect(isPushAddress(url), url).toBe(true)
+    }
+  })
+
+  it('refuses everything else', () => {
+    for (const url of [
+      'http://fcm.googleapis.com/x',
+      'https://fcm.googleapis.com:8443/x',
+      'https://user@fcm.googleapis.com/x',
+      'https://fcm.googleapis.com.example.com/x',
+      'https://evilpush.apple.com/x',
+      'https://push.apple.com.example.com/x',
+      'https://127.0.0.1/x',
+      'https://example.com/?u=https://web.push.apple.com',
+      `https://fcm.googleapis.com/${'a'.repeat(2000)}`,
+      'not a url',
+    ]) {
+      expect(isPushAddress(url), url).toBe(false)
+    }
+  })
+})
+
+describe('sending', () => {
+  it('sends an empty push with a valid VAPID token and moves on to the next day', async () => {
+    await register()
+    await cron('2027-01-10T12:29:00Z')
+    expect(push).not.toHaveBeenCalled()
+    await cron('2027-01-10T12:30:00Z')
+
+    expect(push).toHaveBeenCalledTimes(1)
+    const [url, init] = push.mock.calls[0]
+    expect(url).toBe(ENDPOINT)
+    expect(init.method).toBe('POST')
+    expect(init.body).toBeUndefined()
+    expect(init.redirect).toBe('manual')
+    const headers = init.headers as Record<string, string>
+    expect(headers.ttl).toBe('14400')
+
+    const [, jwt, k] = headers.authorization.match(/^vapid t=([^,]+), k=(.+)$/)!
+    expect(k).toBe(env.VAPID_PUBLIC_KEY)
+    const [header, claims, signature] = jwt.split('.')
+    const decode = (part: string) => JSON.parse(Buffer.from(part, 'base64url').toString())
+    expect(decode(header)).toEqual({ typ: 'JWT', alg: 'ES256' })
+    expect(decode(claims)).toEqual({
+      aud: 'https://fcm.googleapis.com',
+      exp: at('2027-01-11T00:30:00Z') / 1000,
+      sub: 'mailto:ops@example.com',
+    })
+    const valid = await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      publicKey,
+      Buffer.from(signature, 'base64url'),
+      new TextEncoder().encode(`${header}.${claims}`),
+    )
+    expect(valid).toBe(true)
+    expect((await rows())[0].next_send).toBe(at('2027-01-11T12:30:00Z'))
+  })
+
+  it('never sends a slot twice, also when two runs overlap', async () => {
+    await register()
+    const now = at('2027-01-10T12:30:00Z')
+    await Promise.all([sendDue(env, now), sendDue(env, now)])
+    await cron('2027-01-10T12:31:00Z')
+    expect(push).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends a limited batch and the rest in the next run', async () => {
+    for (let i = 0; i <= BATCH_SIZE; i++) await register(entry(`${ENDPOINT}${i}`))
+    await cron('2027-01-10T12:30:00Z')
+    expect(push).toHaveBeenCalledTimes(BATCH_SIZE)
+    await cron('2027-01-10T12:31:00Z')
+    expect(push).toHaveBeenCalledTimes(BATCH_SIZE + 1)
+  })
+
+  it.each([404, 410])('deletes the entry on %i', async (code) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await register()
+    status = code
+    await cron('2027-01-10T12:30:00Z')
+    expect(await rows()).toEqual([])
+  })
+
+  it.each([429, 503])('tries again later on %i', async (code) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await register()
+    status = code
+    await cron('2027-01-10T12:30:00Z')
+    await cron('2027-01-10T12:31:00Z')
+    expect(push).toHaveBeenCalledTimes(1)
+    status = 201
+    await cron('2027-01-10T12:35:00Z')
+    expect(push).toHaveBeenCalledTimes(2)
+    expect(await rows()).toMatchObject([{ next_send: at('2027-01-11T12:30:00Z'), retry_slot: null }])
+  })
+
+  it('waits as long as the push service asks, and gives up when the reminder is too old', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await register()
+    status = 429
+    responseHeaders = { 'retry-after': '3600' }
+    await cron('2027-01-10T12:30:00Z')
+    expect((await rows())[0].next_send).toBe(at('2027-01-10T13:30:00Z'))
+    for (const time of ['13:30', '14:30', '15:30']) await cron(`2027-01-10T${time}:00Z`)
+    expect(push).toHaveBeenCalledTimes(4)
+    expect(await rows()).toMatchObject([{ next_send: at('2027-01-11T12:30:00Z'), retry_slot: null }])
+  })
+
+  it('skips a reminder that is hours late', async () => {
+    await register()
+    await cron('2027-01-10T17:00:00Z')
+    expect(push).not.toHaveBeenCalled()
+    expect((await rows())[0].next_send).toBe(at('2027-01-11T12:30:00Z'))
+  })
+
+  it('does not log the push address when sending fails', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await register()
+    push.mockRejectedValueOnce(new Error(`cannot reach ${ENDPOINT}`))
+    await cron('2027-01-10T12:30:00Z')
+    expect(logged).toHaveBeenCalled()
+    expect(JSON.stringify(logged.mock.calls)).not.toContain('googleapis')
+  })
+})

@@ -1,14 +1,51 @@
-export interface Env {
-  DB: D1Database
+import { fail, json, type Env } from './http'
+import { vapidOf } from './push'
+import { reminders, sendDue } from './reminders'
+import { deleteUnused, sync } from './sync'
+import { usage } from './usage'
+
+export type { Env }
+
+async function api(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url)
+  const [, , area, id, ...rest] = url.pathname.split('/')
+  if (url.pathname === '/api/health') return json({ ok: true })
+
+  const known =
+    !rest.length &&
+    ((area === 'push-key' && !id && request.method === 'GET') ||
+      (area === 'usage' && !id) ||
+      (area === 'reminders' && id !== '') ||
+      (area === 'sync' && !!id))
+  if (!known) return fail(404, 'not_found')
+
+  // Writes only from the app itself. There are no CORS headers, so other sites cannot read either.
+  if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) return fail(403, 'forbidden')
+  // The address is only the key of the platform's counter. It is not stored or logged.
+  const client = request.headers.get('cf-connecting-ip') ?? 'local'
+  if (!(await env.RATE_LIMIT.limit({ key: `${area}:${client}` })).success) return fail(429, 'rate_limited')
+
+  if (area === 'push-key') {
+    const vapid = vapidOf(env)
+    return vapid ? json({ key: vapid.VAPID_PUBLIC_KEY }) : fail(503, 'not_set_up')
+  }
+  if (area === 'usage') return usage(request, env)
+  if (area === 'reminders') return reminders(request, env, id)
+  return sync(request, env, id)
 }
 
 export default {
-  async fetch(request, _env, _ctx) {
-    const { pathname } = new URL(request.url)
-    if (pathname === '/api/health') return Response.json({ ok: true })
-    return Response.json({ error: 'not_found' }, { status: 404 })
+  async fetch(request, env) {
+    try {
+      return await api(request, env)
+    } catch (error) {
+      // Only the kind of error: a message can hold a push address or other input.
+      console.error('request failed', error instanceof Error ? error.name : 'unknown')
+      return fail(500, 'server_error')
+    }
   },
-  async scheduled(_controller, _env, _ctx) {
-    // Reminders are sent from here. Not built yet.
+  async scheduled(controller, env) {
+    await sendDue(env, controller.scheduledTime)
+    await deleteUnused(env, controller.scheduledTime)
   },
 } satisfies ExportedHandler<Env>

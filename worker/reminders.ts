@@ -1,0 +1,128 @@
+import { MAX_REMINDER_TIMES, type ReminderRequest } from '../src/net/contract'
+import { bearer, fail, hash, isObject, json, matches, randomId, readJson, type Env } from './http'
+import { isPushAddress, PUSH_TTL_SECONDS, vapidAuthorization, vapidOf } from './push'
+import { isTimeZone, nextSend } from './time'
+
+/**
+ * Rows handled in one cron run. Each costs up to two D1 queries and one outgoing request,
+ * and the free plan allows 50 of each per run.
+ */
+export const BATCH_SIZE = 20
+const RETRY_AFTER_MS = 5 * 60_000
+
+function parse(body: unknown): ReminderRequest | undefined {
+  if (!isObject(body, ['subscription', 'times', 'timeZone'])) return
+  const { subscription, times, timeZone } = body
+  if (!isObject(subscription, ['endpoint', 'keys', 'expirationTime'])) return
+  if (typeof subscription.endpoint !== 'string' || !isPushAddress(subscription.endpoint)) return
+  if (!Array.isArray(times) || times.length < 1 || times.length > MAX_REMINDER_TIMES) return
+  if (!times.every((t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t))) return
+  if (new Set(times).size !== times.length) return
+  if (typeof timeZone !== 'string' || timeZone.length > 64 || !isTimeZone(timeZone)) return
+  return { subscription: { endpoint: subscription.endpoint }, times: times as string[], timeZone }
+}
+
+/** `POST /api/reminders` (no ID), `PUT` and `DELETE /api/reminders/:id`. */
+export async function reminders(request: Request, env: Env, id?: string): Promise<Response> {
+  if (id ? !['PUT', 'DELETE'].includes(request.method) : request.method !== 'POST') return fail(404, 'not_found')
+
+  if (id) {
+    const secret = bearer(request)
+    const row = await env.DB.prepare('SELECT secret_hash FROM reminders WHERE id = ?').bind(id).first<{ secret_hash: string }>()
+    if (!secret || !row || !(await matches(secret, row.secret_hash))) return fail(404, 'not_found')
+    if (request.method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM reminders WHERE id = ?').bind(id).run()
+      return json({ ok: true })
+    }
+  }
+
+  if (!vapidOf(env)) return fail(503, 'not_set_up')
+  const read = await readJson(request, 4096)
+  if (read instanceof Response) return read
+  const entry = parse(read.body)
+  if (!entry) return fail(400, 'bad_request')
+
+  const { endpoint } = entry.subscription
+  const times = JSON.stringify(entry.times)
+  const next = nextSend(entry.times, entry.timeZone, Date.now())
+  // One entry for each push address, so no phone is ever reminded twice.
+  const dropOthers = env.DB.prepare('DELETE FROM reminders WHERE endpoint = ? AND id != ?').bind(endpoint, id ?? '')
+
+  if (id) {
+    await env.DB.batch([
+      dropOthers,
+      env.DB.prepare(
+        'UPDATE reminders SET endpoint = ?, times = ?, time_zone = ?, next_send = ?, retry_slot = NULL WHERE id = ?',
+      ).bind(endpoint, times, entry.timeZone, next, id),
+    ])
+    return json({ ok: true })
+  }
+
+  const created = { id: randomId(16), secret: randomId(32) }
+  await env.DB.batch([
+    dropOthers,
+    env.DB.prepare(
+      'INSERT INTO reminders (id, secret_hash, endpoint, times, time_zone, next_send) VALUES (?, ?, ?, ?, ?, ?)',
+    ).bind(created.id, await hash(created.secret), endpoint, times, entry.timeZone, next),
+  ])
+  return json(created, 201)
+}
+
+interface Row {
+  id: string
+  endpoint: string
+  times: string
+  time_zone: string
+  next_send: number
+  /** The slot being retried, if this is a retry. */
+  retry_slot: number | null
+}
+
+/** Sends the reminders that are due. A slot is claimed before it is sent, so it is never sent twice. */
+export async function sendDue(env: Env, now: number): Promise<void> {
+  const vapid = vapidOf(env)
+  if (!vapid) return
+  const { results } = await env.DB.prepare('SELECT * FROM reminders WHERE next_send <= ? ORDER BY next_send LIMIT ?')
+    .bind(now, BATCH_SIZE)
+    .all<Row>()
+
+  const tokens = new Map<string, Promise<string>>()
+  const statuses = await Promise.allSettled(
+    results.map(async (row) => {
+      const slot = row.retry_slot ?? row.next_send
+      const following = nextSend(JSON.parse(row.times), row.time_zone, now)
+      const claim = await env.DB.prepare(
+        'UPDATE reminders SET next_send = ?, retry_slot = NULL WHERE id = ? AND next_send = ?',
+      )
+        .bind(following, row.id, row.next_send)
+        .run()
+      if (!claim.meta.changes || now - slot >= PUSH_TTL_SECONDS * 1000) return
+
+      const { origin } = new URL(row.endpoint)
+      if (!tokens.has(origin)) tokens.set(origin, vapidAuthorization(vapid, row.endpoint, now))
+      const response = await fetch(row.endpoint, {
+        method: 'POST',
+        headers: { authorization: await tokens.get(origin)!, ttl: String(PUSH_TTL_SECONDS), urgency: 'normal' },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10_000),
+      })
+
+      if (response.status === 404 || response.status === 410) {
+        await env.DB.prepare('DELETE FROM reminders WHERE id = ?').bind(row.id).run()
+      } else if (response.status === 429 || response.status >= 500) {
+        const wait = Number(response.headers.get('retry-after')) * 1000 || 0
+        const retryAt = now + Math.max(wait, RETRY_AFTER_MS)
+        // Give up when the next slot comes first or the reminder would be too old.
+        if (retryAt < following && retryAt - slot < PUSH_TTL_SECONDS * 1000) {
+          await env.DB.prepare('UPDATE reminders SET next_send = ?, retry_slot = ? WHERE id = ? AND next_send = ?')
+            .bind(retryAt, slot, row.id, following)
+            .run()
+        }
+      }
+      if (!response.ok) console.warn(`push refused with status ${response.status}`)
+    }),
+  )
+  // Never log the reason: it can hold the push address.
+  const errors = statuses.filter((s) => s.status === 'rejected').length
+  if (errors) console.error(`${errors} reminders could not be sent`)
+}
