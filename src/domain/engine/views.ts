@@ -122,6 +122,14 @@ export function cardView(m: Model, run: Run, challenge: Challenge): CardView {
     doneToday: todayCheckIn !== undefined,
     todayCheckIn,
     canCheckIn,
+    joined: runWeek !== undefined,
+    nextLevel: run.level,
+    nextAmount: amountFor(challenge, run),
+    lightNow: runWeek !== undefined && runWeek.level !== 'light' && m.open!.startedOn <= m.today && !m.reviewDue(),
+    journal: m.checkIns
+      .filter((c) => c.runId === run.id && (c.text || c.person))
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map(({ date, text, person }) => ({ date, text, person })),
     opensAt,
     yesterday,
     coverable,

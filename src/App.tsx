@@ -10,7 +10,7 @@ import { OutingsSheet, PeopleSheet } from './screens/people'
 import { ReviewScreen } from './screens/review'
 import { PrivacySheet, SettingsSheet, StorageProblemScreen, SupportSheet } from './screens/settings'
 import { SetupFlow } from './screens/setup'
-import { TodayScreen } from './screens/today'
+import { CardSheet, TodayScreen } from './screens/today'
 import { YearScreen } from './screens/year'
 import { useDevice, useStorageProblem, useToday } from './store'
 import { BottomBar, Button, Notice } from './ui'
@@ -52,6 +52,8 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <SyncSheet />
     case 'usage':
       return <UsageSheet />
+    case 'card':
+      return <CardSheet runId={param} />
   }
 }
 

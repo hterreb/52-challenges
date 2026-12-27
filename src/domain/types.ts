@@ -294,6 +294,15 @@ export interface CardView {
   /** Today's check-in, if there is one. */
   todayCheckIn?: CheckIn
   canCheckIn: boolean
+  /** False while a card waits for the next week. */
+  joined: boolean
+  /** The level and amount from the next week on. */
+  nextLevel: Level
+  nextAmount: Amount
+  /** Switching to light now changes this week, which then earns no boon (D4). */
+  lightNow: boolean
+  /** Check-ins of this run that hold words or a name, newest first. */
+  journal: { date: LocalDate; text?: string; person?: string }[]
   /** Set when the check-in opens later today. */
   opensAt?: LocalTime
   /** Set while yesterday is missed and can still be acted on (D10). */

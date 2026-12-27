@@ -98,23 +98,34 @@ export function Card({ card, compact, sub = card.cue?.text, paused }: CardProps)
 }
 
 /** What an older card shows when a newer one lies on it, with its own check. */
-export function CardStrip({ card, onCheck }: { card: CardView; onCheck: () => void }) {
+export function CardStrip({ card, onCheck, onSelect }: { card: CardView; onCheck: () => void; onSelect?: () => void }) {
   const stamp = useStamp(card.runId, card.pips)
   const off = !card.doneToday && !card.canCheckIn
+  const info = (
+    <>
+      <Corner card={card} />
+      <span className="ui-strip-name">
+        <span className="ui-card-title">{card.challenge.title}</span>
+        <span className="ui-strip-pips">
+          {card.pips.map((pip, i) => (
+            <PipShape key={`${i}${pip}`} card={card} pip={pip} stamp={stamp === i} />
+          ))}
+        </span>
+        {off && card.opensAt && <span className="ui-card-sub">From {card.opensAt}</span>}
+      </span>
+    </>
+  )
   return (
     <div className={`ui-strip ui-suit-${card.challenge.suit}`}>
-      <div className="ui-strip-info" role="img" aria-label={card.label}>
-        <Corner card={card} />
-        <div className="ui-strip-name">
-          <div className="ui-card-title">{card.challenge.title}</div>
-          <div className="ui-strip-pips">
-            {card.pips.map((pip, i) => (
-              <PipShape key={`${i}${pip}`} card={card} pip={pip} stamp={stamp === i} />
-            ))}
-          </div>
-          {off && card.opensAt && <div className="ui-card-sub">From {card.opensAt}</div>}
+      {onSelect ? (
+        <button type="button" className="ui-strip-info" aria-label={`${card.label} Show this card.`} onClick={onSelect}>
+          {info}
+        </button>
+      ) : (
+        <div className="ui-strip-info" role="img" aria-label={card.label}>
+          {info}
         </div>
-      </div>
+      )}
       <button type="button" className="ui-check" aria-pressed={card.doneToday} aria-label={`Done for today: ${card.challenge.title}`} disabled={off} onClick={onCheck}>
         <svg viewBox="0 0 42 42" aria-hidden="true">
           <circle cx="21" cy="21" r="19" />
