@@ -48,6 +48,20 @@ export function ChoiceRow({ label, hint, cost, ...input }: ChoiceRowProps) {
   )
 }
 
+/** A tick box with its sentence, for consent and yes or no settings. */
+export function CheckRow({ label, hint, ...input }: Omit<ComponentProps<'input'>, 'type'> & { label: string; hint?: string }) {
+  const id = useId()
+  return (
+    <label className="ui-tick">
+      <input type="checkbox" aria-labelledby={`${id}l`} aria-describedby={hint ? `${id}h` : undefined} {...input} />
+      <span className="ui-choice-text">
+        <b id={`${id}l`}>{label}</b>
+        {hint && <small id={`${id}h`}>{hint}</small>}
+      </span>
+    </label>
+  )
+}
+
 export function ToggleRow({ label, included, onChange }: { label: string; included: boolean; onChange: (included: boolean) => void }) {
   const id = useId()
   return (

@@ -20,6 +20,7 @@
  *   ChoiceGroup  { legend; hideLegend?; children: ChoiceRow[] }
  *   ChoiceRow    input props (name, value, checked, onChange, disabled) + { label; hint?; cost? }
  *   ToggleRow    { label; included; onChange(included) }
+ *   CheckRow     checkbox input props + { label; hint? }
  *   ChipGroup    { legend; hideLegend?; options: { value, label }[]; value?; onChange(value) }
  *   ScalePicker  { legend; hideLegend?; max: 5 | 7; value?: number; onChange(n); lowLabel?; highLabel? }
  *   NumberStepper{ label; value; onChange(n); min?; max?; step?; unit? }
@@ -41,5 +42,5 @@ import './ui.css'
 
 export { Card, CardStrip, Stack } from './Card'
 export { BoonBalance, BoonRow, BoonSeal, GoodWeekTrack, SuitIcon, SUIT_NAMES, WeekChip, YearGrid } from './marks'
-export { Button, ChipGroup, ChoiceGroup, ChoiceRow, Field, NumberStepper, ScalePicker, TextArea, ToggleRow } from './controls'
+export { Button, ChipGroup, ChoiceGroup, ChoiceRow, Field, NumberStepper, ScalePicker, TextArea, ToggleRow, CheckRow } from './controls'
 export { Badge, BottomBar, Notice, Screen, Sheet, Toast, type Tab } from './layout'

@@ -47,7 +47,7 @@ function OpenedSheet({ name, param }: OpenSheet) {
     case 'outings':
       return <OutingsSheet />
     case 'reminders':
-      return <RemindersSheet />
+      return <RemindersSheet offer={param === 'offer'} />
     case 'sync':
       return <SyncSheet />
     case 'usage':
