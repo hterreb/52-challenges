@@ -6,6 +6,8 @@ import { read } from './model'
 import { reduce } from './reduce'
 import { boonsView, suggest, todayView, yearView } from './views'
 
+export { holidayCost } from './model'
+
 export interface EngineParts {
   library: Challenge[]
   screenOwn: typeof screenOwn

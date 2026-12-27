@@ -1,0 +1,57 @@
+.rv-result {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+.rv-result .ui-seal {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+}
+.rv-badges {
+  display: grid;
+  gap: var(--space-2);
+}
+.rv-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.rv-summary {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.rv-summary li {
+  display: grid;
+  background: var(--card);
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) 1rem;
+}
+
+/* A full week: the card turns over once, and the boon drops into the balance. */
+@media (prefers-reduced-motion: no-preference) {
+  .rv-turn {
+    animation: rv-turn 0.32s ease-in-out;
+  }
+  @keyframes rv-turn {
+    from {
+      transform: perspective(60rem) rotateY(-360deg);
+    }
+    to {
+      transform: perspective(60rem) rotateY(0deg);
+    }
+  }
+  .rv-drop .ui-balance .ui-seal {
+    animation: rv-drop 0.32s ease-in;
+  }
+  @keyframes rv-drop {
+    from {
+      transform: translateY(-2.5rem) scale(1.4);
+      opacity: 0;
+    }
+  }
+}

@@ -1,0 +1,96 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NavProvider } from '../../nav'
+import { eraseEverything, loadState } from '../../store'
+import { begin, check, day, goodWeeks, ok, on, week } from '../review/seed'
+import { BoonsSheet } from '.'
+
+beforeEach(eraseEverything)
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+const show = () => render(<NavProvider><BoonsSheet /></NavProvider>)
+const press = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name }))
+const pick = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('radio', { name }))
+const set = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const balance = async () => (await loadState()).boons.reduce((sum, b) => sum + b.amount, 0)
+const pauses = async () => (await loadState()).pauses.filter((p) => !p.deleted)
+
+describe('boons sheet', () => {
+  it('covers any missed day, not only yesterday', async () => {
+    const run = await begin()
+    await goodWeeks([run], 1, 1)
+    await check(run, 10)
+    on(11)
+    show()
+    await pick('Cover Monday 11 January')
+    await press('Cover for 1 boon')
+    await waitFor(async () => expect((await loadState()).boons.map((b) => b.date)).toContain(day(8)))
+    expect(await balance()).toBe(1)
+    await waitFor(() => expect(screen.queryByRole('radio', { name: 'Cover Monday 11 January' })).toBeNull())
+    expect(screen.getByRole('radio', { name: 'Cover Tuesday 12 January' })).toBeTruthy()
+  })
+
+  it('updates the holiday price with the dates and says when the balance is too low', async () => {
+    await begin()
+    on(2)
+    show()
+    await pick('Holiday pause')
+    await screen.findByRole('button', { name: 'Pause for 1 boon' })
+    set('Back on', day(12))
+    await screen.findByText('That needs 2 boons and you hold 1. You earn one for every full week.')
+    expect((screen.getByRole('button', { name: 'Pause for 2 boons' }) as HTMLButtonElement).disabled).toBe(true)
+    set('Back on', day(18))
+    await screen.findByText('A holiday pause can be 14 days at most.')
+    set('Back on', day(9))
+    await press('Pause for 1 boon')
+    await waitFor(async () => expect(await pauses()).toMatchObject([{ kind: 'holiday', from: day(2), backOn: day(9) }]))
+    expect(await balance()).toBe(0)
+  })
+
+  it('starts a health pause for free with no end, and ends it', async () => {
+    await begin()
+    on(2)
+    show()
+    await pick('Health pause')
+    await press('Pause for free')
+    await waitFor(async () => expect((await pauses())[0]).toMatchObject({ kind: 'health', from: day(2) }))
+    expect((await pauses())[0]!.backOn).toBeUndefined()
+    await press('Come back early')
+    await waitFor(async () => expect((await pauses())[0]!.backOn).toBe(day(2)))
+    expect(await balance()).toBe(1)
+  })
+
+  it('says when a pause starts tomorrow, and offers no second one', async () => {
+    const run = await begin()
+    await check(run, 2)
+    show()
+    await pick('Health pause')
+    await screen.findByText('Today is already done, so the pause starts tomorrow.')
+    await press('Pause for free')
+    await screen.findByText('Planned from Wednesday 6 January.')
+    expect(screen.queryByRole('radio', { name: /pause/ })).toBeNull()
+  })
+
+  it('cancels a planned pause and gives the boon back', async () => {
+    await begin()
+    on(2)
+    await ok({ type: 'startPause', kind: 'holiday', from: day(5), backOn: day(8) })
+    show()
+    await screen.findByText('Planned from Friday 8 January until Monday 11 January.')
+    await press('Cancel this pause')
+    await waitFor(async () => expect(await pauses()).toEqual([]))
+    expect(await balance()).toBe(1)
+  })
+
+  it('says why it cannot pause while the week waits for its review', async () => {
+    const run = await begin()
+    await check(run, ...week(1, 3))
+    on(9)
+    show()
+    await pick('Health pause')
+    await screen.findByText('Close your week first, then pause.')
+  })
+})

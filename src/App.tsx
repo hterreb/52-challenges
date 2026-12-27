@@ -7,7 +7,7 @@ import { CardSheet, CardsScreen } from './screens/cards'
 import { ChooseScreen, ChooseSheet, OwnSheet, WaitingScreen } from './screens/choose'
 import { RemindersSheet, SyncSheet, UsageSheet } from './screens/connect'
 import { OutingsSheet, PeopleSheet } from './screens/people'
-import { ReviewScreen } from './screens/review'
+import { AddCardOffer, ReviewScreen } from './screens/review'
 import { PrivacySheet, SettingsSheet, StorageProblemScreen, SupportSheet } from './screens/settings'
 import { SetupFlow } from './screens/setup'
 import { KeptChecks, RunSheet, TodayScreen } from './screens/today'
@@ -66,6 +66,8 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <UsageSheet />
     case 'run':
       return <RunSheet runId={param} />
+    case 'slot':
+      return <AddCardOffer />
   }
 }
 

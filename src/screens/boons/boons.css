@@ -1,0 +1,15 @@
+.bn-pause {
+  display: grid;
+  gap: var(--space-2);
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) 1rem;
+}
+/* Side by side, one above the other with large text. */
+.bn-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+  gap: var(--space-2);
+  align-items: start;
+}

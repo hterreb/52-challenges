@@ -166,6 +166,12 @@ export function reviewItems(m: Model): { runWeek: RunWeek; run: Run; item: Revie
       becomesSteady: before < STEADY_WEEKS && after >= STEADY_WEEKS,
       askHabit: after >= run.askHabitAt,
       suggestLight: result === 'short',
+      // Notes come from the library (Part 2 of the spec).
+      weeklyOption:
+        challenge.note === 'Weekly after week 1' && after >= 1 && runWeek.amount.days > 1
+          ? { ...runWeek.amount, days: 1 }
+          : undefined,
+      suggestEightWeeks: challenge.note === 'Suggest eight weeks' && result !== 'short' && after === 2,
     }
     return [{ runWeek, run, item }]
   })
@@ -174,7 +180,10 @@ export function reviewItems(m: Model): { runWeek: RunWeek; run: Run; item: Revie
 function reviewView(m: Model, after: (results: RunWeek[]) => Model): ReviewView {
   const items = reviewItems(m)
   const closed = after(items.map(({ runWeek, item }) => ({ ...runWeek, result: item.result })))
-  return { weekIndex: m.open!.index, items: items.map((i) => i.item), newBadges: closed.newBadges() }
+  const newBadges = closed.newBadges()
+  // Given at check-in, so it is already held. The review still tells of it.
+  if (live(m.state.badges).some((b) => b.id === 'comeback' && b.earnedOn >= m.open!.startedOn)) newBadges.push('comeback')
+  return { weekIndex: m.open!.index, items: items.map((i) => i.item), newBadges }
 }
 
 /** The first week back: the week a pause ended in, or the one that starts right after it. */
@@ -286,6 +295,7 @@ export function yearView(m: Model, year?: number): YearView {
 
 export function boonsView(m: Model): BoonsView {
   return {
+    pause: m.pauseOn(m.today) ?? m.pauses.find((p) => p.from > m.today),
     balance: m.balance,
     max: MAX_BOONS,
     coverable: cards(m).flatMap((c) => c.coverable.map((date) => ({ runId: c.runId, title: c.challenge.title, date }))),

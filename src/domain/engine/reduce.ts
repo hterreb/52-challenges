@@ -5,7 +5,7 @@ import type {
 } from '../types'
 import type { screenOwn } from '../safety'
 import { addDays, daysBetween, isDate, isTime, later } from './dates'
-import { MAX_BOONS, amountFor, type Model } from './model'
+import { MAX_BOONS, amountFor, holidayCost, type Model } from './model'
 import { dayFacts, reviewItems } from './views'
 
 export interface Context {
@@ -417,7 +417,7 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
           !m.pauses.some((p) => p.kind === 'holiday' && p.backOn! >= from && p.from <= backOn!),
           'invalidDates',
         )
-        const cost = Math.ceil(length / 7)
+        const cost = holidayCost(from, backOn!)
         need(m.balance >= cost, 'noBoons')
         put('boons', { id: `pause:${pause.id}`, kind: 'pause', amount: -cost, date: today, pauseId: pause.id })
       }
