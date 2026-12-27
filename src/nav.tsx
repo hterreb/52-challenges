@@ -43,6 +43,14 @@ export function NavProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // After a reload no sheet is open, whatever the history says.
     history.replaceState({ depth: 0 }, '')
+    // `?sheet=people` opens a sheet at once. Development and e2e builds only.
+    if (import.meta.env.DEV || import.meta.env.VITE_E2E === '1') {
+      const name = new URLSearchParams(location.search).get('sheet') as SheetName | null
+      if (name) {
+        history.pushState({ depth: 1 }, '')
+        setSheets([{ name }])
+      }
+    }
     const onBack = (event: PopStateEvent) => setSheets((all) => all.slice(0, depthOf(event.state)))
     addEventListener('popstate', onBack)
     return () => removeEventListener('popstate', onBack)
