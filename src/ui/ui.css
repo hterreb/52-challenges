@@ -275,10 +275,19 @@ button:disabled {
   align-items: center;
   gap: var(--space-1) var(--space-3);
 }
+button.ui-strip-info {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
 .ui-strip-name {
+  display: block;
   flex: 1 1 9rem;
   min-width: 0;
 }
+.ui-strip-name .ui-card-title,
+.ui-strip-name .ui-card-sub { display: block; }
 .ui-strip-name .ui-card-title { font-size: 1.375rem; }
 .ui-strip-pips {
   display: flex;

@@ -253,3 +253,28 @@ describe('people and outings', () => {
     expect(engine.todayView(sim.state, at(START)).mode).toBe('choose')
   })
 })
+
+describe('what Today and the card details need', () => {
+  it('says whether a card has joined and whether light would change this week', () => {
+    const s = new Sim()
+    const id = s.take('walk')
+    expect(s.card(id)).toMatchObject({ joined: true, lightNow: true, nextLevel: 'standard' })
+    s.ok({ type: 'changeLevel', runId: id, level: 'light' })
+    expect(s.card(id)).toMatchObject({ lightNow: false, nextLevel: 'light', nextAmount: { text: '10 minutes' } })
+    s.ok({ type: 'changeLevel', runId: id, level: 'standard' })
+    // Back to standard waits for the next week.
+    expect(s.card(id)).toMatchObject({ level: 'light', nextLevel: 'standard', nextAmount: { text: '20 minutes' } })
+  })
+
+  it('keeps the words and names of a run, newest first', () => {
+    const s = new Sim()
+    const id = s.take('walk')
+    s.ok({ type: 'checkIn', runId: id, date: day(1), text: 'first' })
+    s.day(2).ok({ type: 'checkIn', runId: id, date: day(2), person: 'Sam' })
+    s.day(3).ok({ type: 'checkIn', runId: id, date: day(3) })
+    expect(s.card(id).journal).toEqual([
+      { date: day(2), person: 'Sam', text: undefined },
+      { date: day(1), text: 'first', person: undefined },
+    ])
+  })
+})

@@ -1,0 +1,42 @@
+/* Today and card details. */
+.td-say {
+  text-align: center;
+}
+.td-say:empty {
+  display: none;
+}
+.td-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.td-row .ui-button {
+  flex: 1 1 8rem;
+  width: auto;
+}
+.td-written {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.td-timer {
+  text-align: center;
+}
+.td-time {
+  font: 800 var(--text-corner) / 1.1 var(--font-title);
+  font-variant-numeric: tabular-nums;
+}
+.td-journal {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.td-journal li {
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3);
+}
