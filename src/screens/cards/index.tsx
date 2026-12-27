@@ -1,5 +1,202 @@
-import { Screen } from '../../ui'
+import { useState } from 'react'
+import { engine } from '../../domain/engine'
+import type { AppState, Challenge } from '../../domain/types'
+import { useNav } from '../../nav'
+import { useAppState, useNow, useToday } from '../../store'
+import { Badge, Button, Field, Notice, Screen, Sheet, SUIT_NAMES, SuitIcon } from '../../ui'
+import { HiddenCards } from './HiddenCards'
+import { SUITS, amountText, refusalText, send } from './text'
+import './cards.css'
+
+function CardList({ cards, onOpen }: { cards: Challenge[]; onOpen: (id: string) => void }) {
+  return (
+    <ul className="cd-list">
+      {cards.map((c) => (
+        <li key={c.id}>
+          <button type="button" className={`cd-row ui-suit-${c.suit}`} onClick={() => onOpen(c.id)}>
+            <SuitIcon suit={c.suit} label={SUIT_NAMES[c.suit]} />
+            <span className="cd-text">
+              <b>{c.title}</b>
+              <small>{amountText(c.standard)}</small>
+              <small>Light: {amountText(c.light)}</small>
+              {c.safety && <span className="cd-mark">Safety check</span>}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The cards to browse: not hidden, and on no topic that is left out (D17). */
+function browsable(state: AppState) {
+  const { hiddenChallenges, hiddenTopics } = state.settings
+  const shown = engine.allChallenges(state).filter((c) => !hiddenChallenges.includes(c.id))
+  const kept = shown.filter((c) => c.source === 'own' || !c.topics.some((t) => hiddenTopics.includes(t)))
+  return { kept, leftOut: shown.length - kept.length }
+}
 
 export function CardsScreen() {
-  return <Screen title="Cards">{null}</Screen>
+  const { open } = useNav()
+  const state = useAppState()
+  const [search, setSearch] = useState('')
+  if (!state) return null
+
+  const { kept, leftOut } = browsable(state)
+  const words = search.trim().toLowerCase()
+  const found = words
+    ? kept.filter((c) => `${c.title} ${c.name} ${SUIT_NAMES[c.suit]}`.toLowerCase().includes(words))
+    : kept
+  const own = found.filter((c) => c.source === 'own')
+  const show = (id: string) => open('card', id)
+
+  return (
+    <Screen title="Cards">
+      <Field label="Search the cards" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <Button onClick={() => open('own')}>Write your own</Button>
+      <p className="ui-sr" role="status">
+        {words ? `${found.length} ${found.length === 1 ? 'card' : 'cards'} found` : ''}
+      </p>
+      {found.length === 0 && <p>No card matches. Try another word, or write your own.</p>}
+      {own.length > 0 && (
+        <section className="ui-stackv" aria-labelledby="cd-own">
+          <h2 id="cd-own">Your own cards</h2>
+          <CardList cards={own} onOpen={show} />
+        </section>
+      )}
+      {SUITS.map((suit) => {
+        const cards = found.filter((c) => c.source === 'library' && c.suit === suit)
+        return (
+          cards.length > 0 && (
+            <section key={suit} className="ui-stackv" aria-labelledby={`cd-${suit}`}>
+              <h2 id={`cd-${suit}`}>{SUIT_NAMES[suit]}</h2>
+              <CardList cards={cards} onOpen={show} />
+            </section>
+          )
+        )
+      })}
+      {leftOut > 0 && (
+        <p className="ui-quiet">
+          {leftOut === 1 ? 'One card is' : `${leftOut} cards are`} left out because of your topics. You can change them
+          in Settings.
+        </p>
+      )}
+      {leftOut > 0 && (
+        <Button variant="quiet" onClick={() => open('settings')}>
+          Open Settings
+        </Button>
+      )}
+      <HiddenCards state={state} />
+    </Screen>
+  )
+}
+
+export function CardSheet({ challengeId }: { challengeId: string }) {
+  const { open, close, toast } = useNav()
+  const state = useAppState()
+  const today = useToday()
+  const at = useNow()
+  const [confirming, setConfirming] = useState(false)
+  const [problem, setProblem] = useState<string>()
+
+  const card = state && engine.allChallenges(state).find((c) => c.id === challengeId)
+  if (!state || !card) {
+    return (
+      <Sheet title="Card" onClose={close}>
+        {state && <p>{refusalText('unknownChallenge')}</p>}
+      </Sheet>
+    )
+  }
+
+  const hidden = state.settings.hiddenChallenges.includes(card.id)
+  const reason = engine.blocked(state, card.id, at)
+
+  async function hide() {
+    const failed = await send({ type: 'hideChallenge', challengeId: card!.id })
+    setProblem(failed)
+  }
+
+  async function remove() {
+    const failed = await send({ type: 'deleteOwn', id: card!.id })
+    setConfirming(false)
+    setProblem(failed)
+    if (!failed) {
+      close()
+      toast('Card deleted.')
+    }
+  }
+
+  return (
+    <Sheet title={card.title} onClose={close}>
+      <p className={`cd-suit ui-suit-${card.suit}`}>
+        <SuitIcon suit={card.suit} />
+        {SUIT_NAMES[card.suit]}
+        {card.safety && <Badge>Safety check</Badge>}
+        {card.food && <Badge>Food</Badge>}
+      </p>
+      <dl className="cd-amounts">
+        <div>
+          <dt>Standard</dt>
+          <dd>{amountText(card.standard)}</dd>
+        </div>
+        <div>
+          <dt>Light</dt>
+          <dd>{amountText(card.light)}</dd>
+        </div>
+      </dl>
+      {card.note && <p className="ui-quiet">{card.note}</p>}
+      {card.safety && <p>There’s a short safety check before this one starts.</p>}
+      {!card.boonCover && <p>A boon can’t cover a day on this card.</p>}
+
+      {hidden ? (
+        <>
+          <p>You’ve hidden this card, so we won’t suggest it.</p>
+          <Button onClick={() => void send({ type: 'unhideChallenge', challengeId: card.id }).then(setProblem)}>
+            Unhide this card
+          </Button>
+        </>
+      ) : reason ? (
+        <Notice title="Not right now">{refusalText(reason, today?.goodWeeksToAdd)}</Notice>
+      ) : (
+        <>
+          {today?.mode === 'running' && (today.dayOfWeek ?? 1) > 1 && (
+            <p className="ui-quiet">It starts with your next week.</p>
+          )}
+          <Button onClick={() => open('choose', card.id)}>Take this card</Button>
+        </>
+      )}
+
+      {card.source === 'own' && (
+        <Button variant="outline" onClick={() => open('own', card.id)}>
+          Edit
+        </Button>
+      )}
+      {!hidden && (
+        <Button variant="quiet" onClick={() => void hide()}>
+          Hide this card
+        </Button>
+      )}
+      {card.source === 'own' &&
+        (confirming ? (
+          <Notice
+            title="Delete this card?"
+            actions={[
+              <Button key="yes" variant="outline" onClick={() => void remove()}>
+                Yes, delete it
+              </Button>,
+              <Button key="no" variant="outline" onClick={() => setConfirming(false)}>
+                Keep it
+              </Button>,
+            ]}
+          >
+            Past weeks stay in your year.
+          </Notice>
+        ) : (
+          <Button variant="quiet" onClick={() => setConfirming(true)}>
+            Delete this card
+          </Button>
+        ))}
+      {problem && <p role="alert">{problem}</p>}
+    </Sheet>
+  )
 }

@@ -1,0 +1,130 @@
+import { AxeBuilder } from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+test.skip(({ isMobile }) => !isMobile, 'Phone layout')
+
+const axe = async (page: Page) => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
+}
+
+/** Nothing sticks out sideways at 360 px, at normal and at 200% text. */
+const fits = async (page: Page) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  for (const size of ['100%', '200%']) {
+    await page.evaluate((s) => (document.documentElement.style.fontSize = s), size)
+    const wide = await page.evaluate(() =>
+      [document.documentElement, ...document.querySelectorAll('dialog[open]')].filter((e) => e.scrollWidth > e.clientWidth).length,
+    )
+    expect(wide, `text at ${size}`).toBe(0)
+  }
+  await page.evaluate(() => (document.documentElement.style.fontSize = ''))
+  await page.setViewportSize({ width: 390, height: 844 })
+}
+
+const shot = async (page: Page, name: string) => {
+  if (!process.env.SHOTS) return
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.screenshot({ path: `${process.env.SHOTS}/${name}-${colorScheme}.png` })
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
+}
+
+/** Writes a set-up person with a few weeks of history, without going through the other screens. */
+async function seed(page: Page) {
+  await page.goto('/?now=2027-02-10T19:00')
+  await expect(page.locator('#root')).not.toBeEmpty()
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open('fifty-two')
+      request.onsuccess = () => resolve(request.result)
+    })
+    const tx = db.transaction(['settings', 'runs', 'weeks', 'runWeeks', 'boons', 'badges'], 'readwrite')
+    const put = (table: string, record: object) => tx.objectStore(table).put({ updatedAt: 1, ...record })
+    put('settings', {
+      id: 'settings', adult: true, startOn: '2027-01-04', country: 'GB', hiddenTopics: [], hiddenChallenges: ['lib:tv'],
+      eveningTime: '18:00',
+    })
+    put('boons', { id: 'start', kind: 'start', amount: 1, date: '2027-01-04' })
+    put('badges', { id: 'firstFullWeek', earnedOn: '2027-01-11' })
+    put('runs', { id: 'r1', challengeId: 'lib:walk', level: 'standard', startedOn: '2027-01-04', state: 'active', askHabitAt: 10 })
+    const results = ['full', 'covered', 'short', 'full', 'full', undefined]
+    const starts = ['01-04', '01-11', '01-18', '01-25', '02-01', '02-08']
+    results.forEach((result, i) => {
+      const id = `week:${i + 1}`
+      put('weeks', { id, index: i + 1, startedOn: `2027-${starts[i]}`, ...(result && { reviewedOn: `2027-${starts[i + 1]}` }) })
+      put('runWeeks', {
+        id: `${id}:r1`, weekId: id, runId: 'r1', level: 'standard', amount: { text: '20 minutes', days: 7 }, result,
+      })
+    })
+    await new Promise((resolve) => (tx.oncomplete = resolve))
+    db.close()
+  })
+  await page.reload()
+}
+
+test('year, a card, settings and a backup round trip', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  await seed(page)
+
+  await page.getByRole('button', { name: 'Year', exact: true }).click()
+  await expect(page.getByRole('button', { name: /^Week \d+:/ })).toHaveCount(52)
+  await page.getByRole('button', { name: /^Week 2:/ }).click()
+  await expect(page.getByRole('region', { name: 'Week 2: Week covered' })).toContainText('Go for a walk')
+  await shot(page, 'year')
+  await axe(page)
+  await fits(page)
+
+  await page.getByRole('button', { name: 'Cards', exact: true }).click()
+  await shot(page, 'cards')
+  await axe(page)
+  await fits(page)
+  await page.getByRole('button', { name: /No alcohol/ }).click()
+  await expect(page.getByRole('dialog', { name: 'No alcohol' })).toBeVisible()
+  await shot(page, 'card')
+  await axe(page)
+  await fits(page)
+  // The phone's back button closes the card.
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Year', exact: true }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await shot(page, 'settings')
+  await axe(page)
+  await fits(page)
+
+  const download = page.waitForEvent('download')
+  await settings.getByRole('button', { name: 'Save a backup' }).click()
+  const file = await (await download).path()
+  await settings.getByLabel('Backup file').setInputFiles(file)
+  await expect(settings.getByRole('region', { name: 'Replace what’s on this phone?' })).toContainText('6 weeks')
+  await settings.getByRole('button', { name: 'Replace with this backup' }).scrollIntoViewIfNeeded()
+  await shot(page, 'backup')
+  await axe(page)
+
+  await settings.getByRole('button', { name: /^Support/ }).click()
+  await expect(page.getByRole('link', { name: '999' })).toBeVisible()
+  await shot(page, 'support')
+  await axe(page)
+  await fits(page)
+  await page.goBack()
+
+  await settings.getByRole('button', { name: 'Privacy' }).click()
+  await expect(page.getByRole('dialog', { name: 'Privacy' })).toContainText('legal review')
+  await shot(page, 'privacy')
+  await axe(page)
+  await fits(page)
+  await page.goBack()
+
+  await settings.getByRole('button', { name: 'Replace with this backup' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(errors).toEqual([])
+})

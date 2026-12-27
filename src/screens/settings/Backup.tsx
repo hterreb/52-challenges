@@ -1,0 +1,176 @@
+import { useRef, useState } from 'react'
+import { addDays, localDate } from '../../domain/engine/dates'
+import type { AppState, Instant } from '../../domain/types'
+import { useNav } from '../../nav'
+import {
+  createBackup, readBackup, restoreBackup, saveDevice, useDevice, useNow,
+  type BackupContents, type BackupProblem,
+} from '../../store'
+import { Button, Notice } from '../../ui'
+import './settings.css'
+
+const REFUSALS: Record<BackupProblem, string> = {
+  tooLarge: 'That file is too big to be a backup.',
+  unreadable: 'That file couldn’t be read. Choose a backup file saved by this app.',
+  notABackup: 'That file isn’t a backup from this app.',
+  newerFormat: 'That backup was made by a newer version of the app. Update the app, then load it again.',
+  damaged: 'Parts of that file are damaged, so nothing was loaded. Try another backup.',
+}
+const UNCHANGED = ' What’s on your phone hasn’t changed.'
+
+const day = (at: Instant) =>
+  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(at)
+
+/** Share sheet where files can be shared, otherwise a download. False if the person closed the share sheet. */
+async function handOver(blob: Blob, filename: string): Promise<boolean> {
+  const file = new File([blob], filename, { type: blob.type })
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] })
+      return true
+    } catch (error) {
+      if ((error as Error).name === 'AbortError') return false
+      // Some browsers refuse to share this kind of file. Download it instead.
+    }
+  }
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = filename
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+  return true
+}
+
+export async function saveBackup(lastBackupAt?: Instant): Promise<boolean> {
+  const { blob, filename } = await createBackup()
+  const saved = await handOver(blob, filename)
+  // Nothing left the app, so the date of the last backup stays as it was.
+  if (!saved) await saveDevice({ lastBackupAt }).catch(() => {})
+  return saved
+}
+
+function summary(data: AppState) {
+  const count = (list: { deleted?: true }[], one: string, many = `${one}s`) => {
+    const n = list.filter((r) => !r.deleted).length
+    return `${n} ${n === 1 ? one : many}`
+  }
+  return [
+    count(data.weeks, 'week'),
+    count(data.runs.filter((r) => r.state !== 'finished'), 'card on the go or kept', 'cards on the go or kept'),
+    count(data.checkIns, 'check-in'),
+    count(data.own, 'card of your own', 'cards of your own'),
+    count(data.people, 'person', 'people'),
+    count(data.outings, 'outing'),
+  ]
+}
+
+type Pending = { file: File; contents: Extract<BackupContents, { ok: true }> }
+
+/** Load a file: check it, show what is in it, and replace only after a second tap. */
+export function LoadBackup() {
+  const { goTo, toast } = useNav()
+  const input = useRef<HTMLInputElement>(null)
+  const [pending, setPending] = useState<Pending>()
+  const [problem, setProblem] = useState<string>()
+
+  async function choose(file: File) {
+    setProblem(undefined)
+    setPending(undefined)
+    try {
+      const contents = await readBackup(file)
+      if (contents.ok) setPending({ file, contents })
+      else setProblem(REFUSALS[contents.reason] + UNCHANGED)
+    } catch {
+      setProblem(REFUSALS.unreadable + UNCHANGED)
+    }
+  }
+
+  async function replace() {
+    try {
+      const result = await restoreBackup(pending!.file)
+      if (!result.ok) {
+        setProblem(REFUSALS[result.reason] + UNCHANGED)
+        setPending(undefined)
+        return
+      }
+      goTo('today')
+      toast('Your backup is loaded.')
+    } catch {
+      setProblem('The backup couldn’t be saved on this phone.' + UNCHANGED)
+    }
+  }
+
+  const made = pending?.contents.createdAt && Date.parse(pending.contents.createdAt)
+  return (
+    <>
+      <Button variant="outline" onClick={() => input.current!.click()}>
+        Load a backup
+      </Button>
+      <input
+        ref={input}
+        className="ui-sr"
+        type="file"
+        accept="application/json,.json"
+        aria-label="Backup file"
+        tabIndex={-1}
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (file) void choose(file)
+        }}
+      />
+      {pending && (
+        <Notice
+          title="Replace what’s on this phone?"
+          actions={[
+            <Button key="yes" variant="outline" onClick={() => void replace()}>
+              Replace with this backup
+            </Button>,
+            <Button key="no" variant="outline" onClick={() => setPending(undefined)}>
+              Keep what I have
+            </Button>,
+          ]}
+        >
+          <p>{made ? `This backup was made on ${day(made)}. It holds:` : 'This backup holds:'}</p>
+          <ul>
+            {summary(pending.contents.data).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          <p>Everything on this phone now is replaced by it.</p>
+        </Notice>
+      )}
+      {problem && <p role="alert">{problem}</p>}
+    </>
+  )
+}
+
+export function Backup({ startOn }: { startOn?: string }) {
+  const device = useDevice()
+  const at = useNow()
+  const [message, setMessage] = useState<string>()
+  const last = device?.lastBackupAt
+  // 30 days since the last file, or since the first week if there is none.
+  const since = last ? localDate(new Date(last)) : startOn
+  const old = since !== undefined && addDays(since, 30) < localDate(at)
+
+  async function save() {
+    setMessage(undefined)
+    try {
+      if (await saveBackup(last)) setMessage('Your backup file is ready. Keep it somewhere safe.')
+    } catch {
+      setMessage('The backup file couldn’t be made. Please try again.')
+    }
+  }
+
+  return (
+    <section className="ui-stackv" aria-labelledby="st-backup">
+      <h3 id="st-backup">Backup</h3>
+      <p>{last ? `Last backup: ${day(last)}.` : 'No backup yet.'}</p>
+      {old && <p className="ui-quiet">It’s been more than 30 days. A new one only takes a moment.</p>}
+      <Button onClick={() => void save()}>Save a backup</Button>
+      <p role="status">{message}</p>
+      <LoadBackup />
+    </section>
+  )
+}

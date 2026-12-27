@@ -3,7 +3,7 @@ import type { TodayView } from './domain/types'
 import { NavProvider, useNav, type OpenSheet } from './nav'
 import { isTodayOpen, setIconBadge, useUpdate } from './pwa'
 import { BoonsSheet } from './screens/boons'
-import { CardsScreen } from './screens/cards'
+import { CardSheet, CardsScreen } from './screens/cards'
 import { ChooseScreen, ChooseSheet, OwnSheet, WaitingScreen } from './screens/choose'
 import { RemindersSheet, SyncSheet, UsageSheet } from './screens/connect'
 import { OutingsSheet, PeopleSheet } from './screens/people'
@@ -32,6 +32,8 @@ function OpenedSheet({ name, param }: OpenSheet) {
   switch (name) {
     case 'boons':
       return <BoonsSheet />
+    case 'card':
+      return <CardSheet challengeId={param!} />
     case 'choose':
       return <ChooseSheet challengeId={param} />
     case 'own':
