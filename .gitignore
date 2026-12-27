@@ -1,0 +1,18 @@
+node_modules
+dist
+dist-ssr
+coverage
+playwright-report
+test-results
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+*.local
+.DS_Store
+.remember/
+.claude/
+# Local originals. The name check in the requirements stays private until a name is registered.
+/52-challenges-product-requirements.md
+/52-challenges-design-guide.html
