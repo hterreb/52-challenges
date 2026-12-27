@@ -98,7 +98,8 @@ export function Card({ card, compact, sub = card.cue?.text, paused }: CardProps)
 }
 
 /** What an older card shows when a newer one lies on it, with its own check. */
-export function CardStrip({ card, onCheck }: { card: CardView; onCheck: () => void }) {
+/** Without `onCheck` there is no check button: the top of a card that is not taken yet. */
+export function CardStrip({ card, onCheck }: { card: CardView; onCheck?: () => void }) {
   const stamp = useStamp(card.runId, card.pips)
   const off = !card.doneToday && !card.canCheckIn
   return (
@@ -115,12 +116,14 @@ export function CardStrip({ card, onCheck }: { card: CardView; onCheck: () => vo
           {off && card.opensAt && <div className="ui-card-sub">From {card.opensAt}</div>}
         </div>
       </div>
-      <button type="button" className="ui-check" aria-pressed={card.doneToday} aria-label={`Done for today: ${card.challenge.title}`} disabled={off} onClick={onCheck}>
-        <svg viewBox="0 0 42 42" aria-hidden="true">
-          <circle cx="21" cy="21" r="19" />
-          {card.doneToday && <path d="M12 21l6.5 6.5L30.5 15" />}
-        </svg>
-      </button>
+      {onCheck && (
+        <button type="button" className="ui-check" aria-pressed={card.doneToday} aria-label={`Done for today: ${card.challenge.title}`} disabled={off} onClick={onCheck}>
+          <svg viewBox="0 0 42 42" aria-hidden="true">
+            <circle cx="21" cy="21" r="19" />
+            {card.doneToday && <path d="M12 21l6.5 6.5L30.5 15" />}
+          </svg>
+        </button>
+      )}
     </div>
   )
 }

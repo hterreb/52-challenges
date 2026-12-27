@@ -75,6 +75,12 @@ export function read(state: AppState, library: Challenge[], now: Date) {
     return later(later(today, settings.startOn ?? today), last ? dayAfter(last) : today)
   }
 
+  /** A card taken on day 1 or earlier joins the open week. */
+  const joinsOpenWeek = () => open !== undefined && !weekDays(open).some((d) => d < today)
+
+  /** The day a card taken now would start. */
+  const newCardStart = () => (!open ? nextStart() : joinsOpenWeek() ? open.startedOn : later(today, dayAfter(open)))
+
   const progress = (runWeek: RunWeek): Progress => {
     // The open week also counts days that another phone filed under a different week.
     const days = runWeek.weekId === open?.id ? weekDays(open) : []
@@ -170,7 +176,7 @@ export function read(state: AppState, library: Challenge[], now: Date) {
   return {
     state, now, today, time: localTime(now), settings, own, runs, weeks, runWeeks, checkIns, boons, pauses, open, strays, nextIndex, openRows,
     balance,
-    all, challengeOf, pauseOn, weekDays, dayAfter, nextStart, progress, resultOf, runWeeksOf, reviewDue, goodWeeks,
+    all, challengeOf, pauseOn, weekDays, dayAfter, nextStart, joinsOpenWeek, newCardStart, progress, resultOf, runWeeksOf, reviewDue, goodWeeks,
     activeRuns, byNewest, goodWeeksToAdd, blocked, newBadges,
   }
 }

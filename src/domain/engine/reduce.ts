@@ -159,8 +159,8 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
       const screened = checkLevel(challenge, command.level, command.ownAmount)
       need(!(challenge.safety || screened) || command.safetyPassed === true, 'needsSafetyCheck')
       need(command.cue === undefined || isCue(command.cue))
-      // Day 1 or earlier joins the open week. Later, the card waits for the next one.
-      const joins = open && !m.weekDays(open).some((d) => d < today)
+      // Later than day 1, the card waits for the next week.
+      const joins = m.joinsOpenWeek()
       const run: Run = {
         id: newId(`run`, now, m.state.runs),
         updatedAt,
@@ -168,7 +168,7 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
         level: command.level,
         ownAmount: command.level === 'own' ? command.ownAmount : undefined,
         cue: command.cue,
-        startedOn: !open ? m.nextStart() : joins ? open.startedOn : later(today, m.dayAfter(open)),
+        startedOn: m.newCardStart(),
         state: 'active',
         askHabitAt: 10,
       }

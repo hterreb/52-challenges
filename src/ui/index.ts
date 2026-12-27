@@ -5,7 +5,8 @@
  * Cards
  *   Card         { card: CardView; compact?; sub?: string (default: cue text);
  *                  paused?: { backOn?: LocalDate } }   (a filled pip stamps by itself)
- *   CardStrip    { card: CardView; onCheck(); }        check button is disabled when it cannot be used
+ *   CardStrip    { card: CardView; onCheck?(); }       check button is disabled when it cannot be used;
+ *                                                      without onCheck there is none
  *   Stack        { children }   older CardStrips first (oldest on top), the front Card last
  * Marks
  *   SuitIcon     { suit; label? }                      SUIT_NAMES: Record<Suit, string>

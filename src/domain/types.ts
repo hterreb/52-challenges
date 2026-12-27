@@ -348,6 +348,8 @@ export interface TodayView {
   boons: number
   pause?: PauseView
   review?: ReviewView
+  /** The day a card taken now would start. While a pause is open, only a rough guess. */
+  newCardStartsOn?: LocalDate
   /** A slot is open. A card taken now joins when the next week starts, or today if none runs. */
   canAddCard: boolean
   /** Good weeks still needed on the newest card before another can join. */
