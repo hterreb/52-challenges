@@ -140,7 +140,9 @@ export interface CheckIn extends Synced {
 
 /** The balance is the sum of `amount`. IDs come from the cause, such as `earned:${runWeekId}`. */
 export interface BoonEntry extends Synced {
-  kind: 'start' | 'earned' | 'cover' | 'pause'
+  /** 'adjust' is written by the sync merge only, to keep the balance from 0 to 4. */
+  kind: 'start' | 'earned' | 'cover' | 'pause' | 'adjust'
+| 'earned' | 'cover' | 'pause'
   amount: number
   date: LocalDate
   /** For 'cover': the run, its week and the day covered (`date`). */

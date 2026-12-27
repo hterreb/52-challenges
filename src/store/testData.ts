@@ -1,0 +1,83 @@
+/* Test data only. */
+import type { AppState, Change, Challenge, Command, Engine, ReduceResult } from '../domain/types'
+
+export const emptyState = (): AppState => ({
+  settings: {
+    id: 'settings', updatedAt: 1, adult: false, country: 'other', hiddenTopics: [], hiddenChallenges: [], eveningTime: '18:00',
+  },
+  own: [], runs: [], weeks: [], runWeeks: [], checkIns: [], boons: [], pauses: [], badges: [], keptChecks: [], people: [], outings: [],
+})
+
+const amount = { text: '20 minutes', days: 4 as const, target: 20, unit: 'minutes' }
+
+/** One record with every optional field in every table, and two tombstones. */
+export const fullState = (): AppState => ({
+  settings: { ...emptyState().settings, updatedAt: 5, adult: true, startOn: '2027-01-04', country: 'GB', hiddenTopics: ['money'], hiddenChallenges: ['lib:x'] },
+  own: [{
+    id: 'own:1', updatedAt: 5, source: 'own', suit: 'mind', name: 'Sketch', title: 'Sketch something', standard: amount, light: amount,
+    checkType: 'timer', topics: ['phones'], safety: 'workout', food: false, workout: true, evening: false, boonCover: true, note: 'n',
+  }],
+  runs: [{
+    id: 'r1', updatedAt: 5, challengeId: 'own:1', level: 'own', ownAmount: amount, cue: { text: 'After lunch', time: '13:00' },
+    startedOn: '2027-01-04', state: 'finished', endedOn: '2027-01-11', askHabitAt: 10,
+  }],
+  weeks: [{ id: 'w1', updatedAt: 5, index: 1, startedOn: '2027-01-04', reviewedOn: '2027-01-11' }],
+  runWeeks: [{ id: 'w1:r1', updatedAt: 5, weekId: 'w1', runId: 'r1', amount, level: 'own', switchedToLight: false, result: 'covered' }],
+  checkIns: [
+    { id: 'r1:2027-01-04', updatedAt: 5, runId: 'r1', weekId: 'w1', date: '2027-01-04', value: 20, text: 'Grüße ✏️\nline two', person: 'Sam' },
+    { id: 'r1:2027-01-06', updatedAt: 6, deleted: true } as never,
+  ],
+  boons: [
+    { id: 'cover:r1:2027-01-05', updatedAt: 6, kind: 'cover', amount: -1, date: '2027-01-05', runId: 'r1', weekId: 'w1' },
+    { id: 'pause:p1', updatedAt: 7, kind: 'pause', amount: -1, date: '2027-01-12', pauseId: 'p1' },
+    { id: 'start', updatedAt: 4, kind: 'start', amount: 1, date: '2027-01-04' },
+  ],
+  pauses: [{ id: 'p1', updatedAt: 7, kind: 'holiday', from: '2027-01-12', backOn: '2027-01-19' }],
+  badges: [{ id: 'firstOwn', updatedAt: 5, earnedOn: '2027-01-04' }],
+  keptChecks: [{ id: 'r1:w1', updatedAt: 5, runId: 'r1', weekId: 'w1', date: '2027-01-11', stillDoing: true }],
+  people: [
+    { id: 'h1', updatedAt: 5, name: 'Sam', kind: 'friend', phone: '000' },
+    { id: 'h2', updatedAt: 8, deleted: true } as never,
+  ],
+  outings: [{ id: 'o1', updatedAt: 5, what: 'Walk', date: '2027-01-09', time: '10:00', withWhom: 'Sam' }],
+})
+
+/** Just enough rules to drive the store. The real engine has its own tests. */
+export const fakeEngine: Engine = {
+  initialState: (at) => ({ ...emptyState(), settings: { ...emptyState().settings, updatedAt: at.getTime() } }),
+  reduce(state: AppState, command: Command, at: Date): ReduceResult {
+    const updatedAt = at.getTime()
+    const ok = (...changes: Change[]): ReduceResult => ({ ok: true, changes })
+    switch (command.type) {
+      case 'completeSetup':
+        return ok(
+          { table: 'settings', record: { ...state.settings, adult: true, updatedAt } as never },
+          { table: 'boons', record: { id: 'start', updatedAt, kind: 'start', amount: 1, date: command.startOn } as never },
+        )
+      case 'coverDay': {
+        const balance = state.boons.reduce((sum, entry) => sum + entry.amount, 0)
+        if (balance < 1) return { ok: false, reason: 'noBoons' }
+        const id = `cover:${command.runId}:${command.date}`
+        return ok({ table: 'boons', record: { id, updatedAt, kind: 'cover', amount: -1, date: command.date } as never })
+      }
+      case 'savePerson':
+        return ok({ table: 'people', record: { ...command.person, id: command.id ?? 'h1', updatedAt } as never })
+      case 'deletePerson': {
+        const person = state.people.find((p) => p.id === command.id)
+        return ok({ table: 'people', record: { ...person!, deleted: true, updatedAt } })
+      }
+      default:
+        return { ok: false, reason: 'notAllowed' }
+    }
+  },
+  apply: (state) => state,
+  todayView: (state, at) => ({
+    mode: state.settings.adult ? 'choose' : 'setup', date: at.toDateString(), weekIndex: 0, cards: [],
+    boons: state.boons.reduce((sum, entry) => sum + entry.amount, 0), canAddCard: false, keptDue: [], suggestLightAfterPause: false,
+  }),
+  yearView: (_state, _at, year = 1) => ({ cells: [], position: 1, year, challenges: [], badges: [] }),
+  boonsView: (state) => ({ balance: state.boons.reduce((sum, e) => sum + e.amount, 0), max: 4, coverable: [], longestHoliday: 0 }),
+  suggest: () => undefined,
+  blocked: () => undefined,
+  allChallenges: (): Challenge[] => [],
+}

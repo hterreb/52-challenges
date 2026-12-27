@@ -1,15 +1,66 @@
-import type { AppState, DeviceSettings } from '../domain/types'
+import Dexie from 'dexie'
+import { engine } from '../domain/engine'
+import type { AppState, Change, DeviceSettings, Synced, TableName } from '../domain/types'
+import { now } from './clock'
 
-/* No React in this file: the service worker imports it too. Filled by the storage task. */
+/* No React in this file: the service worker imports it too. */
+
+const tableNames: Record<TableName, true> = {
+  settings: true, own: true, runs: true, weeks: true, runWeeks: true, checkIns: true,
+  boons: true, pauses: true, badges: true, keptChecks: true, people: true, outings: true,
+}
+
+/** The synced tables. `device` is not one of them. */
+export const TABLES = Object.keys(tableNames) as TableName[]
+
+export const db = new Dexie('fifty-two')
+db.version(1).stores(Object.fromEntries([...TABLES, 'device'].map((name) => [name, 'id'])))
+
+/** Everything, tombstones included. For backup and sync. */
+export function loadStored(): Promise<AppState> {
+  return db.transaction('r', TABLES, async () => {
+    const rows = await Promise.all(TABLES.map((name) => db.table(name).toArray()))
+    const state = Object.fromEntries(TABLES.map((name, i) => [name, rows[i]])) as unknown as AppState
+    // Defaults that were never saved get time 0, so that they never win a merge.
+    state.settings = rows[TABLES.indexOf('settings')][0] ?? { ...engine.initialState(now()).settings, updatedAt: 0 }
+    return state
+  })
+}
+
+/** Replaces all synced tables. Call it inside a read-write transaction over `TABLES`. */
+export async function replaceStored(state: AppState): Promise<void> {
+  for (const name of TABLES) {
+    await db.table(name).clear()
+    await db.table(name).bulkPut(name === 'settings' ? [state.settings] : state[name])
+  }
+}
+
+/** Writes the engine’s changes. Call it inside a read-write transaction over `TABLES`. */
+export async function writeChanges(changes: Change[]): Promise<void> {
+  for (const { table, record } of changes) {
+    const old: Synced | undefined = await db.table(table).get(record.id)
+    // A newer write must also win a merge, even if the clock went back.
+    const updatedAt = old ? Math.max(record.updatedAt, old.updatedAt + 1) : record.updatedAt
+    // A deleted record keeps no content, such as a name or a journal text.
+    await db.table(table).put(record.deleted ? { id: record.id, updatedAt, deleted: true } : { ...record, updatedAt })
+  }
+}
 
 export async function loadState(): Promise<AppState> {
-  throw new Error('Storage is not built yet')
+  const state = await loadStored()
+  for (const name of TABLES) {
+    if (name !== 'settings') (state[name] as Synced[]) = state[name].filter((record) => !record.deleted)
+  }
+  return state
 }
 
 export async function loadDevice(): Promise<DeviceSettings> {
-  throw new Error('Storage is not built yet')
+  const { id: _, ...saved } = (await db.table('device').get('device')) ?? {}
+  return { theme: 'system', reminders: { on: false, asked: false, showNames: false }, ...saved }
 }
 
-export async function saveDevice(_patch: Partial<DeviceSettings>): Promise<void> {
-  throw new Error('Storage is not built yet')
+export async function saveDevice(patch: Partial<DeviceSettings>): Promise<void> {
+  await db.transaction('rw', 'device', async () => {
+    await db.table('device').put({ ...(await loadDevice()), ...patch, id: 'device' })
+  })
 }
