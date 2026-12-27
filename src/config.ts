@@ -5,3 +5,5 @@ export const APP_NAME = '52 Challenges'
 export const APP_DESCRIPTION = 'One small challenge a week.'
 /** Page background of the light theme, as in the design guide. */
 export const THEME_COLOR = '#E9F0EC'
+/** Page background of the dark theme. */
+export const THEME_COLOR_DARK = '#0B201E'
