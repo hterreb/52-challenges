@@ -2,7 +2,7 @@
 import type {
   Amount, AppState, BadgeKind, Challenge, LocalDate, Pause, Refusal, Run, RunWeek, Stage, Suit, Synced, Week, WeekResult,
 } from '../types'
-import { addDays, later, localDate, localTime } from './dates'
+import { addDays, daysBetween, later, localDate, localTime } from './dates'
 
 export const MAX_BOONS = 4
 export const MAX_ACTIVE = 3
@@ -186,6 +186,9 @@ export const stage = (run: Run, good: number): Stage =>
 
 /** Days that can no longer be made up (D2). `daysLeft` includes today while today is still open. */
 export const missedCount = (needed: number, have: number, daysLeft: number) => Math.max(0, needed - have - daysLeft)
+
+/** Boons for a holiday pause: one for each started week. */
+export const holidayCost = (from: LocalDate, backOn: LocalDate) => Math.ceil(daysBetween(from, backOn) / 7)
 
 /** D3 */
 export const coverLimit = (needed: number) => Math.min(2, Math.floor(needed / 2))

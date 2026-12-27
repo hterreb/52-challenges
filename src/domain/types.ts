@@ -318,6 +318,10 @@ export interface ReviewItem {
   becomesSteady: boolean
   askHabit: boolean
   suggestLight: boolean
+  /** Gratitude journal after a good week: the same text once a week, offered as an 'own' amount. */
+  weeklyOption?: Amount
+  /** Meditation, at its second good week: say once that benefits showed at eight weeks. */
+  suggestEightWeeks: boolean
 }
 
 export interface ReviewView {
@@ -379,6 +383,8 @@ export interface BoonsView {
   balance: number
   max: number
   coverable: { runId: string; title: string; date: LocalDate }[]
+  /** The pause that 'endPause' would end: the one that is on, or else the next one planned. */
+  pause?: Pause
   /** Longest holiday the balance pays for, in days: 0, 7 or 14. */
   longestHoliday: number
 }
