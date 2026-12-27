@@ -43,9 +43,9 @@ function OpenedSheet({ name, param }: OpenSheet) {
     case 'privacy':
       return <PrivacySheet />
     case 'people':
-      return <PeopleSheet />
+      return <PeopleSheet edit={param} />
     case 'outings':
-      return <OutingsSheet />
+      return <OutingsSheet edit={param} />
     case 'reminders':
       return <RemindersSheet />
     case 'sync':
