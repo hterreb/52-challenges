@@ -2,7 +2,7 @@
 
 > summary: Rules that were settled after the first draft of the spec, with the reason for each.
 > They win over `product-requirements.md` and `design-guide.html` where those are unclear.
-> IDs (D1 to D50) are stable. Code comments and tests refer to them.
+> IDs (D1 to D51) are stable. Code comments and tests refer to them.
 > D22 to D50 come from the spec audit on 28 December 2026. Where they differ from D1 to D21, they win.
 > Replaced: D1 and D2 in full, the 28-day count in D7 (see D31), and the noon limit in D10 (see D47). All others still apply.
 
@@ -58,6 +58,7 @@
 | D48 | A week closes only when its review is answered. Boons, good weeks and badges (the comeback badge too) are given at that moment, never before. A boon needs all seven check-ins (D50). A covered week is a good week without a boon, as before. The habit question is part of the review, so no card is kept without an answer. | A reward stands for a finished week that the person has looked at. |
 | D49 | After week 52 the app plans the next 52 weeks in the same way. Cards that are saved for later and cards the person has not had yet come first. Running cards, good weeks, boons and badges carry on. | A new year is not a new start from zero. |
 | D50 | Every card needs seven check-ins a week, one for each day. A card with fewer than seven active days fills the other days with a rest day, which is a check-in too. A workout card needs four workouts and three rest days. On all other cards it is called a “day off”. A week is full when all seven days are checked in and enough of them are active. There are never more rest days than seven minus the active days. A fifth workout fills its day but earns nothing extra. While rest days are left, the second button says “Rest day” or “Day off” instead of “Not today”. A rest day can be checked in at any time of the day. Boons cover active days only, because a rest day can still be checked in later (D47). A paused day counts as a day off, so a paused week can still reach its goal (D28). Every card shows seven shapes, and a rest day has its own shape. | One rule for every card, and rest is part of the plan. |
+| D51 | The logo is Turnover: a 5 on ink that, turned over, is the 2 on morning pink. Morning pink (`#FFC3CB`) is the brand colour. It is used for the icon, the splash screen, the website and store pictures, and never inside the app. | One shape spells the number, and it stays clear at 24 pixels. No suit, boon or button uses pink. |
 
 ## Open, and only a person can close them
 

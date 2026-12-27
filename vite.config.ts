@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { cloudflare } from '@cloudflare/vite-plugin'
 import { VitePWA } from 'vite-plugin-pwa'
-import { APP_DESCRIPTION, APP_NAME, THEME_COLOR, THEME_COLOR_DARK } from './src/config.ts'
+import { APP_DESCRIPTION, APP_NAME, BRAND_COLOR, THEME_COLOR, THEME_COLOR_DARK } from './src/config.ts'
 
 export default defineConfig({
   plugins: [
@@ -34,7 +34,7 @@ export default defineConfig({
         lang: 'en-GB',
         // A manifest has one colour of each. The dark one is in index.html.
         theme_color: THEME_COLOR,
-        background_color: THEME_COLOR,
+        background_color: BRAND_COLOR,
         display: 'standalone',
         start_url: '/',
         scope: '/',

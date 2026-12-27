@@ -88,7 +88,7 @@ export function SetupFlow() {
       return screen(
         'Are you 18 or over?',
         <>
-          <p>{APP_NAME} gives you one small challenge a week. Some are about alcohol, smoking or fasting, so it’s for adults only.</p>
+          <p>Each week you get one small challenge. Some are about alcohol, smoking or fasting, so this app is for adults only.</p>
           <div className="ui-grow" />
           <div className="ui-stackv">
             <Button onClick={() => setStep('topics')}>Yes, I’m 18 or over</Button>
