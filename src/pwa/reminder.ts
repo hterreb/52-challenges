@@ -48,11 +48,30 @@ export async function showReminder(registration: ServiceWorkerRegistration): Pro
   if (today) await setIconBadge(isTodayOpen(today))
 }
 
-/** Focuses the open app, or opens it on Today. */
+const OPEN_TODAY = 'OPEN_TODAY'
+
+/** Focuses the open app and sends it to Today, or opens it, which starts on Today. */
 export async function openApp(clients: {
-  matchAll(options: { type: 'window'; includeUncontrolled: true }): Promise<ReadonlyArray<{ focus(): Promise<unknown> }>>
+  matchAll(options: { type: 'window'; includeUncontrolled: true }): Promise<
+    ReadonlyArray<{ focus(): Promise<unknown>; postMessage(message: unknown): void }>
+  >
   openWindow(url: string): Promise<unknown>
 }): Promise<void> {
   const [open] = await clients.matchAll({ type: 'window', includeUncontrolled: true })
-  await (open ? open.focus() : clients.openWindow('/'))
+  if (!open) return void (await clients.openWindow('/'))
+  open.postMessage({ type: OPEN_TODAY })
+  await open.focus()
+}
+
+/** The page’s side of a tap on a reminder. Returns a function that stops listening. */
+export function onReminderTap(showToday: () => void): () => void {
+  const worker = navigator.serviceWorker
+  if (!worker) return () => {}
+  const listen = (event: MessageEvent) => {
+    if (event.data?.type === OPEN_TODAY) showToday()
+  }
+  worker.addEventListener('message', listen)
+  // Messages are held back until this is called, unless `onmessage` is used.
+  worker.startMessages?.()
+  return () => worker.removeEventListener('message', listen)
 }

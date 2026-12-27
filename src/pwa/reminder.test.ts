@@ -85,11 +85,13 @@ describe('showReminder', () => {
 })
 
 describe('a tap on the reminder', () => {
-  it('focuses the open app, or opens it on Today', async () => {
+  it('sends the open app to Today and focuses it, or opens it', async () => {
     const focus = vi.fn(async () => {})
+    const postMessage = vi.fn()
     const openWindow = vi.fn(async () => {})
-    await openApp({ matchAll: async () => [{ focus }], openWindow })
+    await openApp({ matchAll: async () => [{ focus, postMessage }], openWindow })
     expect(focus).toHaveBeenCalledOnce()
+    expect(postMessage).toHaveBeenCalledWith({ type: 'OPEN_TODAY' })
     expect(openWindow).not.toHaveBeenCalled()
     await openApp({ matchAll: async () => [], openWindow })
     expect(openWindow).toHaveBeenCalledWith('/')
