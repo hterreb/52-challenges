@@ -189,10 +189,12 @@ describe('every API', () => {
   it('is rate limited by client and API through the platform binding', async () => {
     const limited = { ...env, RATE_LIMIT: test.platformLimit }
     const from = (ip: string) => call(limited, 'POST', '/api/usage', { body: count, headers: { 'cf-connecting-ip': ip } })
-    const statuses: number[] = []
-    for (let i = 0; i < 61; i++) statuses.push((await from('192.0.2.7')).status)
-    expect(statuses.filter((s) => s === 200)).toHaveLength(60)
-    expect(statuses[60]).toBe(429)
+    // The limit is 60 in a clock minute, so a run that crosses into the next minute gets up to 120 through.
+    let passed = 0
+    while (passed <= 120 && (await from('192.0.2.7')).status === 200) passed++
+    expect(passed).toBeGreaterThanOrEqual(60)
+    expect(passed).toBeLessThanOrEqual(120)
+    expect((await from('192.0.2.7')).status).toBe(429)
     expect((await from('192.0.2.8')).status).toBe(200)
   })
 
