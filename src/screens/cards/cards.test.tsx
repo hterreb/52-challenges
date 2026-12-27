@@ -1,0 +1,92 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, expect, it } from 'vitest'
+import { App } from '../../App'
+import { dispatch, eraseEverything, loadState, now } from '../../store'
+
+const today = () => {
+  const d = now()
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+}
+const user = userEvent.setup()
+const click = async (name: string | RegExp) => user.click(await screen.findByRole('button', { name }))
+const openCards = async () => {
+  render(<App />)
+  await click('Cards')
+}
+const own = {
+  suit: 'mind' as const, name: 'Guitar', title: 'Practise guitar', standard: { text: '15 minutes', days: 4 as const },
+  light: { text: '5 minutes', days: 4 as const }, checkType: 'tap' as const, topics: [], food: false, workout: false,
+  evening: false, boonCover: true,
+}
+
+beforeEach(async () => {
+  await eraseEverything()
+  await dispatch({ type: 'completeSetup', hiddenTopics: ['money'], startOn: today(), country: 'GB' })
+})
+
+it('lists the library by suit, with both versions and a safety mark, and leaves out left-out topics', async () => {
+  await openCards()
+  const walk = await screen.findByRole('button', { name: /Go for a walk/ })
+  expect(walk.textContent).toContain('20 minutes, every day')
+  expect(walk.textContent).toContain('Light: 10 minutes, every day')
+  expect(walk.textContent).not.toContain('Safety check')
+  expect(screen.getByRole('button', { name: /No alcohol/ }).textContent).toContain('Safety check')
+  for (const suit of ['Body', 'Go without', 'Mind', 'People and plans']) screen.getByRole('heading', { level: 2, name: suit })
+  expect(screen.queryByRole('button', { name: /spending limit/ })).toBeNull()
+  screen.getByText(/2 cards are left out/)
+})
+
+it('searches', async () => {
+  await openCards()
+  await user.type(await screen.findByLabelText('Search the cards'), 'medit')
+  screen.getByRole('button', { name: /Meditate/ })
+  expect(screen.queryByRole('button', { name: /Go for a walk/ })).toBeNull()
+})
+
+it('hides a card and brings it back', async () => {
+  await openCards()
+  await click(/Go for a walk/)
+  await click('Hide this card')
+  await screen.findByRole('button', { name: 'Unhide this card' })
+  expect(screen.queryByRole('button', { name: 'Take this card' })).toBeNull()
+  await click('Close')
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^.*Go for a walk.*Light/ })).toBeNull())
+  await click('Unhide Go for a walk')
+  await screen.findByRole('button', { name: /Go for a walk.*Light/ })
+  expect((await loadState()).settings.hiddenChallenges).toEqual([])
+})
+
+it('offers a card where the engine allows it, and says why where it does not', async () => {
+  await openCards()
+  await click(/Go for a walk/)
+  await screen.findByRole('button', { name: 'Take this card' })
+  await click('Close')
+  await dispatch({ type: 'takeCard', challengeId: 'lib:walk', level: 'standard' })
+  await click(/Meditate/)
+  await screen.findByText('4 more good weeks with your newest card and you can add another.')
+  expect(screen.queryByRole('button', { name: 'Take this card' })).toBeNull()
+})
+
+it('edits and deletes your own card, after asking', async () => {
+  await dispatch({ type: 'saveOwn', challenge: own })
+  await openCards()
+  const section = await screen.findByRole('region', { name: 'Your own cards' })
+  await user.click(within(section).getByRole('button', { name: /Practise guitar/ }))
+  await screen.findByRole('button', { name: 'Edit' })
+  await click('Delete this card')
+  expect((await loadState()).own).toHaveLength(1)
+  await click('Yes, delete it')
+  await waitFor(async () => expect((await loadState()).own).toHaveLength(0))
+})
+
+it('says why a running card of your own cannot be deleted', async () => {
+  await dispatch({ type: 'saveOwn', challenge: own })
+  const { id } = (await loadState()).own[0]!
+  await dispatch({ type: 'takeCard', challengeId: id, level: 'standard' })
+  await openCards()
+  await click(/Practise guitar/)
+  await click('Delete this card')
+  await click('Yes, delete it')
+  expect((await screen.findByRole('alert')).textContent).toBe('This card is in your stack now. Finish it first.')
+})

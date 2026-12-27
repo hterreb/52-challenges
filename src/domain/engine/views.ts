@@ -1,6 +1,6 @@
 /** View models: everything a screen needs to know, worked out from the model. */
 import type {
-  BoonsView, CardView, Challenge, LocalDate, Pip, ReviewItem, ReviewView, Run, RunWeek, TodayView, YearCell, YearView,
+  BoonsView, CardView, Challenge, LocalDate, Pip, ReviewItem, ReviewView, Run, RunWeek, TodayView, YearCell, YearDetail, YearView,
 } from '../types'
 import { addDays, daysBetween, localDate } from './dates'
 import {
@@ -224,23 +224,34 @@ export function todayView(m: Model, after: (results: RunWeek[]) => Model): Today
 
 export function yearView(m: Model, year?: number): YearView {
   // One cell for each week and for each full seven days of a pause (D1), in date order.
-  const filled: { at: LocalDate; cell: YearCell }[] = []
+  const filled: { at: LocalDate; cell: YearCell; detail: YearDetail }[] = []
   for (const week of m.weeks) {
-    const newest = m
+    const rows = m
       .runWeeksOf(week)
       .flatMap((rw) => {
         const run = m.runs.find((r) => r.id === rw.runId)
         return run ? [{ rw, run }] : []
       })
-      .sort((a, b) => m.byNewest(a.run, b.run))[0]
+      .sort((a, b) => m.byNewest(a.run, b.run))
+    const newest = rows[0]
     const suit = newest && m.challengeOf(newest.run.challengeId)?.suit
     const state = week.id === m.open?.id ? 'now' : (newest?.rw.result ?? 'short')
-    filled.push({ at: m.weekDays(week)[0] ?? week.startedOn, cell: { state, suit } })
+    const at = m.weekDays(week)[0] ?? week.startedOn
+    const cards = rows.flatMap(({ rw, run }) => {
+      const challenge = m.challengeOf(run.challengeId)
+      if (!challenge) return []
+      const { count, needed } = m.progress(rw)
+      const { title, suit } = challenge
+      const result = state === 'now' ? undefined : rw.result
+      return [{ runId: run.id, title, suit, amount: rw.amount.text, count, needed, result }]
+    })
+    filled.push({ at, cell: { state, suit }, detail: { from: at, cards } })
   }
   for (const pause of m.pauses) {
     const end = pause.backOn && pause.backOn < m.today ? pause.backOn : m.today
     for (let d = 7; d <= daysBetween(pause.from, end); d += 7) {
-      filled.push({ at: addDays(pause.from, d - 7), cell: { state: 'paused' } })
+      const at = addDays(pause.from, d - 7)
+      filled.push({ at, cell: { state: 'paused' }, detail: { from: at, pause: pause.kind, cards: [] } })
     }
   }
   filled.sort((a, b) => a.at.localeCompare(b.at))
@@ -251,6 +262,7 @@ export function yearView(m: Model, year?: number): YearView {
 
   return {
     cells: Array.from({ length: 52 }, (_, i): YearCell => filled[(shown - 1) * 52 + i]?.cell ?? { state: 'open' }),
+    details: filled.slice((shown - 1) * 52, shown * 52).map((f) => f.detail),
     position: (current % 52) + 1,
     year: shown,
     challenges: [...m.runs].sort(m.byNewest).flatMap((run) => {

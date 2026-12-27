@@ -11,7 +11,7 @@ import { parseState } from './validate'
 
 export { now } from './clock'
 export { loadDevice, loadState } from './db'
-export { MAX_BACKUP_BYTES, type BackupProblem, type RestoreResult } from './backup'
+export { MAX_BACKUP_BYTES, readBackup, type BackupContents, type BackupProblem, type RestoreResult } from './backup'
 export { mergeStates } from './merge'
 
 /* ---------- Storage problems ---------- */

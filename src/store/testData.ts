@@ -75,7 +75,7 @@ export const fakeEngine: Engine = {
     mode: state.settings.adult ? 'choose' : 'setup', date: at.toDateString(), weekIndex: 0, cards: [],
     boons: state.boons.reduce((sum, entry) => sum + entry.amount, 0), canAddCard: false, keptDue: [], suggestLightAfterPause: false,
   }),
-  yearView: (_state, _at, year = 1) => ({ cells: [], position: 1, year, challenges: [], badges: [] }),
+  yearView: (_state, _at, year = 1) => ({ cells: [], details: [], position: 1, year, challenges: [], badges: [] }),
   boonsView: (state) => ({ balance: state.boons.reduce((sum, e) => sum + e.amount, 0), max: 4, coverable: [], longestHoliday: 0 }),
   suggest: () => undefined,
   blocked: () => undefined,

@@ -144,14 +144,28 @@ const KEY: YearCell[] = [
   { state: 'open' },
 ]
 
+interface YearGridProps {
+  cells: YearCell[]
+  /** With `onSelect`, every week is a button with its own text for screen readers. */
+  cellLabel?: (index: number) => string
+  selected?: number
+  onSelect?: (index: number) => void
+}
+
 /** Four rows of 13 weeks, with the key. */
-export function YearGrid({ cells }: { cells: YearCell[] }) {
+export function YearGrid({ cells, cellLabel, selected, onSelect }: YearGridProps) {
   return (
     <div className="ui-yeargrid">
-      <div className="ui-year" role="img" aria-label={yearLabel(cells)}>
-        {cells.map((c, i) => (
-          <MiniWeek key={i} {...c} />
-        ))}
+      <div className={onSelect ? 'ui-year ui-year--tap' : 'ui-year'} role={onSelect ? 'group' : 'img'} aria-label={yearLabel(cells)}>
+        {cells.map((c, i) =>
+          onSelect ? (
+            <button key={i} type="button" aria-label={cellLabel?.(i)} aria-pressed={i === selected} onClick={() => onSelect(i)}>
+              <MiniWeek {...c} />
+            </button>
+          ) : (
+            <MiniWeek key={i} {...c} />
+          ),
+        )}
       </div>
       <ul className="ui-yearkey">
         {KEY.map((c) => (

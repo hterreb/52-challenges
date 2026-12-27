@@ -1,4 +1,5 @@
 import { APP_NAME } from '../config'
+import type { AppState } from '../domain/types'
 import { now } from './clock'
 import { db, loadStored, replaceStored, saveDevice, TABLES } from './db'
 import { parseState } from './validate'
@@ -25,8 +26,10 @@ export async function createBackup(): Promise<{ filename: string; blob: Blob }> 
   }
 }
 
-/** Replaces everything except the settings of this device, or changes nothing. Rejects if storage fails. */
-export async function restoreBackup(file: Blob): Promise<RestoreResult> {
+export type BackupContents = { ok: true; data: AppState; createdAt?: string } | { ok: false; reason: BackupProblem }
+
+/** Reads and checks a file. Writes nothing, so a screen can show what is in it first. */
+export async function readBackup(file: Blob): Promise<BackupContents> {
   const refuse = (reason: BackupProblem) => ({ ok: false, reason }) as const
   if (file.size > MAX_BACKUP_BYTES) return refuse('tooLarge')
   let parsed: unknown
@@ -35,11 +38,18 @@ export async function restoreBackup(file: Blob): Promise<RestoreResult> {
   } catch {
     return refuse('unreadable')
   }
-  const { app, format, data } = (parsed ?? {}) as { app?: unknown; format?: unknown; data?: unknown }
+  const { app, format, data, createdAt } = (parsed ?? {}) as Record<string, unknown>
   if (app !== APP_ID || typeof format !== 'number') return refuse('notABackup')
   if (format > FORMAT) return refuse('newerFormat')
   const state = format === FORMAT ? parseState(data) : undefined
   if (!state) return refuse('damaged')
-  await db.transaction('rw', TABLES, () => replaceStored(state))
+  return { ok: true, data: state, createdAt: typeof createdAt === 'string' ? createdAt : undefined }
+}
+
+/** Replaces everything except the settings of this device, or changes nothing. Rejects if storage fails. */
+export async function restoreBackup(file: Blob): Promise<RestoreResult> {
+  const read = await readBackup(file)
+  if (!read.ok) return read
+  await db.transaction('rw', TABLES, () => replaceStored(read.data))
   return { ok: true }
 }
