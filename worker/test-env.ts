@@ -1,0 +1,43 @@
+/** A real local D1 with the migrations applied, from wrangler's local mode. For tests only. */
+import { getPlatformProxy } from 'wrangler'
+import worker from './index'
+import type { Env } from './http'
+
+export const ORIGIN = 'https://app.example'
+
+export async function testEnv() {
+  const proxy = await getPlatformProxy<Env>({ persist: false, remoteBindings: false })
+  const { DB, RATE_LIMIT } = proxy.env
+  const migrations = import.meta.glob<string>('./migrations/*.sql', { query: '?raw', import: 'default', eager: true })
+  for (const file of Object.keys(migrations).sort()) {
+    for (const statement of migrations[file].split(';')) {
+      if (statement.trim()) await DB.prepare(statement).run()
+    }
+  }
+  return { proxy, DB, platformLimit: RATE_LIMIT }
+}
+
+interface Options {
+  body?: unknown
+  token?: string
+  /** `null` sends no origin. */
+  origin?: string | null
+  headers?: Record<string, string>
+}
+
+export async function call(env: Env, method: string, path: string, options: Options = {}) {
+  const { body, token, origin = ORIGIN } = options
+  const headers: Record<string, string> = {
+    ...(origin === null ? {} : { origin }),
+    ...(token ? { authorization: `Bearer ${token}` } : {}),
+    ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    ...options.headers,
+  }
+  const request = new Request(ORIGIN + path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+  })
+  const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0], env)
+  return { status: response.status, body: (await response.json()) as any, headers: response.headers }
+}

@@ -1,1 +1,123 @@
-export {}
+/**
+ * Request and response types of the Worker APIs, used by the app and by worker/.
+ * All bodies are JSON. Writes must come from the app's own origin with
+ * `content-type: application/json`. Secrets go in `authorization: Bearer <secret>`.
+ */
+
+export type ApiError =
+  | 'not_found' | 'bad_request' | 'forbidden' | 'too_large' | 'rate_limited'
+  | 'not_set_up' | 'sync_off' | 'conflict' | 'server_error'
+
+export interface ErrorResponse {
+  error: ApiError
+}
+
+export interface OkResponse {
+  ok: true
+}
+
+/* ---------- Reminders (D12) ---------- */
+
+export const MAX_REMINDER_TIMES = 3
+
+/** `GET /api/push-key`. 503 `not_set_up` when the server has no keys. */
+export interface PushKeyResponse {
+  /** VAPID public key, base64url, for `applicationServerKey`. */
+  key: string
+}
+
+/** `POST /api/reminders` creates, `PUT /api/reminders/:id` replaces. `DELETE /api/reminders/:id` has no body. */
+export interface ReminderRequest {
+  /** Only `endpoint` is kept: the push is empty, so no keys are needed. */
+  subscription: { endpoint: string; keys?: unknown; expirationTime?: unknown }
+  /** 1 to 3 local times, 'HH:MM', no repeats. */
+  times: string[]
+  /** IANA name, such as 'Europe/London'. */
+  timeZone: string
+}
+
+/**
+ * Answer to `POST /api/reminders` (status 201). PUT and DELETE need the secret.
+ * A new POST with the same push address replaces the old entry.
+ * PUT and DELETE answer 404 `not_found` for an unknown ID or a wrong secret.
+ */
+export interface ReminderCreated {
+  id: string
+  secret: string
+}
+
+/* ---------- Sync store (D14) ---------- */
+
+/** Longest `data` string, in characters. */
+export const MAX_SYNC_DATA = 1_000_000
+/** A blob that nobody reads or writes for this long is deleted. */
+export const SYNC_EXPIRY_MONTHS = 12
+
+/*
+ * `/api/sync/:syncId`. The phone derives both values from the sync code.
+ * syncId: 22 to 64 base64url characters. Bearer token: 43 to 64 base64url characters.
+ * A wrong token answers 403 `forbidden`. When sync is off, GET and PUT answer
+ * 503 `sync_off`; DELETE still works.
+ */
+
+/** `GET`. 404 `not_found` when nothing is stored. */
+export interface SyncBlob {
+  version: number
+  /** Ciphertext, base64 or base64url. */
+  data: string
+}
+
+/** `PUT`. `version` is the version being replaced, 0 for the first write. */
+export interface SyncPutRequest {
+  version: number
+  data: string
+}
+
+export interface SyncPutResponse {
+  version: number
+}
+
+/** Status 409: the stored version, 0 if nothing is stored. */
+export interface SyncConflict {
+  error: 'conflict'
+  version: number
+}
+
+/* ---------- Usage counts (D13) ---------- */
+
+/**
+ * The counters behind the “Measures” section of the spec. Send only with consent.
+ * A share of people is the second counter divided by the first, so each
+ * “once” counter is sent only once from one phone.
+ */
+export const USAGE_COUNTERS = [
+  /** Once: the first week was reviewed. The base for the shares below. */
+  'week1.done',
+  /** Once: that first week was a good week. */
+  'week1.good',
+  /** Once: a second week started. */
+  'week2.started',
+  /** Once: a challenge became steady. */
+  'steady.first',
+  /** Once: a challenge was kept. */
+  'kept.first',
+  /** Each missed day that a boon covered, and how many were followed by a check-in the next day. */
+  'miss.covered',
+  'miss.covered.next',
+  /** The same for a missed day without a boon. */
+  'miss.open',
+  'miss.open.next',
+] as const
+
+/** A library challenge ID, or 'own' for any challenge the person wrote. */
+export type UsageSubject = `lib:${string}` | 'own'
+
+export type UsageKey = (typeof USAGE_COUNTERS)[number] | `hidden:${UsageSubject}` | `swapped:${UsageSubject}`
+
+export const MAX_USAGE_ENTRIES = 50
+export const MAX_USAGE_N = 10
+
+/** `POST /api/usage`. Each key at most once; `n` is 1 to 10. */
+export interface UsageRequest {
+  counts: { key: UsageKey; n: number }[]
+}
