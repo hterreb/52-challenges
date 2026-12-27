@@ -1,29 +1,5 @@
-import { useNav } from '../../nav'
-import { Sheet } from '../../ui'
+import './connect.css'
 
-export function RemindersSheet() {
-  const { close } = useNav()
-  return (
-    <Sheet title="Reminders" onClose={close}>
-      {null}
-    </Sheet>
-  )
-}
-
-export function SyncSheet() {
-  const { close } = useNav()
-  return (
-    <Sheet title="Private sync" onClose={close}>
-      {null}
-    </Sheet>
-  )
-}
-
-export function UsageSheet() {
-  const { close } = useNav()
-  return (
-    <Sheet title="Usage counts" onClose={close}>
-      {null}
-    </Sheet>
-  )
-}
+export { RemindersSheet } from './RemindersSheet'
+export { SyncSheet } from './SyncSheet'
+export { UsageSheet } from './UsageSheet'

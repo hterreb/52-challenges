@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import { fixtureLibrary, Sim } from '../domain/engine/fixtures'
+import type { AppState } from '../domain/types'
+import { USAGE_COUNTERS } from './contract'
+import { countUsage } from './usage'
+
+const count = (before: AppState, after: AppState) =>
+  Object.fromEntries(countUsage(before, after, fixtureLibrary).map((c) => [c.key, c.n]))
+
+/** Applies one step and returns what it counts. */
+function counted(sim: Sim, step: () => void) {
+  const before = sim.state
+  step()
+  return count(before, sim.state)
+}
+
+describe('countUsage', () => {
+  it('counts the first week once it is reviewed, and the second week', () => {
+    const sim = new Sim()
+    const run = sim.take('walk')
+    for (let n = 1; n <= 7; n++) {
+      expect(counted(sim, () => sim.check(run, n))).toEqual({})
+    }
+    sim.day(8)
+    expect(counted(sim, () => sim.review())).toEqual({ 'week1.done': 1, 'week1.good': 1, 'week2.started': 1 })
+  })
+
+  it('does not call a short week good, and counts its open misses', () => {
+    const sim = new Sim()
+    sim.take('walk')
+    sim.day(8)
+    const counts = counted(sim, () => sim.review())
+    expect(counts['week1.good']).toBeUndefined()
+    expect(counts['week1.done']).toBe(1)
+    expect(counts['miss.open']).toBeGreaterThan(0)
+    expect(counts['miss.open.next']).toBeUndefined()
+  })
+
+  it('counts becoming steady once', () => {
+    const sim = new Sim()
+    const run = sim.take('walk')
+    const all: Record<string, number>[] = []
+    for (let i = 0; i < 5; i++) all.push(counted(sim, () => sim.fullWeek(run)))
+    expect(all.filter((c) => c['steady.first'])).toHaveLength(1)
+  })
+
+  it('names library challenges when hidden, and never anything a person wrote', () => {
+    const sim = new Sim()
+    const secret = 'Call Aunt Margaret about the loan'
+    const amount = { text: secret, days: 1 as const }
+    sim.ok({
+      type: 'saveOwn',
+      challenge: {
+        suit: 'people', name: secret, title: secret, standard: amount, light: amount, checkType: 'tap',
+        topics: [], food: false, workout: false, evening: false, boonCover: true,
+      },
+    })
+    const own = sim.state.own[0].id
+    const before = sim.state
+    sim.ok({ type: 'hideChallenge', challengeId: 'lib:walk' })
+    sim.ok({ type: 'hideChallenge', challengeId: own })
+    const counts = countUsage(before, sim.state, fixtureLibrary)
+    expect(counts).toEqual([
+      { key: 'hidden:lib:walk', n: 1 },
+      { key: 'hidden:own', n: 1 },
+    ])
+    for (const { key, ...rest } of counts) {
+      expect(Object.keys(rest)).toEqual(['n'])
+      expect((USAGE_COUNTERS as readonly string[]).includes(key) || /^(hidden|swapped):(own|lib:[a-z0-9-]+)$/.test(key)).toBe(true)
+    }
+    expect(JSON.stringify(counts)).not.toContain('Margaret')
+  })
+})

@@ -948,3 +948,20 @@ button.ui-strip-info {
   .ui-tabs [aria-current] { text-decoration: underline; }
   .ui-choice:has(:checked) { border-width: 4px; }
 }
+
+/* ---------- tick box ---------- */
+.ui-tick {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-height: var(--size-touch);
+  cursor: pointer;
+}
+.ui-tick input {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.ui-tick .ui-choice-text b { font-weight: 600; }

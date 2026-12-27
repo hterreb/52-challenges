@@ -1,4 +1,4 @@
-import Dexie from 'dexie'
+import Dexie, { liveQuery } from 'dexie'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { engine } from '../domain/engine'
@@ -64,15 +64,32 @@ function keepStorage() {
   navigator.storage?.persist?.().catch(() => {})
 }
 
+type CommandObserver = (before: AppState, after: AppState) => void
+let observer: CommandObserver | undefined
+
+/** For the usage counts: called after each saved command. Changes from sync and restore are not reported. */
+export function observeCommands(next: CommandObserver | undefined) {
+  observer = next
+}
+
+/** Calls back with all stored data, tombstones included, now and after every change. */
+export function watchStored(onData: (state: AppState) => void): () => void {
+  const watch = liveQuery(store.loadStored).subscribe({ next: onData, error: noteProblem })
+  return () => watch.unsubscribe()
+}
+
 /** Load, reduce and write in one transaction, so that two taps or two tabs cannot spend the same boon. */
 export async function dispatch(command: Command): Promise<ReduceResult> {
+  let before: AppState | undefined
   const result = await save(() =>
     store.db.transaction('rw', store.TABLES, async () => {
-      const result = engine.reduce(await store.loadState(), command, now())
+      before = await store.loadState()
+      const result = engine.reduce(before, command, now())
       if (result.ok) await store.writeChanges(result.changes)
       return result
     }),
   )
+  if (result.ok && observer) observer(before!, engine.apply(before!, result.changes))
   if (result.ok && command.type === 'completeSetup') keepStorage()
   return result
 }
