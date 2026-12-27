@@ -1,0 +1,27 @@
+/** Calendar arithmetic on 'YYYY-MM-DD'. Days are counted in UTC, so daylight saving never matters. */
+import type { LocalDate, LocalTime } from '../types'
+
+const DAY = 86_400_000
+const pad = (n: number) => String(n).padStart(2, '0')
+
+const dayNumber = (date: LocalDate) =>
+  Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / DAY
+
+const fromDayNumber = (day: number): LocalDate => {
+  const d = new Date(day * DAY)
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+}
+
+export const addDays = (date: LocalDate, days: number) => fromDayNumber(dayNumber(date) + days)
+export const daysBetween = (from: LocalDate, to: LocalDate) => dayNumber(to) - dayNumber(from)
+export const later = (a: LocalDate, b: LocalDate) => (a > b ? a : b)
+
+export const isDate = (value: unknown): value is LocalDate =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && fromDayNumber(dayNumber(value)) === value
+
+export const isTime = (value: unknown): value is LocalTime =>
+  typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+
+/** The person's own calendar day and clock time. */
+export const localDate = (now: Date): LocalDate => `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+export const localTime = (now: Date): LocalTime => `${pad(now.getHours())}:${pad(now.getMinutes())}`
