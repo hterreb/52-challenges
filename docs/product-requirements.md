@@ -18,10 +18,10 @@ The screens, colours and components are in the companion file, `design-guide.htm
 
 ## How it works
 
-1. **Get a card.** Each week the app suggests one challenge. You can take it, swap it, hide it for good, or write your own.
+1. **Plan your year.** Each of the 52 weeks gets one card. You choose the ones you want, and the app fills the rest at random. You can swap a card, move it, hide it for good, or write your own. **[D23]**
 2. **Check in each day.** One tap fills in that day.
 3. **Finish the week.** A full week earns a boon, and the first one earns a badge.
-4. **Decide what’s next.** Keep the challenge going, make it harder or lighter, or finish it and get a new card.
+4. **Decide what’s next.** Keep the challenge going, make it harder or lighter, or finish it and get the next planned card.
 5. **Stack.** After four good weeks the challenge is steady, and you can add a second one.
 6. **Keep.** After about ten good weeks, if it feels automatic, it counts as a habit and leaves your stack.
 
@@ -35,6 +35,8 @@ Words used throughout:
 | Boon | A token that covers a missed day or pauses everything for a holiday |
 | Good week | A week where you reached the days needed, with or without boons |
 | Stack | The challenges you are running at the same time |
+| Plan | The cards for the coming weeks, one for each week |
+| Saved for later | Planned cards that had to make room. They fill empty weeks first |
 | Kept | A challenge that has become a habit |
 
 ## Rules
@@ -43,11 +45,15 @@ These are the numbers to build from. The reasons are in Part 3.
 
 ### Weeks and check-ins
 
-- A week is seven days from the day you start. Nobody waits for Monday. All running challenges share the same week, and a new one joins when a week starts. **[D1]**
-- After day 7 the weekly review opens. The next week starts on the day you answer it, and days in between count for nothing. **[D1]**
+- Every week runs from Monday 00:00 to Sunday. All running challenges share it, and a new one always starts on a Monday, the first one too. **[D22]**
+- The weekly review opens when Sunday is over, or on Sunday once every challenge has reached its goal. The next week starts on Monday in any case. Without an answer, the cards carry on unchanged. **[D27]**
+- A week closes when you answer its review. Boons, good weeks and badges are given then, not before. **[D48]**
+- You can stop a challenge on any day. That week counts as short, and the next card starts on Monday. **[D29]**
 - Each challenge needs a set number of days: seven for most, four for workouts, as few as one for planning an outing. With fewer than seven, a day only counts as missed once too few days are left to reach the goal. **[D2]**
-- You can check in for today, or for yesterday until noon.
+- You can check in for today, and for every past day of a week until you answer its review. **[D47]**
 - “Go without” challenges can only be checked in from 6 pm, or a time you choose, because the day has to be mostly over.
+- Sleep, bedtime, fasting, phone in the bedroom and phone in the first hour count for the day you wake up, and can be checked in from the morning on. **[D38]**
+- “Not today” offers to go lighter, pause, or leave it. It saves nothing by itself. **[D36]**
 
 ### How a week ends
 
@@ -56,6 +62,8 @@ These are the numbers to build from. The reasons are in Part 3.
 | Full week | Every needed day done | One boon, and it counts as a good week. No boon if you switched to the light version during that week **[D4]** |
 | Covered week | Needed days reached using one or two boons | It counts as a good week |
 | Short week | Fewer days than needed | Nothing is taken away. The app offers the light version |
+
+Two kinds of week have no result: a week touched by a pause, unless the goal is reached **[D28]**, and a week with no check-in at all, which shows as empty **[D27]**.
 
 ### Boons
 
@@ -69,7 +77,9 @@ These are the numbers to build from. The reasons are in Part 3.
 | Health pause | Free, any length, no reason asked |
 | Expiry and sale | Boons never expire and are never sold |
 
-A pause stops every challenge at once. The week picks up where it left off, and the first week back suggests the light version.
+A pause stops every challenge at once. It starts today or later and can end on any day. A week it touches shows as paused, unless you still reach the goal. A holiday of two boons that ends within 7 days gives one back. **[D28]**
+
+After a pause, safety checks are asked again before the card continues **[D32]**. The app suggests the light version, and says that a switch during a week earns no boon **[D33]**.
 
 ### Extending and stacking
 
@@ -77,21 +87,24 @@ A pause stops every challenge at once. The week picks up where it left off, and 
 | --- | --- | --- |
 | Tried | 1 good week | You choose: keep going, change it, or finish |
 | Steady | 4 good weeks | A new slot opens in your stack |
-| Kept | 10 good weeks, and you answer 3 or more out of 5 to “I do this without having to remember” | It leaves the stack and moves to one quick check a week |
+| Kept | 10 good weeks, and you answer 3 or more out of 5 to “I do this without having to remember” | It leaves the stack and moves to one quick check a week. After two “no” answers in a row, the app offers to bring it back **[D34]** |
 
 - One challenge at a time until the first is steady. Each new one must become steady before the next is added.
 - Three active challenges at most. Kept ones don’t count towards the three.
+- If you keep a card going, it overwrites the next week’s planned card. The app tells you and saves that card for later. **[D25]**
+- When a slot is open, the review asks if next week’s card should join. Without an answer it is saved for later. **[D26]**
 - At a perfect pace, new challenges start in weeks 1, 5, 9 and 13, and the first one is kept after week 10. So three is also the most you would ever carry.
 - If the answer to the “without having to remember” question is below 3, the challenge can’t be kept yet, and the app asks again after two more good weeks. **[D6]**
 - The corner number on a card is the good week you are working on, from 1 to 10. It turns to K once the challenge is kept. **[D5]**
-- Good weeks don’t have to be in a row, and a short week never lowers the count.
+- Good weeks don’t have to be in a row, and a short week never lowers the count. If you take a finished challenge again, its good weeks carry on. **[D37]**
 - Only one food challenge runs at a time, and the overnight fast never runs alongside a workout challenge.
 
 ### The year
 
-- Your year is 52 cards from your first day. Every week adds one card, including repeats, so extending never puts you “behind”. Every full seven days of pause adds a pause card. **[D1]**
-- The app suggests from the suit you have used least, skips anything hidden, and skips anything you did in the last 12 weeks.
-- The first suggestion is always one with no safety check.
+- Your year is 52 calendar weeks from your first Monday. Every week has one place, including repeats and pauses, so extending never puts you “behind”. **[D22]**
+- The year is planned in set-up. Weeks you leave open get a random card. The Year view shows every coming card, and you can swap or move it before it starts. In its own week you can swap it until the first check-in. After week 52 the next year is planned the same way. **[D23, D49]**
+- A random card never has a safety check, a hidden topic, or a food or fasting clash. The suits stay even, saved cards come first, and no card comes twice while others are left. **[D24]**
+- If you planned a card with a safety check yourself, the app asks the check before its Monday. **[D24]**
 
 ### Badges
 
@@ -118,19 +131,19 @@ I found no app that joins weekly challenges, earned pauses and step-by-step stac
 
 | # | Feature | It works when |
 | --- | --- | --- |
-| 1 | **Set-up:** confirm 18 or over, choose topics to leave out, choose a start day | A new person sees their first card within four screens, with no account |
-| 2 | **Weekly suggestion:** take, swap, hide, or write your own | A hidden challenge never comes back unless it is unhidden in Settings |
-| 3 | **Amounts:** light, standard, or your own number | You can drop to light mid-week without losing days already done |
-| 4 | **Cue:** “I’ll do it after…” | The cue shows on the card and sets the reminder time |
-| 5 | **Daily check-in**, six types (below) | It takes one tap from opening the app, and works offline |
-| 6 | **Weekly review** with badges | Every week ends in one of the three results above, and offers a next step |
+| 1 | **Set-up:** confirm 18 or over, choose topics to leave out, plan your year | A new person sees their first card within four screens, with no account. The plan is already filled, so nobody has to choose anything |
+| 2 | **Year plan:** choose, swap, move, hide, or write your own **[D23]** | A hidden challenge never comes back unless it is unhidden in Settings |
+| 3 | **Amounts:** light, standard, or your own number. The days a week stay the same **[D30]** | You can drop to light mid-week without losing days already done |
+| 4 | **Cue:** “I’ll do it after…” “Go without” cards have none, except those that count in the morning **[D39]** | The cue shows on the card and sets the reminder time. Without a cue, the reminder comes at the evening time |
+| 5 | **Daily check-in**, six types (below) | It takes one tap from opening the app, and works offline. A number, text, timer or name is optional **[D35]** |
+| 6 | **Weekly review** with badges | Every week with a check-in and no pause ends in one of the three results above, and offers a next step |
 | 7 | **Boons:** cover a day, holiday pause, health pause | The balance can’t go below 0 or above 4, and a pause never costs a good week |
 | 8 | **Stages and stack** | A fourth active challenge can’t be added |
 | 9 | **Your own challenges** | They earn boons, stages and a place in the year like any other card |
-| 10 | **Reminders:** at most one a day per challenge | Lock-screen text never names the challenge unless you turn that on |
+| 10 | **Reminders:** at most one a day per challenge | Lock-screen text never names the challenge unless you turn that on. No reminder comes once the day is done or during a pause **[D41]** |
 | 11 | **Year view** | All 52 weeks show at a glance on a phone |
 | 12 | **Safety checks** (below) | A flagged challenge can’t start until its check is answered |
-| 13 | **Backup:** save and load a file | A backup restores everything on a new phone |
+| 13 | **Backup:** save and load a file, and “Erase everything” **[D45]** | A backup restores everything on a new phone. The app says that anyone who has the file can read it |
 | 14 | **Install and offline use** | The app opens and checks in with no connection |
 
 Check-in types:
@@ -145,6 +158,8 @@ Check-in types:
 | Person | Which friend or relative you contacted |
 
 ### Second release
+
+The first release does not show these, even where the code is already written. **[D43]**
 
 | # | Feature | It works when |
 | --- | --- | --- |
@@ -162,11 +177,11 @@ Some challenges can hurt some people. These rules are part of the first release,
 
 | Challenge | Before it starts | Limits |
 | --- | --- | --- |
-| No alcohol | Ask about withdrawal symptoms such as shaking, sweating, a racing heartbeat or seeing things. If yes, don’t start it. Say to get medical help before stopping, and link to local support | Show the warning again on days 1 to 3 |
-| Smoke-free and vape-free | Link to a local stop-smoking service | Patches, gum and other stop-smoking medicines don’t break the week. Boons can pause it but not cover a day, because the goal is 28 smoke-free days in a row. Paused days are left out of the count and don’t break it **[D7]** |
+| No alcohol | Ask about withdrawal symptoms such as shaking, sweating, a racing heartbeat or seeing things. If yes, don’t start it. Say to get medical help before stopping, and link to local support | Show the warning again on days 1 to 3 of every alcohol week **[D19]** |
+| Smoke-free and vape-free | Link to a local stop-smoking service | Patches, gum and other stop-smoking medicines don’t break the week. Boons can pause it but not cover a day, because the goal is 28 smoke-free days in a row. That is four good weeks in a row of the standard version. The review says so once, and paused weeks don’t break the row **[D7, D31]** |
 | 12-hour overnight fast | Don’t offer it if you are under 18, pregnant, breastfeeding, diabetic, underweight, or have had an eating disorder | 12 hours is the maximum. No longer setting exists. Your own challenges that mention fasting get the same check, and one that names more than 12 hours can’t be saved **[D8]** |
 | Food challenges | A “hide food challenges” choice in set-up, with no reason asked | No calories, weight, body measurements or before-and-after photos anywhere |
-| Workouts | Suggest speaking to a doctor first if you haven’t exercised for some time or have a medical condition | Four days a week. Extra sessions earn nothing |
+| Workouts | Suggest speaking to a doctor first if you haven’t exercised for some time or have a medical condition | Four days a week, also for your own workout cards **[D30]**. Extra sessions earn nothing. The check gives advice and doesn’t block the card |
 
 Why these:
 
@@ -177,7 +192,7 @@ Why these:
 
 Two more rules:
 
-- If a check says a challenge isn’t suitable, the app offers another card. It saves only that the challenge is hidden, never the answer.
+- If a check says a challenge isn’t suitable, the app offers another card. It saves only that the challenge is hidden, never the answer. This is left out of the usage counts **[D44]**.
 - If someone writes their own challenge about fasting, calories, weight, alcohol or smoking, the same check appears.
 
 ## Privacy
@@ -187,7 +202,7 @@ Everything stays on the phone by default, with no account, ads or trackers.
 | Data | Where it lives |
 | --- | --- |
 | Challenges, check-ins, journal entries, names of friends | On the phone, and in backup files you save |
-| Reminder time and push address | On the reminder server, with no challenge name |
+| Reminder times, push address, time zone and a “quiet until” date | On the reminder server, with no challenge name and no reason for the quiet date **[D41, D44]** |
 | Usage counts | Sent only if you agree, with no names or text |
 
 This matters because of what the challenges reveal. Praying points to religious belief, and alcohol, smoking, fasting and sleep are health information. The UK regulator treats both as [special category data](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/a-guide-to-lawful-basis/special-category-data), including when they are only inferred. The EU has the same categories. If sync is added, it needs explicit consent and a legal review.
@@ -199,7 +214,7 @@ Android supports nearly everything here. iPhone has gaps that change the design,
 | On iPhone | So the app must |
 | --- | --- |
 | There is no install button. People use Share, then Add to Home Screen | Show the steps with pictures |
-| The installed app has separate storage from Safari | Ask people to install **before** their first card, or their first week is lost |
+| The installed app has separate storage from Safari | Ask people to install **before** their first card. If they start in Safari, help them move with a backup file **[D42]** |
 | Reminders work only once installed, and only after a tap to allow them | Ask for permission after the first check-in, not on opening |
 | Reminders can’t have a “Done” button | Open straight to today’s card when tapped |
 | Nothing syncs in the background | Save on the phone first, and send later when the app is open |
@@ -242,7 +257,7 @@ There is no baseline yet, so set targets after the first test group. Track:
 
 # Part 2. Challenge library
 
-There are 13 challenges in each suit. **Days** is how many days a week the standard version needs. A light version needs the same number unless its text names fewer. **[D9]** **Check** marks the ones with a safety check, and **Food** marks the ones that can’t run together.
+There are 13 challenges in each suit. **Days** is how many days a week the standard version needs. A light version needs the same number unless its text names fewer. **[D9]** Spending, bedtime and prayer cards ask for your limit or time. **[D40]** **Check** marks the ones with a safety check, and **Food** marks the ones that can’t run together.
 
 ## Body
 
@@ -286,7 +301,7 @@ There are 13 challenges in each suit. **Days** is how many days a week the stand
 | --- | --- | --- | --- | --- |
 | Meditate | 13 minutes | 5 minutes | 7 | Suggest eight weeks |
 | Pray | At a set time each day | One short prayer | 7 | |
-| Gratitude journal | Three good things | One good thing | 7 | Weekly after week 1 |
+| Gratitude journal | Three good things | One good thing | 7 | One day a week after week 1 **[D40]** |
 | Breathing break | 5 minutes | 1 minute | 7 | |
 | Journal | One page | Three lines | 7 | |
 | Read | 20 minutes | Five pages | 7 | |
@@ -345,7 +360,7 @@ Four good weeks is a fair point to add a second challenge. Most people need abou
 | In a test of 54 programmes, the best one gave a [small reward for coming back](https://www.hks.harvard.edu/publications/megastudies-improve-impact-applied-behavioural-science) after a missed workout | The comeback badge |
 | Only 8% of those four-week programmes still had a measurable effect afterwards | “Keep going” is the suggested choice after a good week |
 | Detailed plans [helped with one goal but not with several](https://www.eurekalert.org/news-releases/749027) | One challenge at first, then add one at a time |
-| Habits people [chose themselves](https://pmc.ncbi.nlm.nih.gov/articles/PMC11641623/) were stronger, and a clear cue helped | Swap, hide and write your own. Every card asks “after what?” |
+| Habits people [chose themselves](https://pmc.ncbi.nlm.nih.gov/articles/PMC11641623/) were stronger, and a clear cue helped | Plan, swap, hide and write your own. Every card with a set moment asks “after what?” |
 | For most gym members, [the longer the gap](https://pmc.ncbi.nlm.nih.gov/articles/PMC10151500/), the less likely they were to go back | Holiday pauses stop at 14 days, and the first week back is lighter |
 | Only [about a quarter](https://academic.oup.com/pnasnexus/article/4/2/pgaf017/7997178) of people managed two weeks without internet on their phone | Every challenge has a light version |
 | A score of [2.8 out of 5](https://www.uvic.ca/research/labs/bmed/assets/docs/Kaushal,%20Rhodes,%202015.pdf) marked the point where exercise had become a habit | “Kept” needs an answer of 3 or more |
