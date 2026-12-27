@@ -23,9 +23,10 @@ export function isTimeZone(name: string): boolean {
 
 /**
  * The first instant after `after` at which the clock in `timeZone` shows one of `times`.
+ * Nothing falls on a day before `quietUntil` ('YYYY-MM-DD', a day in that zone).
  * A time that the clocks skip is sent that much later; a time they show twice counts the first time only.
  */
-export function nextSend(times: string[], timeZone: string, after: number): number {
+export function nextSend(times: string[], timeZone: string, after: number, quietUntil?: string | null): number {
   const formatter = format(timeZone)
   // The local clock at `instant`, written as if it were UTC.
   const wall = (instant: number) => {
@@ -40,10 +41,14 @@ export function nextSend(times: string[], timeZone: string, after: number): numb
     return real.length ? Math.min(...real) : before
   }
   const today = Math.floor(wall(after) / DAY) * DAY
+  // Local midnight at the start of the first day that may have a reminder.
+  const from = quietUntil ? Date.parse(quietUntil) : -Infinity
+  const first = Math.max(today, from)
   const candidates = [-1, 0, 1, 2].flatMap((days) =>
-    times.map((time) => {
+    times.flatMap((time) => {
       const [hours, minutes] = time.split(':').map(Number)
-      return instantOf(today + days * DAY + (hours * 60 + minutes) * 60_000)
+      const local = first + days * DAY + (hours * 60 + minutes) * 60_000
+      return local >= from ? [instantOf(local)] : []
     }),
   )
   return Math.min(...candidates.filter((t) => t > after))

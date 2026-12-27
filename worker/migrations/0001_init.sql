@@ -4,10 +4,13 @@ CREATE TABLE reminders (
   endpoint TEXT NOT NULL UNIQUE,
   times TEXT NOT NULL,
   time_zone TEXT NOT NULL,
+  quiet_until TEXT,
   next_send INTEGER NOT NULL,
-  retry_slot INTEGER
+  retry_slot INTEGER,
+  used_at INTEGER NOT NULL
 );
 CREATE INDEX reminders_due ON reminders (next_send);
+CREATE INDEX reminders_used ON reminders (used_at);
 
 CREATE TABLE sync (
   id TEXT PRIMARY KEY,
