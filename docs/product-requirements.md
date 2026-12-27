@@ -29,11 +29,12 @@ Words used throughout:
 
 | Word | Meaning |
 | --- | --- |
-| Challenge | One thing to do or go without, on a set number of days a week |
+| Challenge | One thing to do or go without, on a set number of active days a week |
+| Rest day, day off | A check-in for a day without the challenge. Workout cards have rest days, other cards have days off **[D50]** |
 | Card | How a challenge looks on screen for one week |
 | Suit | One of four areas: Body, Go without, Mind, People and plans |
 | Boon | A token that covers a missed day or pauses everything for a holiday |
-| Good week | A week where you reached the days needed, with or without boons |
+| Good week | A week with all seven days checked in or covered |
 | Stack | The challenges you are running at the same time |
 | Plan | The cards for the coming weeks, one for each week |
 | Saved for later | Planned cards that had to make room. They fill empty weeks first |
@@ -49,7 +50,8 @@ These are the numbers to build from. The reasons are in Part 3.
 - The weekly review opens when Sunday is over, or on Sunday once every challenge has reached its goal. The next week starts on Monday in any case. Without an answer, the cards carry on unchanged. **[D27]**
 - A week closes when you answer its review. Boons, good weeks and badges are given then, not before. **[D48]**
 - You can stop a challenge on any day. That week counts as short, and the next card starts on Monday. **[D29]**
-- Each challenge needs a set number of days: seven for most, four for workouts, as few as one for planning an outing. With fewer than seven, a day only counts as missed once too few days are left to reach the goal. **[D2]**
+- Every challenge needs seven check-ins a week, one for each day. **[D50]**
+- Each challenge has a set number of active days: seven for most, four for workouts, as few as one for planning an outing. The other days are rest days or days off, and you check them in too. A workout week is four workouts and three rest days. **[D50]**
 - You can check in for today, and for every past day of a week until you answer its review. **[D47]**
 - “Go without” challenges can only be checked in from 6 pm, or a time you choose, because the day has to be mostly over.
 - Sleep, bedtime, fasting, phone in the bedroom and phone in the first hour count for the day you wake up, and can be checked in from the morning on. **[D38]**
@@ -59,9 +61,9 @@ These are the numbers to build from. The reasons are in Part 3.
 
 | Result | When | What happens |
 | --- | --- | --- |
-| Full week | Every needed day done | One boon, and it counts as a good week. No boon if you switched to the light version during that week **[D4]** |
-| Covered week | Needed days reached using one or two boons | It counts as a good week |
-| Short week | Fewer days than needed | Nothing is taken away. The app offers the light version |
+| Full week | All seven days checked in, with enough active days | One boon, and it counts as a good week. No boon if you switched to the light version during that week **[D4]** |
+| Covered week | All seven days reached using one or two boons | It counts as a good week |
+| Short week | Fewer than seven days | Nothing is taken away. The app offers the light version |
 
 Two kinds of week have no result: a week touched by a pause, unless the goal is reached **[D28]**, and a week with no check-in at all, which shows as empty **[D27]**.
 
@@ -72,7 +74,7 @@ Two kinds of week have no result: a week touched by a pause, unless the goal is 
 | Starting balance | 1, given on day one |
 | Earned | 1 for each full week of a challenge |
 | Most you can hold | 4 |
-| Cover a missed day | 1 boon, at most 2 per challenge per week, and never more than half of the days needed (so 2 for 4 to 7 days, 1 for 2 or 3 days, 0 for 1 day) **[D3]** |
+| Cover a missed day | 1 boon, at most 2 per challenge per week, and never more than half of the active days (so 2 for 4 to 7 days, 1 for 2 or 3 days, 0 for 1 day) **[D3]** |
 | Holiday pause | 1 boon for up to 7 days, at most 14 days at a time |
 | Health pause | Free, any length, no reason asked |
 | Expiry and sale | Boons never expire and are never sold |
@@ -133,7 +135,7 @@ I found no app that joins weekly challenges, earned pauses and step-by-step stac
 | --- | --- | --- |
 | 1 | **Set-up:** confirm 18 or over, choose topics to leave out, plan your year | A new person sees their first card within four screens, with no account. The plan is already filled, so nobody has to choose anything |
 | 2 | **Year plan:** choose, swap, move, hide, or write your own **[D23]** | A hidden challenge never comes back unless it is unhidden in Settings |
-| 3 | **Amounts:** light, standard, or your own number. The days a week stay the same **[D30]** | You can drop to light mid-week without losing days already done |
+| 3 | **Amounts:** light, standard, or your own number. The active days a week stay the same **[D30]** | You can drop to light mid-week without losing days already done |
 | 4 | **Cue:** “I’ll do it after…” “Go without” cards have none, except those that count in the morning **[D39]** | The cue shows on the card and sets the reminder time. Without a cue, the reminder comes at the evening time |
 | 5 | **Daily check-in**, six types (below) | It takes one tap from opening the app, and works offline. A number, text, timer or name is optional **[D35]** |
 | 6 | **Weekly review** with badges | Every week with a check-in and no pause ends in one of the three results above, and offers a next step |
@@ -150,7 +152,7 @@ Check-in types:
 
 | Type | Used for |
 | --- | --- |
-| Tap | Walked, took the stairs, prayed |
+| Tap | Walked, took the stairs, prayed. Also a rest day or a day off, on any card that has them |
 | Reach a number | Hours slept, meals cooked |
 | Stay under a number | Money spent, minutes of social media |
 | Timer | Meditation, stretching, reading |
@@ -181,7 +183,7 @@ Some challenges can hurt some people. These rules are part of the first release,
 | Smoke-free and vape-free | Link to a local stop-smoking service | Patches, gum and other stop-smoking medicines don’t break the week. Boons can pause it but not cover a day, because the goal is 28 smoke-free days in a row. That is four good weeks in a row of the standard version. The review says so once, and paused weeks don’t break the row **[D7, D31]** |
 | 12-hour overnight fast | Don’t offer it if you are under 18, pregnant, breastfeeding, diabetic, underweight, or have had an eating disorder | 12 hours is the maximum. No longer setting exists. Your own challenges that mention fasting get the same check, and one that names more than 12 hours can’t be saved **[D8]** |
 | Food challenges | A “hide food challenges” choice in set-up, with no reason asked | No calories, weight, body measurements or before-and-after photos anywhere |
-| Workouts | Suggest speaking to a doctor first if you haven’t exercised for some time or have a medical condition | Four days a week, also for your own workout cards **[D30]**. Extra sessions earn nothing. The check gives advice and doesn’t block the card |
+| Workouts | Suggest speaking to a doctor first if you haven’t exercised for some time or have a medical condition | Four workouts and three rest days a week, also for your own workout cards **[D30, D50]**. Extra sessions earn nothing. The check gives advice and doesn’t block the card |
 
 Why these:
 
@@ -257,7 +259,7 @@ There is no baseline yet, so set targets after the first test group. Track:
 
 # Part 2. Challenge library
 
-There are 13 challenges in each suit. **Days** is how many days a week the standard version needs. A light version needs the same number unless its text names fewer. **[D9]** Spending, bedtime and prayer cards ask for your limit or time. **[D40]** **Check** marks the ones with a safety check, and **Food** marks the ones that can’t run together.
+There are 13 challenges in each suit. **Days** is how many active days a week the standard version has. The rest of the seven are rest days or days off **[D50]**. A light version has the same number unless its text names fewer. **[D9]** Spending, bedtime and prayer cards ask for your limit or time. **[D40]** **Check** marks the ones with a safety check, and **Food** marks the ones that can’t run together.
 
 ## Body
 
@@ -301,7 +303,7 @@ There are 13 challenges in each suit. **Days** is how many days a week the stand
 | --- | --- | --- | --- | --- |
 | Meditate | 13 minutes | 5 minutes | 7 | Suggest eight weeks |
 | Pray | At a set time each day | One short prayer | 7 | |
-| Gratitude journal | Three good things | One good thing | 7 | One day a week after week 1 **[D40]** |
+| Gratitude journal | Three good things | One good thing | 7 | One active day a week after week 1 **[D40]** |
 | Breathing break | 5 minutes | 1 minute | 7 | |
 | Journal | One page | Three lines | 7 | |
 | Read | 20 minutes | Five pages | 7 | |

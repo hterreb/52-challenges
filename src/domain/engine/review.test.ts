@@ -5,7 +5,7 @@ import { createEngine, holidayCost } from './index'
 
 const noted = createEngine({
   library: fixtureLibrary.map((c) =>
-    c.id === 'lib:read' ? { ...c, note: 'Weekly after week 1' } : c.id === 'lib:meditate' ? { ...c, note: 'Suggest eight weeks' } : c,
+    c.id === 'lib:read' ? { ...c, note: 'One day a week after week 1' } : c.id === 'lib:meditate' ? { ...c, note: 'Suggest eight weeks' } : c,
   ),
   screenOwn: fixtureScreen,
 })
