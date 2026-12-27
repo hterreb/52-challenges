@@ -1,0 +1,78 @@
+import { useState } from 'react'
+import type { CardView, LocalDate } from '../../domain/types'
+import { useNav } from '../../nav'
+import { useAppState } from '../../store'
+import { Button, ChipGroup, Field, NumberStepper, TextArea } from '../../ui'
+import { PersonSuggestion } from '../people'
+import { useActions, type Entry } from './actions'
+import { Timer } from './Timer'
+
+/** The way to check in that fits the card: one of the six types. */
+export function CheckInControls({ card, date }: { card: CardView; date: LocalDate }) {
+  const { toast } = useNav()
+  const { checkIn } = useActions()
+  const { checkType } = card.challenge
+  const { target, unit, text: goal } = card.amount
+  const [value, setValue] = useState(target ?? 0)
+  const [text, setText] = useState('')
+  const [person, setPerson] = useState('')
+  const [notReached, setNotReached] = useState(false)
+  const counted = checkType === 'atLeast' || checkType === 'atMost'
+  const names = [...new Set(useAppState()?.people.map((p) => p.name))].sort().map((name) => ({ value: name, label: name }))
+
+  const done = async (day: LocalDate, entry: Entry) => {
+    const outcome = await checkIn(card, day, entry)
+    if (outcome.ok) return
+    // A number that misses the goal is not a check-in, and that is fine.
+    if (counted && entry.value !== undefined && outcome.reason === 'invalidInput') setNotReached(true)
+    else toast(outcome.message)
+  }
+  const button = (entry: Entry) => <Button onClick={() => done(date, entry)}>Done for today</Button>
+
+  // Some amounts name no number. Then there is nothing to ask.
+  if (target !== undefined && checkType === 'timer') return <Timer card={card} today={date} onDone={done} />
+
+  if (target !== undefined && counted) {
+    return (
+      <div className="ui-stackv">
+        <NumberStepper
+          label={checkType === 'atLeast' ? 'How many today?' : 'How much today?'}
+          unit={unit}
+          value={value}
+          step={unit === 'minutes' && target >= 10 ? 5 : 1}
+          onChange={(n) => {
+            setValue(n)
+            setNotReached(false)
+          }}
+        />
+        <p role="status" className="td-say">
+          {notReached && `Thanks for telling it like it is. The goal is ${goal}, so today isn’t filled in.`}
+        </p>
+        {button({ value })}
+      </div>
+    )
+  }
+
+  if (checkType === 'write') {
+    return (
+      <div className="ui-stackv">
+        <TextArea label="Write it here" hint="You can leave this empty." rows={2} value={text} onChange={(e) => setText(e.target.value)} />
+        {button({ text: text.trim() || undefined })}
+      </div>
+    )
+  }
+
+  if (checkType === 'person') {
+    return (
+      <div className="ui-stackv">
+        {names.length > 0 && <ChipGroup legend="Your people" hideLegend options={names} value={person} onChange={setPerson} />}
+        <Field label="Who was it? (you can leave this empty)" value={person} onChange={(e) => setPerson(e.target.value)} />
+        {button({ person: person.trim() || undefined })}
+        {/* Under the button, so that checking in stays one tap. */}
+        <PersonSuggestion challengeId={card.challenge.id} onPick={setPerson} />
+      </div>
+    )
+  }
+
+  return <div className="ui-stackv">{button({})}</div>
+}

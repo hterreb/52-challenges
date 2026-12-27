@@ -1,0 +1,194 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import { engine } from '../src/domain/engine'
+import type { AppState, Command } from '../src/domain/types'
+
+test.skip(({ isMobile }) => !isMobile, 'The phone layout.')
+
+const at = (day: number, time = '20:00') => `2027-01-${String(3 + day).padStart(2, '0')}T${time}`
+
+/** A set-up person with these cards, built by the real rules. Monday 4 January 2027 is day 1. */
+function stateWith(challenges: string[]): AppState {
+  const now = new Date(at(1, '08:00'))
+  let state = engine.initialState(now)
+  const run = (command: Command) => {
+    const result = engine.reduce(state, command, now)
+    if (!result.ok) throw new Error(result.reason)
+    state = engine.apply(state, result.changes)
+  }
+  run({ type: 'completeSetup', hiddenTopics: [], startOn: '2027-01-04', country: 'GB' })
+  for (const challengeId of challenges) {
+    run({ type: 'takeCard', challengeId, level: 'standard', safetyPassed: true, cue: { text: 'After lunch' } })
+  }
+  return state
+}
+
+/** Puts that state on the device and opens the app at `now`. */
+async function open(page: Page, challenges: string[], now: string, change?: (state: AppState) => void) {
+  await page.goto(`/?now=${now}`)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  const state = stateWith(challenges)
+  change?.(state)
+  const { settings, ...tables } = state
+  await page.evaluate(async (tables) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('fifty-two')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const write = db.transaction(Object.keys(tables), 'readwrite')
+    for (const [name, records] of Object.entries(tables)) for (const record of records) write.objectStore(name).put(record)
+    await new Promise((resolve) => (write.oncomplete = resolve))
+    db.close()
+  }, { ...tables, settings: [settings] })
+  await page.reload()
+}
+
+/** Wholly on the first screen, above the bottom bar. */
+async function reachable(page: Page, name: string | RegExp) {
+  const button = (await page.getByRole('button', { name }).boundingBox())!
+  const bar = (await page.getByRole('navigation').boundingBox())!
+  expect(button.y + button.height, String(name)).toBeLessThanOrEqual(bar.y)
+}
+
+async function accessible(page: Page) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    const { violations } = await new AxeBuilder({ page }).analyze()
+    expect(violations, colorScheme).toEqual([])
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
+}
+
+async function noSidewaysScroll(page: Page) {
+  const wide = () =>
+    page.evaluate(() => {
+      const box = document.querySelector('dialog[open]') ?? document.documentElement
+      return box.scrollWidth - box.clientWidth
+    })
+  const size = page.viewportSize()!
+  await page.setViewportSize({ width: 360, height: 800 })
+  expect(await wide(), 'at 360 px').toBeLessThanOrEqual(0)
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+  expect(await wide(), 'at 200% text').toBeLessThanOrEqual(0)
+  await page.evaluate(() => (document.documentElement.style.fontSize = ''))
+  await page.setViewportSize(size)
+}
+
+/** For looking at, when SHOTS names a folder. */
+async function shot(page: Page, name: string) {
+  if (!process.env.SHOTS) return
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.screenshot({ path: `${process.env.SHOTS}/${name}-${colorScheme}.png` })
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
+}
+
+test('one tap checks in, and the card has its details behind it', async ({ page }) => {
+  await open(page, ['lib:walk'], at(1))
+  await expect(page.getByRole('heading', { level: 1, name: 'Monday' })).toBeVisible()
+  await shot(page, 'today')
+  await reachable(page, 'Done for today')
+  await accessible(page)
+  await noSidewaysScroll(page)
+
+  await page.getByRole('button', { name: 'Done for today' }).click()
+  await expect(page.getByText('Done. 1 of 7.')).toBeVisible()
+  await expect(page.getByText('Done for today. See you tomorrow.')).toBeVisible()
+  await shot(page, 'done')
+  await accessible(page)
+
+  await page.getByRole('button', { name: 'Card details' }).click()
+  await expect(page.getByRole('dialog', { name: 'Card details' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'How much' })).toBeVisible()
+  await shot(page, 'details')
+  await accessible(page)
+  await noSidewaysScroll(page)
+  // The phone's back button closes the sheet.
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('the day after a miss offers a way on without blocking today', async ({ page }) => {
+  await open(page, ['lib:walk'], at(2, '09:00'))
+  await expect(page.getByText('Yesterday is open')).toBeVisible()
+  await reachable(page, 'Done for today')
+  await shot(page, 'yesterday')
+  await accessible(page)
+  await noSidewaysScroll(page)
+  await page.getByRole('button', { name: 'Use a boon' }).click()
+  await expect(page.getByText('Covered. The day counts.')).toBeVisible()
+  await expect(page.getByRole('button', { name: '0 boons. Open boons' })).toBeVisible()
+})
+
+test('a timer survives a reload', async ({ page }) => {
+  await open(page, ['lib:meditate'], at(1))
+  await page.getByRole('button', { name: 'Start 13-minute timer' }).click()
+  await expect(page.getByRole('timer')).toBeVisible()
+  await page.goto(`/?now=${at(1, '20:05')}`)
+  await expect(page.getByRole('timer')).toContainText(/^0:0\d$/)
+  await shot(page, 'timer')
+  await reachable(page, 'Pause')
+  await accessible(page)
+  await noSidewaysScroll(page)
+  await page.getByRole('button', { name: 'Done already' }).click()
+  await expect(page.getByText('Done for today. See you tomorrow.')).toBeVisible()
+})
+
+for (const [name, challenge, now] of [
+  ['number', 'lib:sleep-enough', at(1)],
+  ['write', 'lib:journal', at(1)],
+  ['person', 'lib:friend', at(1)],
+  ['alcohol', 'lib:alcohol', at(1)],
+  ['early', 'lib:smoking', at(1, '10:00')],
+] as const) {
+  test(`the ${name} card is readable and fits`, async ({ page }) => {
+    await open(page, [challenge], now)
+    await expect(page.getByRole('button', { name: 'Card details' })).toBeVisible()
+    await shot(page, name)
+    if (name !== 'early') await reachable(page, 'Done for today')
+    await accessible(page)
+    await noSidewaysScroll(page)
+  })
+}
+
+test('the stack shows the older card as a strip with its own check', async ({ page }) => {
+  // A second card needs four good weeks, so it is written onto the device directly.
+  await open(page, ['lib:walk'], at(1), (state) => {
+    const run = state.runs[0]!
+    const row = state.runWeeks[0]!
+    state.runs.push({ ...run, id: 'run:second', challengeId: 'lib:journal' })
+    state.runWeeks.push({ ...row, id: `${row.weekId}:run:second`, runId: 'run:second' })
+  })
+  await expect(page.getByRole('button', { name: /Show this card/ })).toBeVisible()
+  await shot(page, 'stack')
+  await accessible(page)
+  await noSidewaysScroll(page)
+  await page.getByRole('button', { name: /Show this card/ }).click()
+  await expect(page.getByRole('button', { name: /Show this card/ })).toBeVisible()
+})
+
+test('a paused card says when it comes back', async ({ page }) => {
+  await open(page, ['lib:walk'], at(1), (state) => {
+    state.pauses.push({ id: 'pause:x', updatedAt: 1, kind: 'holiday', from: '2027-01-04', backOn: '2027-01-09' })
+  })
+  await expect(page.getByRole('heading', { level: 1, name: 'Paused' })).toBeVisible()
+  await shot(page, 'paused')
+  await accessible(page)
+  await noSidewaysScroll(page)
+  await page.getByRole('button', { name: 'Come back early' }).click()
+  await expect(page.getByRole('button', { name: 'Done for today' })).toBeVisible()
+})
+
+test('people from the list can be picked without scrolling', async ({ page }) => {
+  await open(page, ['lib:friend'], at(1), (state) => {
+    state.people.push({ id: 'person:a', updatedAt: 1, name: 'Sam', kind: 'friend' })
+    state.people.push({ id: 'person:b', updatedAt: 1, name: 'Alex', kind: 'friend' })
+  })
+  await expect(page.getByRole('radio', { name: 'Sam' })).toBeAttached()
+  await shot(page, 'people')
+  await reachable(page, 'Done for today')
+  await accessible(page)
+  await noSidewaysScroll(page)
+})

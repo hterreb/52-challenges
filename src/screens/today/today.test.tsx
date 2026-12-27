@@ -1,0 +1,400 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { App } from '../../App'
+import { NavProvider } from '../../nav'
+import { KeptChecks } from '.'
+import type { Command, TodayView } from '../../domain/types'
+import { dispatch, eraseEverything, loadState } from '../../store'
+
+const reminders = vi.hoisted(() => vi.fn())
+vi.mock('../../net', async (original) => ({ ...(await original<object>()), useAskForReminders: () => reminders }))
+
+/** Monday 4 January 2027 is day 1. */
+const at = (day: number, time = '20:00') => {
+  const [h, m] = time.split(':').map(Number)
+  vi.setSystemTime(new Date(2027, 0, 3 + day, h, m))
+}
+const date = (day: number) => new Date(Date.UTC(2027, 0, 3 + day)).toISOString().slice(0, 10)
+
+async function ok(command: Command) {
+  const result = await dispatch(command)
+  expect(result, JSON.stringify(command)).toMatchObject({ ok: true })
+}
+async function take(challengeId: string, extra: Partial<Extract<Command, { type: 'takeCard' }>> = {}) {
+  await ok({ type: 'takeCard', challengeId, level: 'standard', safetyPassed: true, ...extra })
+  return (await loadState()).runs.find((r) => r.challengeId === challengeId)!.id
+}
+const checkIns = async () => (await loadState()).checkIns.filter((c) => !c.deleted)
+
+const button = (name: string | RegExp) => screen.findByRole('button', { name })
+const press = async (name: string | RegExp) => fireEvent.click(await button(name))
+const none = (name: string | RegExp) => expect(screen.queryByRole('button', { name })).toBeNull()
+const says = (text: string | RegExp) => screen.findByText(text)
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  at(1)
+  localStorage.clear()
+  reminders.mockClear()
+  await eraseEverything()
+  await ok({ type: 'completeSetup', hiddenTopics: [], startOn: date(1), country: 'GB' })
+})
+afterEach(() => vi.useRealTimers())
+
+describe('Today', () => {
+  it('checks in with one tap, offers undo and asks about reminders', async () => {
+    await take('lib:walk')
+    render(<App />)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Monday' })).toBeTruthy()
+    await press('Done for today')
+    await says('Done. 1 of 7.')
+    await says('Done for today. See you tomorrow.')
+    expect(await checkIns()).toHaveLength(1)
+    expect(reminders).toHaveBeenCalled()
+    await press('Undo')
+    await button('Done for today')
+    expect(await checkIns()).toHaveLength(0)
+  })
+
+  it('closes the question with “Not today” and changes no data', async () => {
+    await take('lib:walk')
+    const before = await loadState()
+    const first = render(<App />)
+    await press('Not today')
+    await says('Closed for today. Tomorrow is a new one.')
+    none('Done for today')
+    expect(await loadState()).toEqual(before)
+    first.unmount()
+    render(<App />)
+    await press('Open it again')
+    await button('Done for today')
+  })
+
+  it('opens the boons', async () => {
+    await take('lib:walk')
+    render(<App />)
+    await press('1 boon. Open boons')
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+
+  it('says so when nothing could be saved', async () => {
+    await take('lib:walk')
+    render(<App />)
+    await button('Done for today')
+    const { db } = await import('../../store/db')
+    const broken = vi.spyOn(db, 'transaction').mockRejectedValue(new Error('no'))
+    await press('Done for today')
+    await says('That wasn’t saved. Please try again.')
+    expect(screen.queryByText(/^Done\. /)).toBeNull()
+    broken.mockRestore()
+  })
+})
+
+describe('check-in types', () => {
+  it('reach a number: prefilled with the goal, and a miss is accepted kindly', async () => {
+    await take('lib:sleep-enough')
+    render(<App />)
+    const input = await screen.findByRole<HTMLInputElement>('spinbutton')
+    expect(input.value).toBe('7')
+    await press('Less, How many today?')
+    await press('Done for today')
+    await says(/The goal is 7 hours or more, so today isn’t filled in/)
+    expect(await checkIns()).toHaveLength(0)
+    await press('More, How many today?')
+    await press('Done for today')
+    await says('Done for today. See you tomorrow.')
+    expect((await checkIns())[0]!.value).toBe(7)
+  })
+
+  it('stay under a number: says when it opens, then takes one tap', async () => {
+    await take('lib:social-media', { level: 'light' })
+    at(1, '10:00')
+    const first = render(<App />)
+    await says('You can check in from 18:00, once the day is mostly over.')
+    none('Done for today')
+    first.unmount()
+    at(1, '18:30')
+    render(<App />)
+    expect((await screen.findByRole<HTMLInputElement>('spinbutton')).value).toBe('30')
+    await press('Done for today')
+    await says('Done for today. See you tomorrow.')
+    expect((await checkIns())[0]!.value).toBe(30)
+  })
+
+  it('timer: keeps its time over a reload and a pause, and keeps the screen on', async () => {
+    const release = vi.fn(async () => {})
+    const request = vi.fn(async () => ({ release }))
+    Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true })
+    await take('lib:meditate')
+    const first = render(<App />)
+    await press('Start 13-minute timer')
+    expect(request).toHaveBeenCalledWith('screen')
+    first.unmount()
+    expect(release).toHaveBeenCalled()
+
+    at(1, '20:05')
+    render(<App />)
+    expect((await screen.findByRole('timer')).textContent).toBe('5:00')
+    await press('Pause')
+    at(1, '20:30')
+    await press('Carry on')
+    at(1, '20:39')
+    await says('That’s your 13 minutes.')
+    await press('Finish')
+    await says('Done for today. See you tomorrow.')
+    expect((await checkIns())[0]!.value).toBe(14)
+    Reflect.deleteProperty(navigator, 'wakeLock')
+  })
+
+  it('timer: “Done already” is always there', async () => {
+    await take('lib:meditate')
+    render(<App />)
+    await press('Done already')
+    await says('Done for today. See you tomorrow.')
+    expect(await checkIns()).toHaveLength(1)
+  })
+
+  it('an amount without a number asks for none', async () => {
+    await take('lib:read', { level: 'light' })
+    render(<App />)
+    await button('Done for today')
+    expect(screen.queryByRole('spinbutton')).toBeNull()
+    none(/timer/)
+  })
+
+  it('write: the words can be read again on the card', async () => {
+    await take('lib:journal')
+    render(<App />)
+    fireEvent.change(await screen.findByLabelText('Write it here'), { target: { value: 'A quiet walk' } })
+    await press('Done for today')
+    await says('A quiet walk')
+    await press('Card details')
+    const sheet = await screen.findByRole('dialog')
+    expect((await within(sheet).findByRole('region', { name: 'Your notes' })).textContent).toContain('A quiet walk')
+  })
+
+  it('write and person may be left empty', async () => {
+    await take('lib:friend')
+    render(<App />)
+    await press('Done for today')
+    await says('Done for today. See you tomorrow.')
+    expect((await checkIns())[0]!.person).toBeUndefined()
+  })
+
+  it('person: takes a name', async () => {
+    await take('lib:friend')
+    render(<App />)
+    fireEvent.change(await screen.findByLabelText(/Who was it/), { target: { value: ' Sam ' } })
+    await press('Done for today')
+    await says('With Sam')
+  })
+})
+
+describe('people', () => {
+  it('offers the names from the people list', async () => {
+    await ok({ type: 'savePerson', person: { name: 'Sam', kind: 'friend' } })
+    await take('lib:friend')
+    render(<App />)
+    fireEvent.click(await screen.findByRole('radio', { name: 'Sam' }))
+    await press('Done for today')
+    await says('With Sam')
+  })
+})
+
+describe('the day after a miss', () => {
+  beforeEach(async () => {
+    await take('lib:walk')
+    at(2, '09:00')
+  })
+
+  it('offers “I did it” until noon, with undo', async () => {
+    render(<App />)
+    await says('Yesterday is open')
+    // Today's check-in is not blocked.
+    await button('Done for today')
+    await press('I did it')
+    await press('Undo yesterday')
+    await says('Yesterday is open')
+    await press('I did it')
+    await says('Yesterday is filled in')
+    expect((await checkIns())[0]!.date).toBe(date(1))
+  })
+
+  it('spends a boon', async () => {
+    render(<App />)
+    await press('Use a boon')
+    await says('Covered. The day counts.')
+    await button('0 boons. Open boons')
+    expect(screen.queryByText('Yesterday is open')).toBeNull()
+  })
+
+  it('can be left, and stays left', async () => {
+    const first = render(<App />)
+    await press('Leave it')
+    expect(screen.queryByText('Yesterday is open')).toBeNull()
+    first.unmount()
+    render(<App />)
+    await button('Done for today')
+    expect(screen.queryByText('Yesterday is open')).toBeNull()
+  })
+
+  it('has no “I did it” after noon', async () => {
+    at(2, '13:00')
+    render(<App />)
+    await says('Yesterday is open')
+    none('I did it')
+    await button('Use a boon')
+  })
+})
+
+describe('safety', () => {
+  it('repeats the alcohol warning on days 1 to 3 only, with support', async () => {
+    await take('lib:alcohol')
+    at(3)
+    const first = render(<App />)
+    await says(/can be signs of withdrawal/)
+    await press('Find support near me')
+    expect(await screen.findByRole('dialog', { name: 'Support' })).toBeTruthy()
+    first.unmount()
+    at(4)
+    render(<App />)
+    await button('Done for today')
+    expect(screen.queryByText(/withdrawal/)).toBeNull()
+  })
+
+  it('says that stop-smoking medicines are fine', async () => {
+    await take('lib:smoking')
+    render(<App />)
+    await says(/Patches, gum and other stop-smoking medicines are fine/)
+  })
+})
+
+/** Full weeks, each reviewed on the day after its last one. Returns the next week's day 1. */
+async function goodWeeks(runId: string, weeks: number) {
+  for (let w = 0; w < weeks; w++) {
+    for (let d = 1; d <= 7; d++) {
+      at(w * 7 + d)
+      await ok({ type: 'checkIn', runId, date: today() })
+    }
+    at(w * 7 + 8)
+    const habit = w === 9
+    await ok({ type: 'reviewWeek', decisions: [{ runId, next: habit ? 'keep' : 'keepGoing', ...(habit && { habitScore: 4 }) }] })
+  }
+  return weeks * 7 + 1
+}
+const today = () => {
+  const d = new Date()
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+}
+describe('the stack', () => {
+  it('says how many good weeks are left', async () => {
+    await take('lib:walk')
+    render(<App />)
+    await says(/Four more good weeks with this card and you can add another/)
+    none('Add a card')
+  })
+
+  it('puts the newest card in front and brings a strip forward with its own controls', async () => {
+    const walk = await take('lib:walk')
+    const next = await goodWeeks(walk, 4)
+    const first = render(<App />)
+    await press('Add a card')
+    expect(await screen.findByRole('dialog', { name: 'Add a card' })).toBeTruthy()
+    first.unmount()
+
+    await take('lib:journal')
+    at(next)
+    render(<App />)
+    expect(await screen.findByLabelText('Write it here')).toBeTruthy()
+    await press(/Go for a walk.*Show this card\./)
+    expect(screen.queryByLabelText('Write it here')).toBeNull()
+    // The older strip is now the journal, with its own check.
+    await press('Done for today: Write a journal')
+    await says('Done. 1 of 7.')
+    expect((await checkIns()).filter((c) => c.date === today())).toHaveLength(1)
+  })
+
+  it('asks about a kept habit once a week', async () => {
+    const walk = await take('lib:walk')
+    const next = await goodWeeks(walk, 10)
+    // A week that starts three days later, so the check is due in the middle of it.
+    at(next + 3)
+    const journal = await take('lib:journal')
+    // Nothing is missed, so no other news stands in the way.
+    for (let d = next + 3; d < next + 7; d++) {
+      at(d)
+      await ok({ type: 'checkIn', runId: journal, date: today() })
+    }
+    at(next + 7, '09:00')
+    render(<App />)
+    await press('Still doing it')
+    await says('Good to hear.')
+    await vi.waitFor(() => expect(screen.queryByText('A kept habit')).toBeNull())
+  }, 20_000)
+})
+
+describe('KeptChecks', () => {
+  it('renders nothing when nothing is due', () => {
+    const { container } = render(
+      <NavProvider>
+        <KeptChecks today={{ keptDue: [] } as unknown as TodayView} />
+      </NavProvider>,
+    )
+    expect(container.querySelector('.td-kept')).toBeNull()
+  })
+})
+
+describe('pause', () => {
+  it('shows the paused card and comes back early', async () => {
+    await take('lib:walk')
+    await ok({ type: 'startPause', kind: 'holiday', from: date(1), backOn: date(6) })
+    render(<App />)
+    await says(/Paused until Saturday 9 January/)
+    none('Done for today')
+    await press('Come back early')
+    await button('Done for today')
+  })
+})
+
+describe('card details', () => {
+  it('switches to light now, says what changes and keeps the days done', async () => {
+    const walk = await take('lib:walk')
+    await ok({ type: 'checkIn', runId: walk, date: date(1) })
+    at(2)
+    render(<App />)
+    await press('Card details')
+    await says(/earns no boon/)
+    await press('Switch to the light version')
+    await says('Light version it is.')
+    const state = await loadState()
+    expect(state.runWeeks[0]).toMatchObject({ level: 'light', switchedToLight: true })
+    expect(await checkIns()).toHaveLength(1)
+  })
+
+  it('saves another amount for next week and the cue with its time', async () => {
+    await take('lib:walk')
+    render(<App />)
+    await press('Card details')
+    fireEvent.click(await screen.findByRole('radio', { name: 'My own' }))
+    fireEvent.change(screen.getByLabelText('Your amount, in words'), { target: { value: '45 minutes' } })
+    await press('Save the amount')
+    await says(/From next week: My own, 45 minutes/)
+    fireEvent.change(screen.getByLabelText('I’ll do it after…'), { target: { value: 'After lunch' } })
+    fireEvent.change(screen.getByLabelText('Reminder time'), { target: { value: '13:00' } })
+    await press('Save the cue')
+    await act(() => vi.waitFor(async () => expect((await loadState()).runs[0]!.cue).toEqual({ text: 'After lunch', time: '13:00' })))
+  })
+
+  it('stops a card only after asking', async () => {
+    await take('lib:walk')
+    render(<App />)
+    await press('Card details')
+    await press('Stop this card')
+    await press('Keep it')
+    expect((await loadState()).runs[0]!.state).toBe('active')
+    await press('Stop this card')
+    await press('Stop it')
+    await says('Card stopped.')
+    expect((await loadState()).runs[0]!.state).toBe('finished')
+  })
+})

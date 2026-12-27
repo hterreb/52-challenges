@@ -10,7 +10,7 @@ import { OutingsSheet, PeopleSheet } from './screens/people'
 import { ReviewScreen } from './screens/review'
 import { PrivacySheet, SettingsSheet, StorageProblemScreen, SupportSheet } from './screens/settings'
 import { SetupFlow } from './screens/setup'
-import { TodayScreen } from './screens/today'
+import { KeptChecks, RunSheet, TodayScreen } from './screens/today'
 import { YearScreen } from './screens/year'
 import { useDevice, useStorageProblem, useToday } from './store'
 import { BottomBar, Button, Notice } from './ui'
@@ -18,9 +18,19 @@ import { BottomBar, Button, Notice } from './ui'
 function TodayTab({ today }: { today: TodayView }) {
   switch (today.mode) {
     case 'choose':
-      return <ChooseScreen />
+      return (
+        <>
+          <KeptChecks today={today} />
+          <ChooseScreen />
+        </>
+      )
     case 'waiting':
-      return <WaitingScreen today={today} />
+      return (
+        <>
+          <KeptChecks today={today} />
+          <WaitingScreen today={today} />
+        </>
+      )
     case 'review':
       return <ReviewScreen today={today} />
     default:
@@ -54,6 +64,8 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <SyncSheet />
     case 'usage':
       return <UsageSheet />
+    case 'run':
+      return <RunSheet runId={param} />
   }
 }
 

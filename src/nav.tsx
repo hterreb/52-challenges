@@ -4,11 +4,11 @@ import { Toast, type Tab } from './ui'
 /** Full-screen sheets that any screen can open. */
 export type SheetName =
   | 'boons' | 'choose' | 'own' | 'settings' | 'support' | 'privacy'
-  | 'people' | 'outings' | 'reminders' | 'sync' | 'usage' | 'card'
+  | 'people' | 'outings' | 'reminders' | 'sync' | 'usage' | 'card' | 'run'
 
 export interface OpenSheet {
   name: SheetName
-  /** What the sheet is about, such as a challenge ID for 'own'. */
+  /** What the sheet is about, such as a challenge ID for 'card' and 'own', or a run ID for 'run'. */
   param?: string
 }
 

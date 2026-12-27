@@ -219,6 +219,11 @@ function preview(challenge: Challenge, amount: Amount): CardView {
     canCheckIn: false,
     coverable: [],
     showSafetyReminder: false,
+    joined: false,
+    nextLevel: 'standard',
+    nextAmount: amount,
+    lightNow: false,
+    journal: [],
     label: `${challenge.title}. ${amount.days} ${amount.days === 1 ? 'day' : 'days'} a week.`,
   }
 }
