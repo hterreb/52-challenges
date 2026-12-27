@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { addDays } from './dates'
 import { day, Sim } from './fixtures'
 
 const holiday = (from: number, backOn: number) =>
@@ -7,33 +6,75 @@ const holiday = (from: number, backOn: number) =>
 const health = (from: number, backOn?: number) =>
   ({ type: 'startPause', kind: 'health', from: day(from), backOn: backOn ? day(backOn) : undefined }) as const
 
-/** A walk with `weeks` full weeks behind it. `d` is the first day of the open week as a day number. */
+/** A walk with `weeks` full weeks behind it. `d` is the Monday of the current week as a day number. */
 const walking = (weeks = 0) => {
   const sim = new Sim()
   const walk = sim.take('walk')
   for (let i = 0; i < weeks; i++) sim.fullWeek(walk)
-  const d = weeks * 7 + 1
-  sim.day(d)
-  return { sim, walk, d }
+  return { sim, walk, d: weeks * 7 + 1 }
 }
 
-describe('pauses', () => {
-  it('stops the week and picks it up where it left off (D1)', () => {
+describe('a pause in a calendar week (D28)', () => {
+  it('never moves the week, and its days cannot be checked in and are never missed', () => {
     const { sim, walk } = walking()
     sim.check(walk, 1, 2)
-    sim.day(3, '09:00').ok(holiday(3, 6))
+    sim.day(3).ok(holiday(3, 6))
     sim.day(4)
-    expect(sim.view()).toMatchObject({ mode: 'paused', pause: { day: 2 }, dayOfWeek: 2, keptDue: [] })
-    expect(sim.card(walk)).toMatchObject({ canCheckIn: false, coverable: [], label: expect.stringContaining('Paused.') })
+    expect(sim.view()).toMatchObject({ mode: 'paused', pause: { day: 2 }, dayOfWeek: 4, keptDue: [] })
+    expect(sim.card(walk)).toMatchObject({
+      canCheckIn: false, canRest: false, canUndo: false, label: expect.stringContaining('Paused.'),
+      pips: ['done', 'done', 'paused', 'paused', 'paused', 'open', 'open'],
+    })
     sim.no({ type: 'checkIn', runId: walk, date: day(4) }, 'paused')
     sim.no({ type: 'undoCheckIn', runId: walk, date: day(4) }, 'paused')
-    expect(sim.day(6).view()).toMatchObject({ mode: 'running', dayOfWeek: 3 })
-    expect(sim.card(walk).pips).toEqual(['done', 'done', 'today', 'open', 'open', 'open', 'open'])
-    // Seven unpaused days: 1, 2, 6, 7, 8, 9, 10.
-    expect(sim.day(10).view().mode).toBe('running')
-    expect(sim.day(11).view().mode).toBe('review')
+    expect(sim.day(7).view()).toMatchObject({ mode: 'running', dayOfWeek: 7 })
+    expect(sim.card(walk).pastDays.map((d) => d.date)).toEqual([day(1), day(2), day(6)])
+    expect(sim.day(8).view().review!.weeks).toEqual([day(1)])
   })
 
+  it('shows a week it touches as paused, neither good nor short, and does not suggest light', () => {
+    const { sim, walk } = walking()
+    sim.check(walk, 1)
+    sim.day(2).ok(health(2, 4))
+    sim.check(walk, 4, 5, 6, 7)
+    sim.day(8)
+    expect(sim.view().review!.items[0]).toMatchObject({
+      suggestLight: false, goodWeeksAfter: 0, weeks: [{ result: 'paused', count: 5, earnsBoon: false }],
+    })
+    sim.review()
+    expect(sim.year().cells[0].state).toBe('paused')
+  })
+
+  it('uses up rest days first, so the goal can still be reached', () => {
+    const sim = new Sim()
+    const gym = sim.take('gym')
+    sim.ok(health(1, 4))
+    expect(sim.day(4).card(gym)).toMatchObject({ restLeft: 0, canRest: false })
+    sim.no({ type: 'checkIn', runId: gym, date: day(4), rest: true }, 'noRestDays')
+    sim.check(gym, 4, 5, 6, 7)
+    expect(sim.view().review!.items[0].weeks[0]).toMatchObject({ result: 'full', earnsBoon: true })
+    sim.review()
+    expect(sim.boons).toBe(2)
+  })
+
+  it('shows paused if too few days are left for the active days', () => {
+    const sim = new Sim()
+    const gym = sim.take('gym')
+    sim.ok(health(1, 5))
+    sim.check(gym, 5, 6, 7)
+    expect(sim.view().review!.items[0].weeks[0].result).toBe('paused')
+  })
+
+  it('can start on any day from today on and end on any day', () => {
+    const { sim } = walking()
+    sim.day(3)
+    sim.ok(health(5, 6))
+    sim.ok(holiday(9, 12))
+    expect([5, 6, 9, 11, 12].map((n) => sim.day(n).view().mode)).toEqual(['paused', 'running', 'paused', 'paused', 'running'])
+  })
+})
+
+describe('pauses', () => {
   it.each([
     [1, 1],
     [7, 1],
@@ -80,7 +121,7 @@ describe('pauses', () => {
     expect(sim.boons).toBe(1)
     expect(sim.day(200).view()).toMatchObject({ mode: 'paused', pause: { day: 200 } })
     sim.ok({ type: 'endPause' })
-    expect(sim.view()).toMatchObject({ mode: 'running', dayOfWeek: 1 })
+    expect(sim.view()).toMatchObject({ mode: 'running', dayOfWeek: 4 })
     sim.no({ type: 'endPause' }, 'notPaused')
   })
 
@@ -99,18 +140,20 @@ describe('pauses', () => {
     sim.no(holiday(1, 2), 'invalidDates')
   })
 
-  it('asks for the review first', () => {
+  it('can start while a review waits', () => {
     const { sim } = walking()
-    sim.day(8)
-    sim.no(holiday(8, 10), 'reviewFirst')
-    sim.no(health(8), 'reviewFirst')
+    sim.day(8).ok(holiday(8, 10))
+    expect(sim.view()).toMatchObject({ mode: 'paused', review: { weeks: [day(1)] } })
+    sim.review()
+    expect(sim.view().mode).toBe('paused')
   })
 
   it.each([
     // Ended after this many days; boons left of the 4 after paying 2.
     [0, 3],
     [6, 3],
-    [7, 2],
+    [7, 3],
+    [8, 2],
     [10, 2],
   ])('gives back the unused boon of a two-boon holiday ended after %i days', (days, left) => {
     const { sim, d } = walking(3)
@@ -118,6 +161,8 @@ describe('pauses', () => {
     sim.day(d + days).ok({ type: 'endPause' })
     expect(sim.boons).toBe(left)
     expect(sim.view().mode).toBe('running')
+    const { id } = sim.state.pauses[0]
+    expect(sim.state.boons.filter((b) => b.id === `refund:${id}`)).toHaveLength(left === 3 ? 1 : 0)
   })
 
   it('keeps the boon of a one-boon holiday ended early', () => {
@@ -136,28 +181,31 @@ describe('pauses', () => {
     expect(sim.day(d + 4).view().mode).toBe('running')
   })
 
-  it('suggests light in the week a pause ended in, and no longer', () => {
-    const { sim, walk } = walking()
+  it('never lifts the balance above four with a refund', () => {
+    const { sim, walk, d } = walking(3)
+    sim.live(walk)
+    sim.day(d + 7).live(walk)
+    sim.day(d + 14).ok(holiday(d + 14, d + 28))
+    sim.review()
+    expect(sim.boons).toBe(4)
+    sim.ok({ type: 'endPause' })
+    expect(sim.boons).toBe(4)
+  })
+
+  it('suggests light in the calendar week a pause ended in, and no longer', () => {
+    const { sim } = walking()
     sim.ok(holiday(1, 3))
     expect(sim.view().suggestLightAfterPause).toBe(false)
     expect(sim.day(3).view().suggestLightAfterPause).toBe(true)
-    expect(sim.day(9).view().suggestLightAfterPause).toBe(true)
-    sim.day(10).review()
-    expect(sim.view().suggestLightAfterPause).toBe(false)
-    expect(sim.card(walk).count).toBe(0)
+    expect(sim.day(7).view().suggestLightAfterPause).toBe(true)
+    expect(sim.day(8).view().suggestLightAfterPause).toBe(false)
   })
 
-  it('suggests light in the next week when the pause ended on the week boundary', () => {
-    const { sim, walk } = walking()
-    sim.check(walk, 1, 2, 3, 4, 5, 6)
-    sim.day(7, '09:00').ok(holiday(8, 10))
-    sim.check(walk, 7)
-    sim.review()
-    expect(sim.week!.startedOn).toBe(day(8))
-    expect(sim.day(9).view().mode).toBe('paused')
-    expect(sim.day(10).view()).toMatchObject({ mode: 'running', dayOfWeek: 1, suggestLightAfterPause: true })
-    sim.day(17).review()
-    expect(sim.view().suggestLightAfterPause).toBe(false)
+  it('does not suggest light for a pause that ended before it began to count', () => {
+    const { sim } = walking()
+    sim.ok(holiday(1, 3))
+    sim.ok({ type: 'endPause' })
+    expect(sim.view()).toMatchObject({ mode: 'running', suggestLightAfterPause: false })
   })
 })
 
@@ -167,18 +215,19 @@ describe('safety reminder', () => {
     const alcohol = sim.take('alcohol')
     for (const n of [1, 2, 3]) expect(sim.day(n).card(alcohol).showSafetyReminder, `day ${n}`).toBe(true)
     expect(sim.day(4).card(alcohol).showSafetyReminder).toBe(false)
-    sim.day(8)
-    sim.review()
     for (const n of [8, 9, 10]) expect(sim.day(n).card(alcohol).showSafetyReminder, `day ${n}`).toBe(true)
     expect(sim.day(11).card(alcohol).showSafetyReminder).toBe(false)
   })
 
-  it('counts active days, not paused ones, and not other cards', () => {
+  it('leaves out paused days and other cards', () => {
     const sim = new Sim()
     const alcohol = sim.take('alcohol')
     sim.ok(health(2, 6))
+    // Day 1, day 6 and day 7.
     expect(sim.day(7).card(alcohol).showSafetyReminder).toBe(true)
-    expect(sim.day(8).card(alcohol).showSafetyReminder).toBe(false)
+    sim.ok(health(15, 17))
+    expect(sim.day(19).card(alcohol).showSafetyReminder).toBe(true)
+    expect(sim.day(20).card(alcohol).showSafetyReminder).toBe(false)
     const other = new Sim()
     expect(other.card(other.take('walk')).showSafetyReminder).toBe(false)
   })
@@ -187,12 +236,9 @@ describe('safety reminder', () => {
     const sim = new Sim()
     const walk = sim.take('walk')
     for (let i = 0; i < 4; i++) sim.fullWeek(walk)
-    const from = sim.week!.startedOn
-    sim.on(addDays(from, 1))
+    sim.day(4 * 7 + 2)
     const alcohol = sim.take('alcohol')
     expect(sim.card(alcohol).showSafetyReminder).toBe(false)
-    sim.on(addDays(from, 7))
-    sim.review()
-    expect(sim.card(alcohol).showSafetyReminder).toBe(true)
+    expect(sim.day(4 * 7 + 8).card(alcohol).showSafetyReminder).toBe(true)
   })
 })

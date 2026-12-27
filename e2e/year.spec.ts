@@ -58,7 +58,7 @@ async function seed(page: Page) {
       const id = `week:${i + 1}`
       put('weeks', { id, index: i + 1, startedOn: `2027-${starts[i]}`, ...(result && { reviewedOn: `2027-${starts[i + 1]}` }) })
       put('runWeeks', {
-        id: `${id}:r1`, weekId: id, runId: 'r1', level: 'standard', amount: { text: '20 minutes', days: 7 }, result,
+        id: `${id}:r1`, weekId: id, runId: 'r1', level: 'standard', amount: { text: '20 minutes', activeDays: 7 }, result,
       })
     })
     await new Promise((resolve) => (tx.oncomplete = resolve))

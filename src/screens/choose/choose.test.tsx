@@ -27,7 +27,7 @@ const show = (sheet: React.ReactNode) =>
   )
 
 const own = (title: string): Omit<Challenge, 'id' | 'source'> => ({
-  suit: 'body', name: title, title, standard: { text: '10 minutes', days: 7 }, light: { text: '5 minutes', days: 7 },
+  suit: 'body', name: title, title, standard: { text: '10 minutes', activeDays: 7 }, light: { text: '5 minutes', activeDays: 7 },
   checkType: 'tap', topics: [], food: false, workout: false, evening: false, boonCover: true,
 })
 
@@ -233,7 +233,7 @@ describe('write your own', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Reach a number' }))
     fireEvent.change(screen.getByLabelText('What are you counting?'), { target: { value: 'glasses' } })
     await tap('Save card')
-    await waitFor(async () => expect((await loadState()).own[0]?.standard).toEqual({ text: '20 glasses', days: 7, target: 20, unit: 'glasses' }))
+    await waitFor(async () => expect((await loadState()).own[0]?.standard).toEqual({ text: '20 glasses', activeDays: 7, target: 20, unit: 'glasses' }))
   })
 
   const made = async () => {

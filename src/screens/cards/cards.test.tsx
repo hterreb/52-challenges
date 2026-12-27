@@ -15,8 +15,8 @@ const openCards = async () => {
   await click('Cards')
 }
 const own = {
-  suit: 'mind' as const, name: 'Guitar', title: 'Practise guitar', standard: { text: '15 minutes', days: 4 as const },
-  light: { text: '5 minutes', days: 4 as const }, checkType: 'tap' as const, topics: [], food: false, workout: false,
+  suit: 'mind' as const, name: 'Guitar', title: 'Practise guitar', standard: { text: '15 minutes', activeDays: 4 as const },
+  light: { text: '5 minutes', activeDays: 4 as const }, checkType: 'tap' as const, topics: [], food: false, workout: false,
   evening: false, boonCover: true,
 }
 

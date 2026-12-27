@@ -1,14 +1,14 @@
 /** Small made-up challenges and a driver for the engine tests. Not the real library. */
 import { expect } from 'vitest'
 import type { AppState, CardView, Challenge, Command, DayCount, Refusal, ReviewDecision } from '../types'
-import { addDays } from './dates'
+import { addDays, localDate, mondayOf, weekDays } from './dates'
 import { createEngine } from './index'
 
 const make = (id: string, patch: Partial<Challenge> & { days?: DayCount; lightDays?: DayCount } = {}): Challenge => {
   const { days = 7, lightDays = days, ...rest } = patch
   return {
     id: `lib:${id}`, source: 'library', suit: 'body', name: id, title: id,
-    standard: { text: '20 minutes', days }, light: { text: '10 minutes', days: lightDays },
+    standard: { text: '20 minutes', activeDays: days }, light: { text: '10 minutes', activeDays: lightDays },
     checkType: 'tap', topics: [], food: false, workout: false, evening: false, boonCover: true,
     ...rest,
   }
@@ -22,16 +22,16 @@ export const fixtureLibrary: Challenge[] = [
   make('fast', { food: true, safety: 'fasting', topics: ['fasting', 'food'] }),
   make('alcohol', {
     suit: 'without', title: 'No alcohol', safety: 'alcohol', topics: ['alcohol'], evening: true, lightDays: 4,
-    standard: { text: 'None', days: 7 },
+    standard: { text: 'None', activeDays: 7 },
   }),
   make('smoke', { suit: 'without', safety: 'smoking', topics: ['smoking'], evening: true, boonCover: false }),
   make('meat', { suit: 'without', food: true, topics: ['food'], evening: true }),
   make('spend', {
     suit: 'without', checkType: 'atMost', topics: ['money'],
-    standard: { text: 'Under 10', days: 7, target: 10 },
+    standard: { text: 'Under 10', activeDays: 7, target: 10 },
   }),
   make('read', { suit: 'mind' }),
-  make('meditate', { suit: 'mind', checkType: 'atLeast', standard: { text: '13 minutes', days: 7, target: 13 } }),
+  make('meditate', { suit: 'mind', checkType: 'atLeast', standard: { text: '13 minutes', activeDays: 7, target: 13 } }),
   make('make', { suit: 'mind', days: 5 }),
   make('outing', { suit: 'people', days: 1 }),
   make('visit', { suit: 'people', days: 2 }),
@@ -65,10 +65,10 @@ export class Sim {
   state: AppState = engine.initialState(at(START))
   now = at(START)
 
-  constructor(setup: { startOn?: string; today?: string } | false = {}) {
+  constructor(setup: { today?: string } | false = {}) {
     if (!setup) return
     this.on(setup.today ?? START)
-    this.ok({ type: 'completeSetup', hiddenTopics: [], startOn: setup.startOn ?? setup.today ?? START, country: 'GB' })
+    this.ok({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
   }
 
   on(date: string, time = '20:00') {
@@ -113,6 +113,13 @@ export class Sim {
       this.ok({ type: 'checkIn', runId, date: day(n) })
     }
   }
+  /** Takes a rest day or a day off on these days. */
+  rest(runId: string, ...days: number[]) {
+    for (const n of days) {
+      this.day(n)
+      this.ok({ type: 'checkIn', runId, date: day(n), rest: true })
+    }
+  }
   cover(runId: string, n: number): Command {
     return { type: 'coverDay', runId, date: day(n) }
   }
@@ -132,16 +139,18 @@ export class Sim {
   get badges() {
     return this.state.badges.map((b) => b.id)
   }
-  get week() {
-    return this.state.weeks.filter((w) => !w.deleted && !w.reviewedOn).at(-1)
+  /** What one card made of the week that starts on day `n`, as the year shows it. */
+  result(runId: string, n: number) {
+    return this.year().details.find((d) => d.from === day(n))!.cards.find((c) => c.runId === runId)?.result
   }
 
   /** Answers the review: every run keeps going unless told otherwise. */
   review(answers: Record<string, Partial<ReviewDecision>> = {}) {
-    const items = this.view().review!.items
+    const { weeks, items } = this.view().review!
     this.ok({
       type: 'reviewWeek',
-      decisions: items.map((i) => ({
+      weeks,
+      decisions: items.filter((i) => i.decide).map((i) => ({
         runId: i.card.runId,
         next: 'keepGoing' as const,
         ...(i.askHabit && { habitScore: 2 as const }),
@@ -150,16 +159,23 @@ export class Sim {
     })
   }
 
-  /** Lives one whole week (the open one), checking every day for these runs, and reviews it the day after. */
-  fullWeek(...runIds: string[]) {
-    const from = this.week!.startedOn
-    for (let i = 0; i < 7; i++) {
-      this.on(addDays(from, i))
-      for (const runId of runIds) {
-        if (this.card(runId).canCheckIn) this.ok({ type: 'checkIn', runId, date: addDays(from, i) })
-      }
+  /** Fills one day of a card that needs no more than that: active until the goal is reached, then a rest day. */
+  fill(runId: string) {
+    const { count, needed, canCheckIn, canRest } = this.card(runId)
+    const rest = count >= needed && canRest
+    if (canCheckIn || rest) this.ok({ type: 'checkIn', runId, date: localDate(this.now), rest })
+  }
+  /** Lives the current week from Monday to Sunday with these cards, without the review. */
+  live(...runIds: string[]) {
+    for (const date of weekDays(mondayOf(localDate(this.now)))) {
+      this.on(date)
+      for (const runId of runIds) this.fill(runId)
     }
-    this.on(addDays(from, 7))
+  }
+  /** The same, and answers the review on the next Monday. */
+  fullWeek(...runIds: string[]) {
+    this.live(...runIds)
+    this.on(addDays(localDate(this.now), 1))
     this.review()
   }
 }

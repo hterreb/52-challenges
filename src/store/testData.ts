@@ -8,7 +8,7 @@ export const emptyState = (): AppState => ({
   own: [], runs: [], weeks: [], runWeeks: [], checkIns: [], boons: [], pauses: [], badges: [], keptChecks: [], people: [], outings: [],
 })
 
-const amount = { text: '20 minutes', days: 4 as const, target: 20, unit: 'minutes' }
+const amount = { text: '20 minutes', activeDays: 4 as const, target: 20, unit: 'minutes' }
 
 /** One record with every optional field in every table, and two tombstones. */
 export const fullState = (): AppState => ({

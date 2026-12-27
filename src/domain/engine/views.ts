@@ -1,293 +1,283 @@
 /** View models: everything a screen needs to know, worked out from the model. */
 import type {
-  BoonsView, CardView, Challenge, LocalDate, Pip, ReviewItem, ReviewView, Run, RunWeek, TodayView, YearCell, YearDetail, YearView,
+  BoonsView, CardView, Challenge, DayAction, Pip, ReviewItem, ReviewView, ReviewWeek, Run, RunWeek, TodayView, YearCell,
+  YearDetail, YearView,
 } from '../types'
-import { addDays, daysBetween, localDate } from './dates'
+import { addDays, daysBetween, localDate, mondayOf, weekDays } from './dates'
 import {
   MAX_ACTIVE, MAX_BOONS, STEADY_WEEKS, WEEK_DAYS,
-  amountFor, corner, coverLimit, live, missedCount, stage, type Model,
+  amountFor, corner, coverLimit, live, stage, type Model, type Progress,
 } from './model'
 
-/** The week's days, what happened on them and what can still be done. */
-export function dayFacts(m: Model, runWeek: RunWeek, challenge: Challenge) {
-  const week = m.open!
-  const days = m.weekDays(week)
-  const p = m.progress(runWeek)
-  const filled = new Set([...p.done, ...p.covered])
-  const past = days.filter((d) => d < m.today)
-  const todayIndex = days.indexOf(m.today)
-  const todayOpen = todayIndex >= 0 && !filled.has(m.today) && p.count < p.needed
-
-  /** Days missed once day number `n` (from 0) is over (D2). */
-  const missedAfter = (n: number, covered = p.covered) => {
-    const have = days.slice(0, n + 1).filter((d) => p.done.includes(d)).length + covered.length
-    return missedCount(p.needed, have, WEEK_DAYS - 1 - n)
-  }
-  const daysLeft = WEEK_DAYS - past.length - (todayIndex >= 0 && filled.has(m.today) ? 1 : 0)
-  const missed = missedCount(p.needed, p.done.length + p.covered.length, daysLeft)
-
-  const canCover =
-    challenge.boonCover && missed > 0 && m.balance > 0 && p.covered.length < coverLimit(p.needed)
-  const coverable = canCover ? past.filter((d) => !filled.has(d)) : []
-
-  return { days, p, filled, past, todayIndex, todayOpen, missed, missedAfter, coverable }
+/**
+ * A boon covers an active day only (D3, D50). While a day off is left, that can fill the day instead. A boon is never
+ * spent on a week that cannot reach its goal any more.
+ */
+export function canCover(m: Model, row: RunWeek, p: Progress) {
+  const run = m.runOf(row)
+  return (
+    m.challengeOf(run.challengeId)!.boonCover && p.spare === 0 && p.covered < coverLimit(row.amount.activeDays) && m.balance > 0 &&
+    (run.endedOn === undefined || run.endedOn >= addDays(row.weekId, WEEK_DAYS - 1))
+  )
 }
 
-function pipsFor(f: ReturnType<typeof dayFacts>, today: LocalDate): Pip[] {
-  const { p, days } = f
-  const kind = (d: LocalDate): Pip | undefined =>
-    p.done.includes(d) ? 'done' : p.covered.includes(d) ? 'covered' : undefined
-  // Seven days needed: one pip for each day of the week, in date order.
-  if (p.needed === WEEK_DAYS) {
-    return Array.from({ length: WEEK_DAYS }, (_, i): Pip => {
-      const d = days[i]
-      if (!d) return 'open'
-      return kind(d) ?? (d < today ? 'missed' : d === today ? 'today' : 'open')
+/** The past days of these weeks that something can still be done about (D47). */
+function pastDays(m: Model, rows: RunWeek[]): CardView['pastDays'] {
+  return rows.flatMap((row) => {
+    const p = m.progress(row)
+    const open: DayAction[] = ['checkIn', ...(p.spare > 0 ? ['rest' as const] : []), ...(canCover(m, row, p) ? ['cover' as const] : [])]
+    return weekDays(row.weekId).flatMap((date, i) => {
+      if (date >= m.today || !m.isOpen(row, date) || p.days[i] === 'covered') return []
+      return [{ date, can: p.days[i] ? ['undo' as const] : open }]
     })
-  }
-  const pips: Pip[] = days.map(kind).filter((k) => k !== undefined).slice(0, p.needed)
-  for (let i = 0; i < f.missed && pips.length < p.needed; i++) pips.push('missed')
-  if (f.todayOpen && pips.length < p.needed) pips.push('today')
-  while (pips.length < p.needed) pips.push('open')
-  return pips
+  })
 }
 
-export function cardView(m: Model, run: Run, challenge: Challenge): CardView {
-  const runWeek = m.open && m.runWeeks.find((rw) => rw.weekId === m.open!.id && rw.runId === run.id)
+/** A card in one week, the current one unless told otherwise. */
+export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.thisWeek): CardView {
+  const row = m.rowOn(run.id, weekId)
   const good = m.goodWeeks(run.id)
-  const amount = runWeek?.amount ?? amountFor(challenge, run)
-  const paused = m.pauseOn(m.today) !== undefined
-  const todayCheckIn = m.checkIns.find((c) => c.runId === run.id && c.date === m.today)
+  const amount = row?.amount ?? amountFor(challenge, run)
+  const needed = amount.activeDays
+  const days = weekDays(weekId)
+  const p = row && m.progress(row)
+  const todayIndex = days.indexOf(m.today)
+  const todayCheckIn = todayIndex < 0 ? undefined : m.checkIns.find((c) => c.runId === run.id && c.date === m.today)
 
-  let pips: Pip[] = Array<Pip>(amount.days).fill('open')
-  let count = 0
-  let canCheckIn = false
-  let opensAt: string | undefined
-  let yesterday: CardView['yesterday']
-  let coverable: LocalDate[] = []
-  let firstDays = false
+  const todayOpen = row !== undefined && todayIndex >= 0 && m.isOpen(row, m.today)
+  const toFill = todayOpen && !p!.days[todayIndex]
+  const early = challenge.evening && m.time < m.settings.eveningTime
+  const canCheckIn = toFill && !early
+  const opensAt = toFill && early ? m.settings.eveningTime : undefined
+  const restLeft = p ? Math.max(0, p.spare) : WEEK_DAYS - needed
+  const count = p ? Math.min(needed, p.done + p.covered) : 0
 
-  if (runWeek) {
-    const f = dayFacts(m, runWeek, challenge)
-    pips = pipsFor(f, m.today)
-    count = f.p.count
-    coverable = f.coverable
-    const early = challenge.evening && m.time < m.settings.eveningTime
-    canCheckIn = f.todayOpen && !early
-    if (f.todayOpen && early) opensAt = m.settings.eveningTime
+  const pips = days.map((date, i): Pip => {
+    const filled = p?.days[i]
+    if (filled) return filled
+    if (!row || date > (run.endedOn ?? date)) return 'open'
+    return date < m.today ? 'missed' : toFill && i === todayIndex ? 'today' : 'open'
+  })
 
-    const before = addDays(m.today, -1)
-    const y = f.days.indexOf(before)
-    if (y >= 0 && !f.filled.has(before) && f.missed > 0 && f.missedAfter(y) > f.missedAfter(y - 1)) {
-      const late = m.now.getHours() < 12 && f.p.count < f.p.needed
-      const cover = coverable.includes(before)
-      if (late || cover) yesterday = { date: before, canCheckIn: late, canCover: cover }
-    }
-
-    firstDays = f.todayIndex >= 0 && f.todayIndex < 3 // D19
-  }
-
-  const mark = corner(run, good)
+  const mark = corner(m.stateOf(run), good)
   const name =
     challenge.title.toLowerCase().includes(amount.text.toLowerCase()) || amount.text === 'None'
       ? challenge.title
       : `${challenge.title}${/^\d/.test(amount.text) ? ' ' : ', '}${amount.text}`
-  const todayText = !runWeek
+  const [off, offs] = challenge.workout ? ['rest day', 'rest days'] : ['day off', 'days off']
+  const todayText = !row
     ? ' Starts next week.'
-    : paused
-      ? ' Paused.'
-      : todayCheckIn
-        ? ' Today is done.'
-        : canCheckIn
-          ? ' Today is open.'
-          : opensAt
-            ? ` Today opens at ${opensAt}.`
-            : ''
+    : todayIndex < 0
+      ? ''
+      : m.pauseOn(m.today)
+        ? ' Paused.'
+        : todayCheckIn
+          ? todayCheckIn.rest ? ` Today is a ${off}.` : ' Today is done.'
+          : canCheckIn
+            ? ' Today is open.'
+            : opensAt
+              ? ` Today opens at ${opensAt}.`
+              : ''
 
   return {
     runId: run.id,
     challenge,
-    level: runWeek?.level ?? run.level,
+    level: row?.level ?? run.level,
     amount,
     cue: run.cue,
     corner: mark,
     goodWeeks: good,
-    stage: stage(run, good),
+    stage: stage(m.stateOf(run), good),
     pips,
     count,
-    needed: amount.days,
+    needed,
+    restLeft,
     doneToday: todayCheckIn !== undefined,
     todayCheckIn,
     canCheckIn,
-    joined: runWeek !== undefined,
+    canRest: toFill && restLeft > 0,
+    canUndo: todayOpen && todayCheckIn !== undefined,
+    joined: row !== undefined,
+    leaving: run.state !== 'active' && m.stateOf(run) === 'active' ? run.state : undefined,
     nextLevel: run.level,
     nextAmount: amountFor(challenge, run),
-    lightNow: runWeek !== undefined && runWeek.level !== 'light' && m.open!.startedOn <= m.today && !m.reviewDue(),
+    lightNow: todayIndex >= 0 && row !== undefined && row.level !== 'light' && !m.closed.has(weekId),
     journal: m.checkIns
       .filter((c) => c.runId === run.id && (c.text || c.person))
       .sort((a, b) => b.date.localeCompare(a.date))
       .map(({ date, text, person }) => ({ date, text, person })),
     opensAt,
-    yesterday,
-    coverable,
-    showSafetyReminder: challenge.safety === 'alcohol' && firstDays,
-    label: `${mark === 'K' ? 'Kept' : `Week ${mark}`}. ${name}. ${count} of ${amount.days} ${amount.days === 1 ? 'day' : 'days'} done.${todayText}`,
+    pastDays: pastDays(m, m.openRows(run.id)),
+    // D19: the first three days of the week that are not paused.
+    showSafetyReminder:
+      challenge.safety === 'alcohol' && row !== undefined && days.filter((d) => !m.pauseOn(d)).slice(0, 3).includes(m.today),
+    label:
+      `${mark === 'K' ? 'Kept' : `Week ${mark}`}. ${name}. ${count} of ${needed} ${needed === 1 ? 'day' : 'days'} done.` +
+      `${restLeft ? ` ${restLeft} ${restLeft === 1 ? off : offs} left.` : ''}${todayText}`,
   }
 }
 
-/** Cards of the running challenges, newest first. */
+/** Cards of the stack, newest first. */
 export function cards(m: Model): CardView[] {
-  return m.activeRuns().flatMap((run) => {
-    const challenge = m.challengeOf(run.challengeId)
-    return challenge ? [cardView(m, run, challenge)] : []
-  })
+  return m.stackOn(m.today).map((run) => cardView(m, run, m.challengeOf(run.challengeId)!))
 }
 
-/** What the review shows. The reducer uses the same numbers when the week is closed. */
-export function reviewItems(m: Model): { runWeek: RunWeek; run: Run; item: ReviewItem }[] {
+export interface ReviewEntry {
+  run: Run
+  /** The rows the review closes, oldest first, each with its result. */
+  rows: RunWeek[]
+  item: ReviewItem
+}
+
+/** What the review shows. The reducer uses the same numbers when the weeks are closed. */
+export function reviewEntries(m: Model, weeks = m.weeksToReview()): ReviewEntry[] {
   let balance = m.balance
-  return m.activeRuns().flatMap((run) => {
-    const runWeek = m.runWeeks.find((rw) => rw.weekId === m.open?.id && rw.runId === run.id)
-    const challenge = m.challengeOf(run.challengeId)
-    if (!runWeek || !challenge) return []
-    const result = m.resultOf(m.progress(runWeek))
-    const fullBoon = result === 'full' && !runWeek.switchedToLight
-    const boonsFull = fullBoon && balance >= MAX_BOONS
-    const earnsBoon = fullBoon && !boonsFull
-    if (earnsBoon) balance++
+  const closing = m.rows
+    .filter((row) => weeks.includes(row.weekId))
+    .map((row) => {
+      const result = m.resultOf(row)
+      const { done, covered } = m.progress(row)
+      const needed = row.amount.activeDays
+      const fullBoon = result === 'full' && !row.switchedToLight
+      const boonsFull = fullBoon && balance >= MAX_BOONS
+      const earnsBoon = fullBoon && !boonsFull
+      if (earnsBoon) balance++
+      const week: ReviewWeek = { weekId: row.weekId, result, count: Math.min(needed, done + covered), needed, earnsBoon, boonsFull }
+      return { row: { ...row, result }, week }
+    })
+
+  return [...new Set(closing.map((c) => m.runOf(c.row)))].sort(m.byNewest).map((run) => {
+    const challenge = m.challengeOf(run.challengeId)!
+    const mine = closing.filter((c) => c.row.runId === run.id)
+    const rows = mine.map((c) => c.row)
+    const latest = rows.at(-1)!
     const before = m.goodWeeks(run.id)
-    const after = before + (result === 'short' ? 0 : 1)
-    const item: ReviewItem = {
-      card: cardView(m, run, challenge),
-      result,
-      earnsBoon,
-      boonsFull,
-      goodWeeksAfter: after,
-      becomesSteady: before < STEADY_WEEKS && after >= STEADY_WEEKS,
-      askHabit: after >= run.askHabitAt,
-      suggestLight: result === 'short',
-      // Notes come from the library (Part 2 of the spec).
-      weeklyOption:
-        challenge.note === 'One active day a week after week 1' && after >= 1 && runWeek.amount.days > 1
-          ? { ...runWeek.amount, days: 1 }
-          : undefined,
-      suggestEightWeeks: challenge.note === 'Suggest eight weeks' && result !== 'short' && after === 2,
+    const after = before + m.goodWeeks(run.id, rows)
+    const decide = run.state === 'active'
+    return {
+      run,
+      rows,
+      item: {
+        card: { ...cardView(m, run, challenge, latest.weekId), pastDays: pastDays(m, rows) },
+        weeks: mine.map((c) => c.week),
+        decide,
+        goodWeeksAfter: after,
+        becomesSteady: before < STEADY_WEEKS && after >= STEADY_WEEKS,
+        askHabit: decide && after >= run.askHabitAt,
+        suggestLight: decide && latest.result === 'short',
+        // Notes come from the library (Part 2 of the spec).
+        weeklyOption:
+          challenge.note === 'One active day a week after week 1' && after >= 1 && latest.amount.activeDays > 1
+            ? { ...latest.amount, activeDays: 1 }
+            : undefined,
+        suggestEightWeeks: challenge.note === 'Suggest eight weeks' && before < 2 && after >= 2,
+      },
     }
-    return [{ runWeek, run, item }]
   })
 }
 
-function reviewView(m: Model, after: (results: RunWeek[]) => Model): ReviewView {
-  const items = reviewItems(m)
-  const closed = after(items.map(({ runWeek, item }) => ({ ...runWeek, result: item.result })))
-  const newBadges = closed.newBadges()
-  // Given at check-in, so it is already held. The review still tells of it.
-  if (live(m.state.badges).some((b) => b.id === 'comeback' && b.earnedOn >= m.open!.startedOn)) newBadges.push('comeback')
-  return { weekIndex: m.open!.index, items: items.map((i) => i.item), newBadges }
+function reviewView(m: Model): ReviewView | undefined {
+  const weeks = m.weeksToReview()
+  if (!weeks.length) return undefined
+  const entries = reviewEntries(m, weeks)
+  return { weeks, items: entries.map((e) => e.item), newBadges: m.newBadges(entries.flatMap((e) => e.rows)) }
 }
 
-/** The first week back: the week a pause ended in, or the one that starts right after it. */
-function backFromPause(m: Model) {
-  if (!m.open || m.pauseOn(m.today)) return false
-  const previous = m.weeks.filter((w) => w.reviewedOn).at(-1)
-  const since = previous ? addDays(m.dayAfter(previous), -1) : addDays(m.open.startedOn, -8)
-  return m.pauses.some((p) => p.backOn !== undefined && p.backOn > p.from && p.backOn <= m.today && p.backOn > since)
+/** The first Monday. A sync can bring in weeks from before this phone was set up. */
+const firstWeek = (m: Model) => {
+  const start = m.settings.startOn ?? m.thisWeek
+  return m.rows.length && m.rows[0].weekId < start ? m.rows[0].weekId : start
 }
+/** Weeks since the first one, from 0. Negative before it. */
+const weekNumber = (m: Model) => daysBetween(firstWeek(m), m.thisWeek) / WEEK_DAYS
 
-export function todayView(m: Model, after: (results: RunWeek[]) => Model): TodayView {
-  const { open, today, settings } = m
+export function todayView(m: Model): TodayView {
+  const { today, thisWeek, settings } = m
   const pause = m.pauseOn(today)
-  const mode: TodayView['mode'] =
-    !settings.adult || !settings.startOn
-      ? 'setup'
-      : pause
-        ? 'paused'
-        : m.reviewDue()
-          ? 'review'
-          : !open
-            ? 'choose'
-            : open.startedOn > today
-              ? 'waiting'
-              : 'running'
-
-  const days = open ? m.weekDays(open) : []
-  const dayOfWeek = mode === 'review' ? WEEK_DAYS : days.filter((d) => d <= today).length
-  const startsOn = open ? open.startedOn : settings.startOn
-  const active = m.activeRuns()
+  const stack = m.stackOn(today)
+  const set = settings.adult && settings.startOn !== undefined
+  const mode: TodayView['mode'] = !set
+    ? 'setup'
+    : pause
+      ? 'paused'
+      : stack.some((run) => run.startedOn <= today)
+        ? 'running'
+        : stack.length
+          ? 'waiting'
+          : 'choose'
+  const newCardStartsOn = m.newCardStart()
+  const room = m.stackOn(newCardStartsOn).length < MAX_ACTIVE
   const toAdd = m.goodWeeksToAdd()
 
   return {
     mode,
     date: today,
-    weekIndex: open?.index ?? m.nextIndex,
-    dayOfWeek: open && mode !== 'setup' && mode !== 'waiting' && dayOfWeek > 0 ? dayOfWeek : undefined,
-    startsOn: startsOn && startsOn > today ? startsOn : undefined,
+    weekIndex: set ? Math.max(0, weekNumber(m) + 1) : 0,
+    dayOfWeek: daysBetween(thisWeek, today) + 1,
+    startsOn: mode === 'waiting' ? stack.map((run) => run.startedOn).sort()[0] : undefined,
     cards: cards(m),
     boons: m.balance,
     pause: pause && { pause, day: daysBetween(pause.from, today) + 1 },
-    review: mode === 'review' ? reviewView(m, after) : undefined,
-    newCardStartsOn: m.newCardStart(),
-    canAddCard: mode !== 'setup' && active.length < MAX_ACTIVE && toAdd === 0,
-    goodWeeksToAdd: active.length < MAX_ACTIVE && toAdd > 0 ? toAdd : undefined,
-    keptDue:
-      mode === 'running' || mode === 'choose' || mode === 'waiting'
-        ? m.runs
-            .filter(m.keptDue)
-            .sort(m.byNewest)
-            .map((run) => ({ runId: run.id, title: m.challengeOf(run.challengeId)!.title }))
-        : [],
-    suggestLightAfterPause: backFromPause(m),
+    review: reviewView(m),
+    newCardStartsOn,
+    canAddCard: set && room && toAdd === 0,
+    goodWeeksToAdd: room && toAdd > 0 ? toAdd : undefined,
+    keptDue: pause
+      ? []
+      : m.runs
+          .filter(m.keptDue)
+          .sort(m.byNewest)
+          .map((run) => ({ runId: run.id, title: m.challengeOf(run.challengeId)!.title })),
+    suggestLightAfterPause:
+      !pause &&
+      m.pauses.some((p) => p.backOn !== undefined && p.backOn > p.from && p.backOn <= today && mondayOf(p.backOn) === thisWeek),
   }
 }
 
 export function yearView(m: Model, year?: number): YearView {
-  // One cell for each week and for each full seven days of a pause (D1), in date order.
-  const filled: { at: LocalDate; cell: YearCell; detail: YearDetail }[] = []
-  for (const week of m.weeks) {
-    const rows = m
-      .runWeeksOf(week)
-      .flatMap((rw) => {
-        const run = m.runs.find((r) => r.id === rw.runId)
-        return run ? [{ rw, run }] : []
-      })
-      .sort((a, b) => m.byNewest(a.run, b.run))
-    const newest = rows[0]
-    const suit = newest && m.challengeOf(newest.run.challengeId)?.suit
-    const state = week.id === m.open?.id ? 'now' : (newest?.rw.result ?? 'short')
-    const at = m.weekDays(week)[0] ?? week.startedOn
-    const cards = rows.flatMap(({ rw, run }) => {
-      const challenge = m.challengeOf(run.challengeId)
-      if (!challenge) return []
-      const { count, needed } = m.progress(rw)
-      const { title, suit } = challenge
-      const result = state === 'now' ? undefined : rw.result
-      return [{ runId: run.id, title, suit, amount: rw.amount.text, count, needed, result }]
-    })
-    filled.push({ at, cell: { state, suit }, detail: { from: at, cards } })
-  }
-  for (const pause of m.pauses) {
-    const end = pause.backOn && pause.backOn < m.today ? pause.backOn : m.today
-    for (let d = 7; d <= daysBetween(pause.from, end); d += 7) {
-      const at = addDays(pause.from, d - 7)
-      filled.push({ at, cell: { state: 'paused' }, detail: { from: at, pause: pause.kind, cards: [] } })
-    }
-  }
-  filled.sort((a, b) => a.at.localeCompare(b.at))
-
-  const now = filled.findIndex((f) => f.cell.state === 'now')
-  const current = now >= 0 ? now : filled.length
+  const first = firstWeek(m)
+  // One cell for each calendar week, whatever happened in it (D22).
+  const current = Math.max(0, weekNumber(m))
   const shown = year !== undefined && Number.isInteger(year) && year >= 1 ? year : Math.floor(current / 52) + 1
+  const mondays = Array.from({ length: 52 }, (_, i) => addDays(first, ((shown - 1) * 52 + i) * WEEK_DAYS))
+
+  const filled = mondays
+    .filter((weekId) => weekId <= m.thisWeek)
+    .map((weekId): { cell: YearCell; detail: YearDetail } => {
+      const rows = m.rows.filter((rw) => rw.weekId === weekId)
+      const results = rows.map(m.resultOf)
+      const pause = weekDays(weekId).map(m.pauseOn).find(Boolean)
+      const answered = m.closed.has(weekId)
+      const newest = rows[0] && (rows[0].result ?? results[0])
+      const state = answered || weekId < m.thisWeek ? (newest ?? (pause ? 'paused' : 'empty')) : 'now'
+      // A result with check-ins stands only once the review is answered (D48).
+      const waits = !answered && state !== 'now' && results.some((r) => r !== 'empty' && r !== 'paused')
+      return {
+        cell: { state: waits ? 'review' : state, suit: rows[0] && m.challengeOf(m.runOf(rows[0]).challengeId)!.suit },
+        detail: {
+          from: weekId,
+          pause: pause?.kind,
+          cards: rows.map((rw) => {
+            const { title, suit } = m.challengeOf(m.runOf(rw).challengeId)!
+            const { done, covered } = m.progress(rw)
+            const needed = rw.amount.activeDays
+            return { runId: rw.runId, title, suit, amount: rw.amount.text, count: Math.min(needed, done + covered), needed, result: rw.result }
+          }),
+        },
+      }
+    })
 
   return {
-    cells: Array.from({ length: 52 }, (_, i): YearCell => filled[(shown - 1) * 52 + i]?.cell ?? { state: 'open' }),
-    details: filled.slice((shown - 1) * 52, shown * 52).map((f) => f.detail),
+    cells: mondays.map((_, i): YearCell => filled[i]?.cell ?? { state: 'open' }),
+    details: filled.map((f) => f.detail),
     position: (current % 52) + 1,
     year: shown,
-    challenges: [...m.runs].sort(m.byNewest).flatMap((run) => {
-      const challenge = m.challengeOf(run.challengeId)
-      if (!challenge) return []
+    challenges: [...m.runs].sort(m.byNewest).map((run) => {
       const good = m.goodWeeks(run.id)
-      return [{ runId: run.id, challenge, corner: corner(run, good), stage: stage(run, good), goodWeeks: good, state: run.state }]
+      const state = m.stateOf(run)
+      return {
+        runId: run.id, challenge: m.challengeOf(run.challengeId)!, corner: corner(state, good), stage: stage(state, good), goodWeeks: good, state,
+      }
     }),
     badges: live(m.state.badges).sort((a, b) => a.earnedOn.localeCompare(b.earnedOn) || a.id.localeCompare(b.id)),
   }
@@ -298,7 +288,12 @@ export function boonsView(m: Model): BoonsView {
     pause: m.pauseOn(m.today) ?? m.pauses.find((p) => p.from > m.today),
     balance: m.balance,
     max: MAX_BOONS,
-    coverable: cards(m).flatMap((c) => c.coverable.map((date) => ({ runId: c.runId, title: c.challenge.title, date }))),
+    // A stopped card too, while its week is open.
+    coverable: [...m.runs].sort(m.byNewest).flatMap((run) =>
+      pastDays(m, m.openRows(run.id))
+        .filter((d) => d.can.includes('cover'))
+        .map(({ date }) => ({ runId: run.id, title: m.challengeOf(run.challengeId)!.title, date })),
+    ),
     longestHoliday: m.balance >= 2 ? 14 : m.balance === 1 ? 7 : 0,
   }
 }
@@ -318,7 +313,7 @@ export function suggest(m: Model, skip: string[] = []): Challenge | undefined {
   )
   const used = (c: Challenge) => m.runs.filter((r) => m.challengeOf(r.challengeId)!.suit === c.suit).length
   const skipped = (c: Challenge) => skip.filter((id) => id === c.id).length
-  const order = (c: Challenge) => hash(`${m.weeks.length}:${c.id}`)
+  const order = (c: Challenge) => hash(`${m.thisWeek}:${c.id}`)
 
   return m.all
     .filter(

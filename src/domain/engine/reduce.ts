@@ -1,12 +1,11 @@
 /** Every command, turned into the records it changes. Nothing here reads the clock or changes its input. */
 import type {
-  Amount, AppState, BadgeKind, Challenge, Change, Command, Level, LocalDate, Pause, Refusal, Run, RunWeek,
-  Settings, Synced, TableName, Topic, Week,
+  Amount, AppState, Challenge, Change, Command, Level, Pause, Refusal, Run, RunWeek, Settings, Synced, TableName, Topic,
 } from '../types'
 import type { screenOwn } from '../safety'
-import { addDays, daysBetween, isDate, isTime, later } from './dates'
-import { MAX_BOONS, amountFor, holidayCost, type Model } from './model'
-import { dayFacts, reviewItems } from './views'
+import { addDays, daysBetween, isDate, isTime } from './dates'
+import { MAX_BOONS, WEEK_DAYS, amountFor, coverLimit, holidayCost, inStack, type Model } from './model'
+import { canCover, reviewEntries } from './views'
 
 export interface Context {
   screenOwn: typeof screenOwn
@@ -29,7 +28,7 @@ function need(ok: unknown, reason: Refusal = 'invalidInput'): asserts ok {
 const filled = (text: unknown): text is string => typeof text === 'string' && text.trim() !== ''
 
 const isAmount = (a: Amount | undefined): a is Amount =>
-  !!a && filled(a.text) && Number.isInteger(a.days) && a.days >= 1 && a.days <= 7 &&
+  !!a && filled(a.text) && Number.isInteger(a.activeDays) && a.activeDays >= 1 && a.activeDays <= WEEK_DAYS &&
   (a.target === undefined || (Number.isFinite(a.target) && a.target >= 0))
 
 const topics = (list: unknown): Topic[] => {
@@ -48,25 +47,16 @@ function newId(prefix: string, now: Date, taken: Synced[]) {
 export function reduce(context: Context, state: AppState, command: Command, now: Date) {
   try {
     need(!Number.isNaN(now.getTime()) && command && typeof command === 'object')
-    const changes = handle(context, state, command, now)
-    // Badges are awarded in the same call as what earned them.
-    const after = context.read(context.apply(state, changes))
-    for (const kind of after.newBadges()) changes.push(badge(kind, after.today, now))
-    return { ok: true as const, changes }
+    return { ok: true as const, changes: handle(context, state, command, now) }
   } catch (error) {
     if (error instanceof Refused) return { ok: false as const, reason: error.reason }
     throw error
   }
 }
 
-const badge = (kind: BadgeKind, earnedOn: LocalDate, now: Date): Change => ({
-  table: 'badges',
-  record: { id: kind, earnedOn, updatedAt: now.getTime() } as Synced,
-})
-
 function handle(context: Context, state: AppState, command: Command, now: Date): Change[] {
   const m = context.read(state)
-  const { today, open, settings } = m
+  const { today, thisWeek, settings } = m
   const updatedAt = now.getTime()
   const changes: Change[] = []
   const put = <T extends TableName>(table: T, record: object) =>
@@ -75,14 +65,28 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
   const setUp = () => need(settings.adult && settings.startOn, 'notSetUp')
 
   const findRun = (id: string, ...states: Run['state'][]) => {
-    const found = m.runs.find((r) => r.id === id && states.includes(r.state))
-    const challenge = found && m.challengeOf(found.challengeId)
-    need(found && challenge, 'unknownRun')
-    return { run: found, challenge }
+    const run = m.runs.find((r) => r.id === id && states.includes(m.stateOf(r)))
+    need(run, 'unknownRun')
+    return { run, challenge: m.challengeOf(run.challengeId)! }
   }
 
-  /** The run's row in the open week, if the card has joined it. */
-  const rowOf = (runId: string) => m.runWeeks.find((rw) => rw.weekId === open?.id && rw.runId === runId)
+  /** The row of a day that can be changed (D47). */
+  const openRow = (run: Run, date: string) => {
+    need(isDate(date), 'invalidDates')
+    const row = m.rowOn(run.id, date)
+    need(date <= today && row && !m.closed.has(row.weekId), 'dayNotOpen')
+    need(!m.pauseOn(date), 'paused')
+    need(m.isOpen(row, date), 'dayNotOpen')
+    return { row, progress: m.progress(row), filled: m.progress(row).days[daysBetween(row.weekId, date)] }
+  }
+
+  /**
+   * Writes down weeks a card lived through without a record, before something changes that they depend on.
+   * With time 0, two devices write the same record, and it never wins a merge over something a person did.
+   */
+  const fillIn = (rows: RunWeek[]) => {
+    for (const row of rows) changes.push({ table: 'runWeeks', record: { ...row, updatedAt: 0 } })
+  }
 
   /** A person's own amount is free text, so it goes through the same word check (D8). */
   const checkLevel = (challenge: Challenge, level: Level, ownAmount: Amount | undefined) => {
@@ -96,36 +100,18 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
     return screened.safety
   }
 
-  const addRunWeek = (week: Week, run: Run, challenge: Challenge) => {
-    const row: Omit<RunWeek, 'updatedAt'> = {
-      id: `${week.id}:${run.id}`, weekId: week.id, runId: run.id, amount: amountFor(challenge, run), level: run.level,
-    }
-    put('runWeeks', row)
-  }
-
-  /** Starts a week for these runs. A card that had been waiting gets its real start date. */
-  const startWeek = (index: number, startedOn: LocalDate, runs: Run[]) => {
-    const week: Week = { id: `week:${index}`, index, startedOn, updatedAt }
-    put('weeks', week)
-    for (const run of runs) {
-      const challenge = m.challengeOf(run.challengeId)
-      if (!challenge) continue
-      const begun = m.runWeeks.some((rw) => rw.runId === run.id)
-      put('runs', begun ? run : { ...run, startedOn })
-      addRunWeek(week, run, challenge)
-    }
-  }
+  for (const run of m.overruled) put('runs', run)
 
   switch (command.type) {
     case 'completeSetup': {
       need(!settings.adult || !settings.startOn, 'notAllowed')
       need(filled(command.country))
-      need(isDate(command.startOn) && command.startOn >= today, 'invalidDates')
       patchSettings({
-        adult: true, startOn: command.startOn, country: command.country, hiddenTopics: topics(command.hiddenTopics),
+        adult: true, startOn: today === thisWeek ? today : addDays(thisWeek, WEEK_DAYS), country: command.country,
+        hiddenTopics: topics(command.hiddenTopics),
       })
       if (!m.boons.some((b) => b.id === 'start')) {
-        put('boons', { id: 'start', kind: 'start', amount: 1, date: command.startOn })
+        put('boons', { id: 'start', kind: 'start', amount: 1, date: today })
       }
       break
     }
@@ -159,24 +145,18 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
       const screened = checkLevel(challenge, command.level, command.ownAmount)
       need(!(challenge.safety || screened) || command.safetyPassed === true, 'needsSafetyCheck')
       need(command.cue === undefined || isCue(command.cue))
-      // Later than day 1, the card waits for the next week.
-      const joins = m.joinsOpenWeek()
-      const run: Run = {
-        id: newId(`run`, now, m.state.runs),
-        updatedAt,
+      const startedOn = m.newCardStart()
+      const run: Omit<Run, 'updatedAt'> = {
+        id: `run:${startedOn}:${challenge.id}`,
         challengeId: challenge.id,
         level: command.level,
         ownAmount: command.level === 'own' ? command.ownAmount : undefined,
         cue: command.cue,
-        startedOn: m.newCardStart(),
+        startedOn,
         state: 'active',
         askHabitAt: 10,
       }
-      if (!open) startWeek(m.nextIndex, run.startedOn, [run])
-      else {
-        put('runs', run)
-        if (joins) addRunWeek(open, run, challenge)
-      }
+      put('runs', run)
       break
     }
 
@@ -191,7 +171,7 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
       const screened = context.screenOwn(input)
       need(!screened.refusal, screened.refusal)
       const safety = screened.safety ?? input.safety
-      const running = m.runs.filter((r) => r.challengeId === old?.id && r.state !== 'finished')
+      const running = m.runs.filter((r) => r.challengeId === old?.id && m.stateOf(r) !== 'finished')
       // An edit must not slip a safety check past a card that already runs.
       need(!running.length || !safety || safety === old?.safety, 'needsSafetyCheck')
       const challenge: Challenge = {
@@ -204,90 +184,66 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
         boonCover: input.boonCover && safety !== 'smoking',
       }
       // A running or kept card must not turn into a workout beside a fast (D20).
-      need(!running.length || old?.workout || !challenge.workout || !m.clashes(challenge), 'fastAndWorkout')
+      const others = [...m.stackOn(today), ...m.keptOnes()].filter((r) => r.challengeId !== old?.id)
+      need(!running.length || old?.workout || !challenge.workout || !m.clash(challenge, others), 'fastAndWorkout')
+      for (const run of running) fillIn(m.missingRows(run.id))
       put('own', challenge)
-      if (open && open.startedOn > today) {
-        for (const run of running) if (rowOf(run.id)) put('runWeeks', { ...rowOf(run.id), amount: amountFor(challenge, run) })
-      }
       break
     }
 
     case 'deleteOwn': {
       const old = m.own.find((c) => c.id === command.id)
       need(old, 'unknownChallenge')
-      need(!m.runs.some((r) => r.challengeId === old.id && r.state !== 'finished'), 'alreadyRunning')
+      need(!m.runs.some((r) => r.challengeId === old.id && m.stateOf(r) !== 'finished'), 'alreadyRunning')
       put('own', { ...old, deleted: true })
       break
     }
 
-    case 'checkIn':
-    case 'undoCheckIn': {
+    case 'checkIn': {
       setUp()
-      const { run, challenge } = findRun(command.runId, 'active')
-      const date = command.date
-      need(isDate(date), 'invalidDates')
-      const yesterday = date === addDays(today, -1)
-      need(date === today || yesterday, 'dayNotOpen')
-      need(!yesterday || now.getHours() < 12, 'tooLateForYesterday')
-      need(!m.pauseOn(date), 'paused')
-      const row = rowOf(run.id)
-      need(open && row && m.weekDays(open).includes(date), 'dayNotOpen')
+      const { run, challenge } = findRun(command.runId, 'active', 'finished', 'kept')
+      const { date, rest, value, text, person } = command
+      const { row, progress, filled: before } = openRow(run, date)
+      need(!before, 'alreadyDone')
       const id = `${run.id}:${date}`
-      const existing = m.checkIns.find((c) => c.id === id)
-
-      if (command.type === 'undoCheckIn') {
-        need(existing)
-        put('checkIns', { ...existing, deleted: true })
+      if (rest) {
+        need(progress.spare > 0, 'noRestDays')
+        put('checkIns', { id, runId: run.id, date, rest: true })
         break
       }
-
-      const f = dayFacts(m, row, challenge)
-      need(!f.filled.has(date) && f.p.count < f.p.needed, 'alreadyDone')
-      need(!challenge.evening || yesterday || m.time >= settings.eveningTime, 'tooEarlyInDay')
-      const { value, text, person } = command
+      need(!challenge.evening || date < today || m.time >= settings.eveningTime, 'tooEarlyInDay')
       const { target } = row.amount
       need(value === undefined || (Number.isFinite(value) && value >= 0))
       need(value === undefined || target === undefined || challenge.checkType !== 'atLeast' || value >= target)
       need(value === undefined || target === undefined || challenge.checkType !== 'atMost' || value <= target)
       need((text === undefined || typeof text === 'string') && (person === undefined || typeof person === 'string'))
-      put('checkIns', { id, runId: run.id, weekId: row.weekId, date, value, text, person })
+      put('checkIns', { id, runId: run.id, date, value, text, person })
+      break
+    }
 
-      // Comeback: the day before this one, pauses aside, was missed.
-      let before = addDays(date, -1)
-      for (let pause = m.pauseOn(before); pause; pause = m.pauseOn(before)) before = addDays(pause.from, -1)
-      const missedDayBefore = m.runWeeks.some((rw) => {
-        const week = rw.runId === run.id && m.weeks.find((w) => w.id === rw.weekId)
-        if (!week) return false
-        const days = m.weekDays(week)
-        const n = days.indexOf(before)
-        const p = m.progress(rw)
-        if (n < 0 || p.done.includes(before)) return false
-        const missedAfter = (k: number) =>
-          Math.max(0, p.needed - days.slice(0, k + 1).filter((d) => p.done.includes(d)).length - (6 - k))
-        return missedAfter(n) > missedAfter(n - 1)
-      })
-      if (missedDayBefore && !m.state.badges.some((b) => b.id === 'comeback' && !b.deleted)) {
-        changes.push(badge('comeback', today, now))
-      }
+    case 'undoCheckIn': {
+      setUp()
+      const { run } = findRun(command.runId, 'active', 'finished', 'kept')
+      openRow(run, command.date)
+      const existing = m.checkIns.find((c) => c.id === `${run.id}:${command.date}`)
+      need(existing)
+      put('checkIns', { ...existing, deleted: true })
       break
     }
 
     case 'coverDay': {
       setUp()
-      const { run, challenge } = findRun(command.runId, 'active')
-      const date = command.date
-      need(isDate(date), 'invalidDates')
+      const { run, challenge } = findRun(command.runId, 'active', 'finished', 'kept')
+      const { date } = command
       need(challenge.boonCover, 'cannotCover')
-      need(!m.pauseOn(date), 'paused')
-      const row = rowOf(run.id)
-      need(open && row, 'dayNotOpen')
-      const f = dayFacts(m, row, challenge)
-      need(f.past.includes(date), 'dayNotOpen')
-      need(!f.filled.has(date), 'alreadyDone')
-      need(f.missed > 0, 'nothingMissed')
+      const { row, progress, filled: before } = openRow(run, date)
+      need(date < today, 'dayNotOpen')
+      need(!before, 'alreadyDone')
+      need(progress.spare <= 0, 'restDaysLeft')
       need(m.balance > 0, 'noBoons')
-      need(f.coverable.includes(date), 'coverLimit')
-      put('boons', { id: `cover:${run.id}:${date}`, kind: 'cover', amount: -1, date, runId: run.id, weekId: row.weekId })
+      need(progress.covered < coverLimit(row.amount.activeDays), 'coverLimit')
+      need(canCover(m, row, progress), 'cannotCover')
+      put('boons', { id: `cover:${run.id}:${date}`, kind: 'cover', amount: -1, date, runId: run.id })
       break
     }
 
@@ -295,16 +251,15 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
       const { run, challenge } = findRun(command.runId, 'active')
       const screened = checkLevel(challenge, command.level, command.ownAmount)
       need(!screened || screened === challenge.safety, 'needsSafetyCheck')
-      const next: Run = { ...run, level: command.level, ownAmount: command.level === 'own' ? command.ownAmount : undefined }
+      const { level } = command
+      const next: Run = { ...run, level, ownAmount: level === 'own' ? command.ownAmount : undefined }
+      fillIn(m.missingRows(run.id))
       put('runs', next)
-      const row = rowOf(run.id)
-      // A week that is over is never changed, or a short week could be made good afterwards.
-      if (!open || !row || m.reviewDue()) break
-      const begun = open.startedOn <= today
-      if (begun && (command.level !== 'light' || row.level === 'light')) break // applies from the next week
-      put('runWeeks', {
-        ...row, level: next.level, amount: amountFor(challenge, next), ...(begun && { switchedToLight: true }), // D4
-      })
+      // Light starts now, in this week only (D4). Everything else waits for the next one.
+      const row = m.rowOn(run.id, today)
+      if (row && !m.closed.has(row.weekId) && level === 'light' && row.level !== 'light') {
+        put('runWeeks', { ...row, level, amount: amountFor(challenge, next), switchedToLight: true })
+      }
       break
     }
 
@@ -317,31 +272,30 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
 
     case 'stopRun': {
       const { run } = findRun(command.runId, 'active', 'kept')
-      const row = rowOf(run.id)
-      need(!row || !m.reviewDue(), 'reviewFirst')
-      put('runs', { ...run, state: 'finished', endedOn: today })
-      if (!open || !row) break
-      put('runWeeks', { ...row, deleted: true })
-      if (m.openRows().length > 1) break
-      // Nothing is left in this week. Cards that were waiting start a new one now.
-      put('weeks', { ...open, deleted: true })
-      const waiting = m.activeRuns().filter((r) => r.id !== run.id)
-      // With a second unreviewed week left by a merge, that one is now the open week.
-      if (waiting.length && !m.strays.length) startWeek(open.index, m.nextStart(), waiting)
+      // The record keeps this week in the year, also without a check-in (D29).
+      fillIn(m.missingRows(run.id))
+      put('runs', { ...run, state: 'finished', endedOn: inStack(run, today) ? today : run.endedOn })
       break
     }
 
     case 'reviewWeek': {
       setUp()
-      need(open && m.reviewDue(), 'weekNotOver')
-      need(Array.isArray(command.decisions))
-      const items = reviewItems(m)
+      const weeks = m.weeksToReview()
+      need(weeks.length, 'weekNotOver')
+      need(Array.isArray(command.weeks) && Array.isArray(command.decisions))
+      need(command.weeks.join() === weeks.join(), 'reviewChanged')
+      const entries = reviewEntries(m, weeks)
       const decisions = new Map(command.decisions.map((d) => [d?.runId, d]))
       need(decisions.size === command.decisions.length)
-      need(command.decisions.every((d) => items.some((i) => i.run.id === d?.runId)), 'unknownRun')
+      need(command.decisions.every((d) => entries.some((e) => e.item.decide && e.run.id === d?.runId)), 'unknownRun')
 
-      const goingOn: Run[] = []
-      for (const { run, runWeek, item } of items) {
+      for (const { run, rows, item } of entries) {
+        for (const row of rows) put('runWeeks', row)
+        for (const week of item.weeks) {
+          if (week.earnsBoon) put('boons', { id: `earned:${week.weekId}:${run.id}`, kind: 'earned', amount: 1, date: today })
+        }
+        if (!item.decide) continue
+
         const decision = decisions.get(run.id)
         need(decision, 'missingDecision')
         const { next, level, ownAmount, habitScore } = decision
@@ -350,33 +304,35 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
         need(!(item.askHabit && next !== 'finish' && habitScore === undefined), 'habitScoreNeeded')
         need(next !== 'keep' || (item.askHabit && habitScore! >= 3), 'habitNotReady') // D6
 
-        put('runWeeks', { ...runWeek, result: item.result })
-        if (item.earnsBoon) {
-          put('boons', { id: `earned:${runWeek.id}`, kind: 'earned', amount: 1, date: today })
+        // A late answer finds the next week already running. Once that week is used, it goes on unchanged and the
+        // answer waits for the next Monday. Otherwise it counts from this Monday (D52).
+        const running = weeks.includes(thisWeek) ? undefined : m.rowOn(run.id, today)
+        const inUse = running !== undefined && m.progress(running).days.some((d) => d && d !== 'paused')
+        const missing = m.missingRows(run.id).filter((row) => !weeks.includes(row.weekId))
+        const recorded = running && !missing.includes(running)
+
+        if (next !== 'keepGoing') {
+          const state = next === 'keep' ? 'kept' : 'finished'
+          put('runs', { ...run, state, endedOn: inUse ? addDays(thisWeek, WEEK_DAYS) : today })
+          if (recorded && !inUse) put('runWeeks', { ...running, deleted: true })
+          continue
         }
-        if (next === 'keepGoing') {
-          const updated: Run = { ...run }
-          if (level !== undefined) {
-            const screened = checkLevel(item.card.challenge, level, ownAmount)
-            need(!screened || screened === item.card.challenge.safety, 'needsSafetyCheck')
-            updated.level = level
-            updated.ownAmount = level === 'own' ? ownAmount : undefined
-          }
-          if (item.askHabit) updated.askHabitAt = item.goodWeeksAfter + 2
-          goingOn.push(updated)
-          put('runs', updated)
-        } else {
-          put('runs', { ...run, state: next === 'keep' ? 'kept' : 'finished', endedOn: today })
+        const updated: Run = { ...run }
+        if (level !== undefined) {
+          const { challenge } = item.card
+          const screened = checkLevel(challenge, level, ownAmount)
+          need(!screened || screened === challenge.safety, 'needsSafetyCheck')
+          updated.level = level
+          updated.ownAmount = level === 'own' ? ownAmount : undefined
+          fillIn(missing.filter((row) => inUse || row !== running))
+          if (recorded && !inUse) put('runWeeks', { ...running, level, amount: amountFor(challenge, updated), switchedToLight: undefined })
         }
+        if (item.askHabit) updated.askHabitAt = item.goodWeeksAfter + 2
+        put('runs', updated)
       }
-      put('weeks', { ...open, reviewedOn: today })
-      // Weeks a merge left unreviewed are closed with their results, without new boons.
-      for (const stray of m.strays) {
-        put('weeks', { ...stray, reviewedOn: today })
-        for (const row of m.runWeeksOf(stray)) put('runWeeks', row)
-      }
-      goingOn.push(...m.activeRuns().filter((r) => !items.some((i) => i.run.id === r.id)))
-      if (goingOn.length) startWeek(m.nextIndex, later(today, m.dayAfter(open)), goingOn)
+      for (const id of weeks) put('weeks', { id, reviewedOn: today })
+      // Badges come with the answer, never before (D48).
+      for (const id of context.read(context.apply(state, changes)).newBadges()) put('badges', { id, earnedOn: today })
       break
     }
 
@@ -384,18 +340,14 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
       const { run } = findRun(command.runId, 'kept')
       need(typeof command.stillDoing === 'boolean')
       need(!m.pauseOn(today), 'paused')
-      need(!m.reviewDue(), 'reviewFirst')
       need(m.keptDue(run), 'alreadyDone')
-      // Filed under the latest week. If no new week has started since the last answer, this one replaces it (D21).
-      const weekId = m.weeks.at(-1)!.id
-      put('keptChecks', { id: `${run.id}:${weekId}`, runId: run.id, weekId, date: today, stillDoing: command.stillDoing })
+      put('keptChecks', { id: `${run.id}:${thisWeek}`, runId: run.id, date: today, stillDoing: command.stillDoing })
       break
     }
 
     case 'startPause': {
       setUp()
       need(command.kind === 'holiday' || command.kind === 'health')
-      need(!m.reviewDue(), 'reviewFirst')
       need(isDate(command.from) && command.from >= today, 'invalidDates')
       need(command.backOn === undefined ? command.kind === 'health' : isDate(command.backOn), 'invalidDates')
       // A day that is already checked in stays a day of the week.
@@ -432,7 +384,8 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
       const begun = pause.from <= today
       put('pauses', begun ? { ...pause, backOn: today } : { ...pause, deleted: true })
       const paid = -(m.boons.find((b) => b.id === `pause:${pause.id}`)?.amount ?? 0)
-      const used = !begun ? 0 : daysBetween(pause.from, today) >= 7 ? 2 : 1
+      // Up to 7 days cost one boon, however early the pause ends (D28).
+      const used = begun ? Math.max(1, holidayCost(pause.from, today)) : 0
       const refund = Math.min(paid - used, MAX_BOONS - m.balance)
       if (refund > 0) {
         put('boons', { id: `refund:${pause.id}`, kind: 'pause', amount: refund, date: today, pauseId: pause.id })

@@ -10,24 +10,26 @@ describe('badges', () => {
     expect(sim.view().review!.newBadges).toEqual(['firstFullWeek'])
     sim.review({ [walk]: { next: 'finish' } })
     expect(sim.badges).toEqual(['firstFullWeek'])
+    let week = 0
     for (const id of ['meat', 'read', 'outing']) {
       expect(sim.badges).not.toContain('allSuits')
       const runId = sim.take(id)
-      sim.fullWeek(runId)
-      sim.ok({ type: 'stopRun', runId })
+      sim.day(++week * 7 + 1).live(runId)
+      sim.review({ [runId]: { next: 'finish' } })
     }
     expect(sim.badges).toContain('allSuits')
   })
 
-  it('13, 26 and 52 reviewed weeks', () => {
+  it('13, 26 and 52 closed weeks', () => {
     const sim = new Sim()
-    sim.take('walk')
+    const walk = sim.take('walk')
     const reviewed = new Map<number, string[]>()
     for (let week = 1; week <= 52; week++) {
-      sim.on(addDays(sim.week!.startedOn, 7))
+      sim.check(walk, week * 7 - 6)
+      sim.day(week * 7 + 1)
       if (week === 13) expect(sim.view().review!.newBadges).toEqual(['weeks13'])
       sim.review()
-      reviewed.set(week, [...sim.badges])
+      reviewed.set(week, sim.badges.filter((b) => b.startsWith('weeks')))
     }
     expect(reviewed.get(12)).toEqual([])
     expect(reviewed.get(13)).toEqual(['weeks13'])
@@ -35,79 +37,55 @@ describe('badges', () => {
     expect(reviewed.get(52)).toEqual(['weeks13', 'weeks26', 'weeks52'])
   })
 
-  it.each([
-    ['after a missed day', [1, 3], true],
-    ['with no miss', [1, 2], false],
-  ])('comeback %s', (_name, days, earned) => {
+  it('does not count weeks away towards the 13', () => {
     const sim = new Sim()
-    sim.check(sim.take('walk'), ...days)
-    expect(sim.badges.includes('comeback')).toBe(earned)
-  })
-
-  it('comeback after a covered miss', () => {
-    const sim = new Sim()
-    const walk = sim.take('walk')
-    sim.day(2, '13:00').ok(sim.cover(walk, 1))
-    sim.check(walk, 2)
-    expect(sim.badges).toContain('comeback')
-  })
-
-  it('no comeback for a free day of a four-day card, but one after a real miss', () => {
-    const sim = new Sim()
-    const gym = sim.take('gym')
-    sim.check(gym, 3)
-    expect(sim.badges).not.toContain('comeback')
-    sim.check(gym, 6) // Days 4 and 5 empty: day 5 put the goal out of reach.
-    expect(sim.badges).toContain('comeback')
-  })
-
-  it('comeback looks past a pause and into the week before', () => {
-    const paused = new Sim()
-    const a = paused.take('walk')
-    paused.day(2, '13:00').ok({ type: 'startPause', kind: 'health', from: day(2), backOn: day(5) })
-    paused.check(a, 5)
-    expect(paused.badges).toContain('comeback')
-
-    const next = new Sim()
-    const b = next.take('walk')
-    next.day(8, '13:00')
-    next.review()
-    next.check(b, 8)
-    expect(next.badges).toContain('comeback')
+    sim.take('walk')
+    sim.day(20 * 7 + 1).review()
+    expect(sim.badges).toEqual([])
   })
 })
 
 describe('the year view', () => {
-  it('has 52 cells and fills one for each week (D1)', () => {
+  const states = (sim: Sim, n: number) => sim.year().cells.slice(0, n).map((c) => c.state)
+
+  it('has 52 cells and fills one for each calendar week (D22)', () => {
     const sim = new Sim()
     expect(sim.year()).toMatchObject({ position: 1, year: 1 })
-    expect(sim.year().cells).toEqual(Array(52).fill({ state: 'open' }))
+    expect(sim.year().cells).toHaveLength(52)
     const walk = sim.take('walk')
     sim.fullWeek(walk)
-    sim.on(addDays(sim.week!.startedOn, 7))
-    sim.review()
-    const view = sim.year()
-    expect(view.cells).toHaveLength(52)
-    expect(view.cells.slice(0, 4)).toEqual([
+    sim.check(walk, 8)
+    sim.day(15).review()
+    expect(sim.year().cells.slice(0, 4)).toEqual([
       { state: 'full', suit: 'body' }, { state: 'short', suit: 'body' }, { state: 'now', suit: 'body' }, { state: 'open' },
     ])
-    expect(view.position).toBe(3)
+    expect(sim.year().position).toBe(3)
   })
 
-  it('fills one cell for each full seven days of a pause', () => {
-    const sim = new Sim()
+  it('counts weeks from the first Monday, whatever happened in them', () => {
+    const sim = new Sim({ today: day(3) })
+    expect(sim.year()).toMatchObject({ position: 1, details: [] })
+    expect(states(sim, 2)).toEqual(['open', 'open'])
+    // No card at all, then a card that nobody checks in.
+    sim.day(15)
+    expect(states(sim, 3)).toEqual(['empty', 'now', 'open'])
     sim.take('walk')
-    sim.day(2).ok({ type: 'startPause', kind: 'health', from: day(2) })
-    const paused = () => sim.year().cells.filter((c) => c.state === 'paused').length
-    expect(sim.day(8).view().mode).toBe('paused')
-    expect(paused()).toBe(0)
-    sim.day(9)
-    expect(paused()).toBe(1)
+    sim.day(30)
+    expect(states(sim, 5)).toEqual(['empty', 'empty', 'empty', 'now', 'open'])
+    expect(sim.year().position).toBe(4)
+  })
+
+  it('shows an empty or paused week at once, and any other result only after the review (D48)', () => {
+    const sim = new Sim()
+    const walk = sim.take('walk')
+    sim.live(walk)
+    sim.day(15).ok({ type: 'startPause', kind: 'health', from: day(15), backOn: day(17) })
     sim.day(22)
-    expect(paused()).toBe(2)
-    sim.ok({ type: 'endPause' })
-    expect(sim.year().cells.slice(0, 3).map((c) => c.state)).toEqual(['now', 'paused', 'paused'])
-    expect(sim.year().position).toBe(1)
+    expect(states(sim, 5)).toEqual(['review', 'empty', 'paused', 'now', 'open'])
+    expect(sim.year().details.map((d) => d.cards[0].result)).toEqual([undefined, undefined, undefined, undefined])
+    sim.review()
+    expect(states(sim, 5)).toEqual(['full', 'empty', 'paused', 'now', 'open'])
+    expect(sim.year().details[2]).toMatchObject({ from: day(15), pause: 'health', cards: [{ runId: walk, result: 'paused' }] })
   })
 
   it('takes the colour and result of the week’s newest card', () => {
@@ -120,17 +98,15 @@ describe('the year view', () => {
     expect(sim.year().challenges.map((c) => c.runId)).toEqual([read, walk])
   })
 
-  it('turns to a second year after 52 cells', () => {
+  it('starts a new year after 52 weeks', () => {
     const sim = new Sim()
     sim.take('walk')
-    for (let week = 1; week <= 53; week++) {
-      sim.on(addDays(sim.week!.startedOn, 7))
-      sim.review()
-    }
+    expect(sim.day(52 * 7).year()).toMatchObject({ year: 1, position: 52 })
+    expect(sim.day(52 * 7 + 1).year()).toMatchObject({ year: 2, position: 1 })
+    sim.day(53 * 7 + 1)
     expect(sim.year()).toMatchObject({ year: 2, position: 2 })
-    expect(sim.year().cells[0].state).toBe('short')
-    expect(sim.year().cells[1].state).toBe('now')
-    expect(sim.year(1).cells.every((c) => c.state === 'short')).toBe(true)
+    expect(states(sim, 3)).toEqual(['empty', 'now', 'open'])
+    expect(sim.year(1).cells.every((c) => c.state === 'empty')).toBe(true)
     expect(sim.year(9).cells.every((c) => c.state === 'open')).toBe(true)
   })
 })
@@ -180,7 +156,10 @@ describe('suggestions', () => {
 
   it('offers the least used suit first', () => {
     const sim = new Sim()
-    for (const id of ['walk', 'meat', 'read']) sim.ok({ type: 'stopRun', runId: sim.take(id) })
+    for (const id of ['walk', 'meat', 'read']) {
+      sim.ok({ type: 'stopRun', runId: sim.take(id) })
+      sim.day(8)
+    }
     expect(next(sim)!.suit).toBe('people')
   })
 
@@ -222,6 +201,15 @@ describe('card labels for screen readers', () => {
       'Week 1. No alcohol. 0 of 7 days done. Today opens at 18:00.',
     )
   })
+
+  it('says how many days off are left, or rest days on a workout card (D50)', () => {
+    const sim = new Sim()
+    expect(sim.card(sim.take('gym')).label).toBe('Week 1. gym 20 minutes. 0 of 4 days done. 3 rest days left. Today is open.')
+    const other = new Sim()
+    const make = other.take('outing')
+    other.rest(make, 1, 2, 3, 4, 5)
+    expect(other.card(make).label).toBe('Week 1. outing 20 minutes. 0 of 1 day done. 1 day off left. Today is a day off.')
+  })
 })
 
 describe('people and outings', () => {
@@ -259,7 +247,7 @@ describe('what a filled week of the year holds', () => {
     const sim = new Sim()
     const walk = sim.take('walk')
     sim.check(walk, 1, 2)
-    sim.on(addDays(sim.week!.startedOn, 7))
+    sim.day(8)
     sim.review()
     const [first, second] = sim.year().details
     expect(sim.year().details).toHaveLength(2)
@@ -267,12 +255,11 @@ describe('what a filled week of the year holds', () => {
     expect(second.cards[0]).toMatchObject({ count: 0, result: undefined })
   })
 
-  it('marks the cell of a pause', () => {
+  it('names the pause of a week without a card', () => {
     const sim = new Sim()
-    sim.take('walk')
     sim.day(2).ok({ type: 'startPause', kind: 'health', from: day(2) })
-    sim.day(9)
-    expect(sim.year().details[1]).toEqual({ from: day(2), pause: 'health', cards: [] })
+    expect(sim.day(9).year().details[0]).toEqual({ from: day(1), pause: 'health', cards: [] })
+    expect(sim.year().cells[0]).toEqual({ state: 'paused', suit: undefined })
   })
 })
 

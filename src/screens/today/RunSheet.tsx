@@ -20,11 +20,11 @@ function Amounts({ card }: { card: CardView }) {
   const unit = checkType === 'timer' ? 'minutes' : (card.nextAmount.unit ?? standard.unit)
   const [level, setLevel] = useState<Level>(card.nextLevel)
   const [text, setText] = useState(card.nextLevel === 'own' ? card.nextAmount.text : '')
-  const [days, setDays] = useState<DayCount>(card.nextAmount.days)
+  const [days, setDays] = useState<DayCount>(card.nextAmount.activeDays)
   const [target, setTarget] = useState(card.nextAmount.target ?? standard.target ?? 0)
 
   // A goal of 0 means something only for 'stay under'.
-  const own: Amount = { text: text.trim(), days, ...(counted && (target > 0 || checkType === 'atMost') && { target, unit }) }
+  const own: Amount = { text: text.trim(), activeDays: days, ...(counted && (target > 0 || checkType === 'atMost') && { target, unit }) }
   const save = () =>
     run({ type: 'changeLevel', runId, level, ...(level === 'own' && { ownAmount: own }) }, 'Saved.')
   const choice = (value: Level, hint: string) => (
@@ -44,7 +44,7 @@ function Amounts({ card }: { card: CardView }) {
             Switch to the light version
           </Button>
           <p className="ui-quiet">
-            {`Light is “${challenge.light.text}”, ${challenge.light.days} ${challenge.light.days === 1 ? 'day' : 'days'} a week. `}
+            {`Light is “${challenge.light.text}”, ${challenge.light.activeDays} ${challenge.light.activeDays === 1 ? 'day' : 'days'} a week. `}
             {card.lightNow
               ? 'It starts now and the days you’ve done stay. This week can still be a good week, but it earns no boon.'
               : 'It starts next week.'}

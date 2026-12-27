@@ -3,7 +3,7 @@ import { library } from '../library'
 import { screenOwn } from '.'
 
 const own = (name: string, standard = 'Every day', light = 'Once') =>
-  screenOwn({ name, title: name, standard: { text: standard, days: 7 }, light: { text: light, days: 7 } })
+  screenOwn({ name, title: name, standard: { text: standard, activeDays: 7 }, light: { text: light, activeDays: 7 } })
 
 describe('screenOwn', () => {
   it.each([

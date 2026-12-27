@@ -52,7 +52,7 @@ describe('countUsage', () => {
   it('names library challenges when hidden, and never anything a person wrote', () => {
     const sim = new Sim()
     const secret = 'Call Aunt Margaret about the loan'
-    const amount = { text: secret, days: 1 as const }
+    const amount = { text: secret, activeDays: 1 as const }
     sim.ok({
       type: 'saveOwn',
       challenge: {
@@ -78,7 +78,7 @@ describe('countUsage', () => {
 
   it('never counts the hiding of a card with a safety check that can put it away', () => {
     const sim = new Sim()
-    const amount = { text: 'No beer', days: 7 as const }
+    const amount = { text: 'No beer', activeDays: 7 as const }
     sim.ok({
       type: 'saveOwn',
       challenge: {

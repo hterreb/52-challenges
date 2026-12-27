@@ -93,7 +93,7 @@ const badgeKind = oneOf<BadgeKind>(
 
 const amount = object<Amount>({
   text: short,
-  days: integer<Amount['days']>(1, 7),
+  activeDays: integer<Amount['activeDays']>(1, 7),
   target: optional(quantity),
   unit: optional(short),
 })

@@ -1,33 +1,33 @@
-import type { AppState, Challenge } from '../types'
+import type { AppState, Challenge, LocalDate } from '../types'
 import { library } from '../library'
-import { missedCount, read, WEEK_DAYS } from './model'
+import { addDays, weekDays } from './dates'
+import { read, WEEK_DAYS } from './model'
 
 export interface Miss {
   covered: boolean
-  /** Checked in on the day after. */
+  /** Checked in on the day after, a rest day included. */
   nextDayDone: boolean
 }
 
 /**
- * The missed days (D2) of one week of every card, for the usage counts. Day 7 is left out,
- * because the day after it belongs to another week.
+ * The missed days of one week of every card, for the usage counts: no check-in, no pause, card not stopped yet.
+ * Sunday is left out, because the day after it belongs to another week. So is a card without any check-in in the
+ * week: that is a week away, not a row of missed days (D27).
  */
-export function weekMisses(state: AppState, weekId: string, challenges: Challenge[] = library): Miss[] {
-  // Only past facts are read, so the moment does not matter.
-  const m = read(state, challenges, new Date(0))
-  const week = m.weeks.find((w) => w.id === weekId)
-  if (!week) return []
-  const days = m.weekDays(week)
-  return m.runWeeksOf(week).flatMap((row) => {
-    const { done, covered, needed } = m.progress(row)
-    const unreachable = (n: number) => missedCount(needed, days.slice(0, n + 1).filter((d) => done.includes(d)).length, WEEK_DAYS - 1 - n)
-    const missed = days.filter((d, n) => !done.includes(d) && unreachable(n) > (n ? unreachable(n - 1) : 0))
-    // A boon can cover another free day than the one that became missed. Each cover still answers for one miss.
-    let spare = covered.filter((d) => !missed.includes(d)).length
-    const open = missed.filter((d) => !covered.includes(d) && spare-- <= 0)
-    return days.slice(0, WEEK_DAYS - 1).flatMap((d, n) => {
-      const isCovered = covered.includes(d)
-      return isCovered || open.includes(d) ? [{ covered: isCovered, nextDayDone: done.includes(days[n + 1]) }] : []
+export function weekMisses(state: AppState, weekId: LocalDate, challenges: Challenge[] = library): Miss[] {
+  const sunday = addDays(weekId, WEEK_DAYS - 1)
+  const m = read(state, challenges, new Date(`${sunday}T12:00`))
+  return m.rows
+    .filter((row) => row.weekId === weekId)
+    .flatMap((row) => {
+      const { days } = m.progress(row)
+      const checkedIn = days.map((d) => d === 'done' || d === 'rest')
+      if (!checkedIn.includes(true)) return []
+      const { endedOn = sunday } = m.runOf(row)
+      return weekDays(weekId).slice(0, -1).flatMap((date, n) =>
+        (days[n] === undefined && date <= endedOn) || days[n] === 'covered'
+          ? [{ covered: days[n] === 'covered', nextDayDone: checkedIn[n + 1] }]
+          : [],
+      )
     })
-  })
 }

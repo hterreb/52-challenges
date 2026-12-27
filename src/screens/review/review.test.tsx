@@ -143,7 +143,7 @@ describe('weekly review', () => {
     await sees(/once a week worked better than three times a week/)
     fireEvent.click(screen.getByRole('radio', { name: 'Once a week' }))
     await press('Keep going with this')
-    await waitFor(async () => expect((await rows()).at(-1)!.amount).toEqual({ text: 'Three good things', days: 1 }))
+    await waitFor(async () => expect((await rows()).at(-1)!.amount).toEqual({ text: 'Three good things', activeDays: 1 }))
   })
 
   it('gives a clear sentence when an own amount is refused', async () => {

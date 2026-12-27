@@ -124,7 +124,7 @@ describe('backup', () => {
     ['a wrong type', (d) => (d.settings.adult = 'yes')],
     ['a number as text', (d) => (d.boons[0].amount = '-1')],
     ['null', (d) => (d.checkIns[0].value = null)],
-    ['a value out of range', (d) => (d.runWeeks[0].amount.days = 8)],
+    ['a value out of range', (d) => (d.runWeeks[0].amount.activeDays = 8)],
     ['a negative time', (d) => (d.runs[0].updatedAt = -1)],
     ['an unknown choice', (d) => (d.runs[0].state = 'paused')],
     ['a date that does not exist', (d) => (d.weeks[0].startedOn = '2027-02-30')],

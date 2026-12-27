@@ -3,7 +3,7 @@ import type { CheckIn, Outing, Person } from '../types'
 import { dialable, splitOutings, suggestPerson } from './people'
 
 const person = (name: string, kind: Person['kind'] = 'friend'): Person => ({ id: name, updatedAt: 1, name, kind })
-const contact = (name: string, date: string): CheckIn => ({ id: `r:${date}`, updatedAt: 1, runId: 'r', weekId: 'w', date, person: name })
+const contact = (name: string, date: string): CheckIn => ({ id: `r:${date}`, updatedAt: 1, runId: 'r', date, person: name })
 const today = '2027-01-10'
 const pick = (people: Person[], checkIns: CheckIn[], challengeId?: string) =>
   suggestPerson(people, checkIns, today, challengeId)?.person.name

@@ -117,12 +117,12 @@ function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: 
   const { challenge } = card
   const [choice, setChoice] = useState<'weekly' | 'light' | 'standard' | 'own'>(card.level)
   const [text, setText] = useState(card.amount.text)
-  const [days, setDays] = useState<number>(card.amount.days)
+  const [days, setDays] = useState<number>(card.amount.activeDays)
   const [target, setTarget] = useState(card.amount.target?.toString() ?? '')
   const [missing, setMissing] = useState(false)
   const counts = ['atLeast', 'atMost', 'timer'].includes(challenge.checkType)
   const unit = card.amount.unit ?? (challenge.checkType === 'timer' ? 'minutes' : undefined)
-  const describe = (a: Amount) => `${a.text} · ${a.days} ${plural(a.days)} a week`
+  const describe = (a: Amount) => `${a.text} · ${a.activeDays} ${plural(a.activeDays)} a week`
   const row = (value: typeof choice, label: string, hint?: string) => (
     <ChoiceRow name={`amount-${card.runId}`} label={label} hint={hint} checked={choice === value} onChange={() => setChoice(value)} />
   )
@@ -136,7 +136,7 @@ function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: 
       level: 'own',
       ownAmount: {
         text: text.trim(),
-        days: days as DayCount,
+        activeDays: days as DayCount,
         ...(counts && target !== '' && { target: Number(target), unit }),
       },
     })
@@ -272,7 +272,7 @@ function CardStep({ item, items, badges, onAnswer }: { item: ReviewItem; items: 
 function nextWords(item: ReviewItem, answer: Answer) {
   if (answer.next === 'keep') return 'Kept as a habit'
   if (answer.next === 'finish') return 'Finish and get a new card'
-  if (answer.ownAmount) return `Next: ${answer.ownAmount.text}, ${answer.ownAmount.days} ${plural(answer.ownAmount.days)} a week`
+  if (answer.ownAmount) return `Next: ${answer.ownAmount.text}, ${answer.ownAmount.activeDays} ${plural(answer.ownAmount.activeDays)} a week`
   if (answer.level) return `Next: ${item.card.challenge[answer.level === 'light' ? 'light' : 'standard'].text}`
   return 'Keep going'
 }
