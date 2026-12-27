@@ -96,6 +96,7 @@ function simulate(seed: number) {
       () => ({ type: 'endPause' }),
       () => ({ type: 'endPause' }),
       () => ({ type: 'keptCheck', runId: view.keptDue[0]?.runId ?? runId, stillDoing: chance(0.5) }),
+      () => ({ type: 'keptCheck', runId: view.keptDue[0]?.runId ?? runId, stillDoing: chance(0.5) }),
       () => (chance(0.3) ? { type: 'stopRun', runId: someRun } : { type: 'changeCue', runId: someRun }),
       () => ({ type: 'hideChallenge', challengeId: pick(fixtureLibrary).id }),
       () => ({ type: 'unhideChallenge', challengeId: pick([...state.settings.hiddenChallenges]) ?? 'lib:walk' }),
@@ -126,6 +127,12 @@ function simulate(seed: number) {
     const running = active.map((r) => challenges.find((c) => c.id === r.challengeId)!)
     expect(running.filter((c) => c.food).length).toBeLessThanOrEqual(1)
     expect(running.some((c) => c.safety === 'fasting') && running.some((c) => c.workout)).toBe(false)
+
+    // Every kept check names a week that exists, in the ID format the backup check expects.
+    for (const k of live(state.keptChecks)) {
+      expect(k.id).toBe(`${k.runId}:${k.weekId}`)
+      expect(state.weeks.some((w) => w.id === k.weekId)).toBe(true)
+    }
 
     const year = engine.yearView(state, now)
     expect(year.cells).toHaveLength(52)

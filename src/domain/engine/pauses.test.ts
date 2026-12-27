@@ -162,14 +162,15 @@ describe('pauses', () => {
 })
 
 describe('safety reminder', () => {
-  it('shows on days 1 to 3 of a new alcohol card only', () => {
+  it('shows on days 1 to 3 of every alcohol week (D19)', () => {
     const sim = new Sim()
     const alcohol = sim.take('alcohol')
     for (const n of [1, 2, 3]) expect(sim.day(n).card(alcohol).showSafetyReminder, `day ${n}`).toBe(true)
     expect(sim.day(4).card(alcohol).showSafetyReminder).toBe(false)
     sim.day(8)
     sim.review()
-    expect(sim.card(alcohol).showSafetyReminder).toBe(false)
+    for (const n of [8, 9, 10]) expect(sim.day(n).card(alcohol).showSafetyReminder, `day ${n}`).toBe(true)
+    expect(sim.day(11).card(alcohol).showSafetyReminder).toBe(false)
   })
 
   it('counts active days, not paused ones, and not other cards', () => {
