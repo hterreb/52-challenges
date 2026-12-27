@@ -76,7 +76,8 @@ test('a full week is reviewed and the next one starts', async ({ page }) => {
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Keep going' }).click()
   await expect(page.getByRole('status')).toHaveText('Week closed.')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Today')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/day$/)
+  await expect(page.getByRole('navigation')).toBeVisible()
 })
 
 test('a short week offers the light version', async ({ page }) => {

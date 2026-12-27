@@ -7,6 +7,7 @@ import { useInstall } from '../../pwa'
 import { dispatch, saveDevice, useDevice, useNow } from '../../store'
 import { Button, ChipGroup, ChoiceGroup, ChoiceRow, Screen, ToggleRow } from '../../ui'
 import { longDate, shortDate } from '../choose/text'
+import { LoadBackup } from '../settings'
 import { InstallScreen } from './Install'
 import './setup.css'
 
@@ -129,6 +130,11 @@ export function SetupFlow() {
           <Button variant="quiet" onClick={() => setStep('age')}>
             Back
           </Button>
+          <section className="ui-stackv" aria-labelledby="su-backup">
+            <h2 id="su-backup">Used the app before?</h2>
+            <p>Load your backup file and carry on where you were.</p>
+            <LoadBackup />
+          </section>
         </>,
       )
     case 'start':

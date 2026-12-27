@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
 import { addDays, localDate } from '../../domain/engine/dates'
-import { dispatch, eraseEverything, loadDevice, loadState, now } from '../../store'
+import { createBackup, dispatch, eraseEverything, loadDevice, loadState, now } from '../../store'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)'
 const SAFARI = `${IPHONE} Version/18.0 Mobile/15E148 Safari/604.1`
@@ -96,4 +96,16 @@ it('shows an Install button when the browser offers it', async () => {
   window.dispatchEvent(offer)
   await tap('Install the app')
   expect(prompt).toHaveBeenCalled()
+})
+
+it('loads a backup on a new phone, instead of the rest of set-up', async () => {
+  await dispatch({ type: 'completeSetup', hiddenTopics: ['money'], startOn: localDate(now()), country: 'GB' })
+  const { blob, filename } = await createBackup()
+  await eraseEverything()
+  render(<App />)
+  await tap('Yes, I’m 18 or over')
+  fireEvent.change(await screen.findByLabelText('Backup file'), { target: { files: [new File([blob], filename)] } })
+  await tap('Replace with this backup')
+  await title('Your card this week')
+  expect((await loadState()).settings.hiddenTopics).toEqual(['money'])
 })
