@@ -19,7 +19,7 @@ export default defineConfig({
       filename: 'sw.ts',
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
-      injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'] },
+      injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2,webmanifest}'] },
       manifest: {
         id: '/',
         name: APP_NAME,
