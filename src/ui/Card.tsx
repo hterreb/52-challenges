@@ -1,0 +1,131 @@
+import { useState, type ReactNode } from 'react'
+import type { CardView, LocalDate, Pip } from '../domain/types'
+import { BoonSeal, SealShape, SuitIcon, SuitShape } from './marks'
+
+/* Where the pips sit, as [column, half row], in the order the days fill. */
+const SPOTS: Record<number, [number, number][]> = {
+  1: [[1, 2]],
+  2: [[1, 0], [1, 4]],
+  3: [[1, 0], [1, 2], [1, 4]],
+  4: [[0, 0], [2, 0], [0, 4], [2, 4]],
+  5: [[0, 0], [2, 0], [1, 2], [0, 4], [2, 4]],
+  6: [[0, 0], [2, 0], [0, 2], [2, 2], [0, 4], [2, 4]],
+  7: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2], [0, 4], [2, 4]],
+}
+
+const filled = (p: Pip | undefined) => p === 'done' || p === 'covered'
+
+/** The index of the pip that was filled since the card was first shown. */
+function useStamp(runId: string, pips: Pip[]): number | undefined {
+  const [seen, setSeen] = useState<{ runId: string; pips: Pip[]; stamp?: number }>({ runId, pips })
+  if (seen.runId !== runId || seen.pips.join() !== pips.join()) {
+    const i = seen.runId === runId && seen.pips.length === pips.length ? pips.findIndex((p, i) => filled(p) && !filled(seen.pips[i])) : -1
+    setSeen({ runId, pips, stamp: i < 0 ? undefined : i })
+  }
+  return seen.stamp
+}
+
+function PipShape({ card, pip, stamp }: { card: CardView; pip: Pip; stamp?: boolean }) {
+  return (
+    <svg className={`ui-pip ui-pip--${pip}${stamp ? ' ui-stamp' : ''}`} viewBox="0 0 24 24" aria-hidden="true">
+      {pip === 'covered' ? <SealShape held /> : <SuitShape suit={card.challenge.suit} outline={pip !== 'done'} />}
+    </svg>
+  )
+}
+
+function Corner({ card }: { card: CardView }) {
+  return (
+    <div className="ui-corner">
+      <span className="ui-corner-n">{card.corner}</span>
+      <SuitIcon suit={card.challenge.suit} />
+    </div>
+  )
+}
+
+/** 'Sat 9 Jan', from a local calendar day. */
+function shortDate(date: LocalDate): string {
+  const [y, m, d] = date.split('-').map(Number)
+  const parts = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).formatToParts(new Date(y!, m! - 1, d))
+  const get = (type: string) => parts.find((p) => p.type === type)?.value
+  return `${get('weekday')} ${get('day')} ${get('month')}`
+}
+
+interface CardProps {
+  card: CardView
+  compact?: boolean
+  /** The line under the title. Default: the cue. */
+  sub?: string
+  paused?: { backOn?: LocalDate }
+}
+
+export function Card({ card, compact, sub = card.cue?.text, paused }: CardProps) {
+  const stamp = useStamp(card.runId, card.pips)
+  const veil = paused && (paused.backOn ? `Back on ${shortDate(paused.backOn)}` : 'Paused')
+  const classes = ['ui-card', `ui-suit-${card.challenge.suit}`, compact && 'ui-card--compact', card.corner === 'K' && 'ui-card--kept', veil && 'ui-card--paused']
+  return (
+    <div className={classes.filter(Boolean).join(' ')} role="img" aria-label={veil ? `${card.label} ${veil}.` : card.label}>
+      <div className="ui-card-head">
+        <Corner card={card} />
+        <div className="ui-card-name">
+          <div className="ui-card-title">{card.challenge.title}</div>
+          {sub && <div className="ui-card-sub">{sub}</div>}
+        </div>
+      </div>
+      <div className="ui-card-body">
+        <div className="ui-pips">
+          {card.pips.map((pip, i) => {
+            const [col, row] = SPOTS[card.pips.length]![i]!
+            return (
+              <div key={i} className="ui-spot" style={{ gridColumn: col + 1, gridRow: `${row + 1} / span 2` }}>
+                <PipShape key={pip} card={card} pip={pip} stamp={stamp === i} />
+                {pip === 'today' && !veil && <span className="ui-today">Today</span>}
+              </div>
+            )
+          })}
+        </div>
+        {veil && (
+          <div className="ui-veil">
+            <BoonSeal />
+            <span>{veil}</span>
+          </div>
+        )}
+      </div>
+      <div className="ui-card-foot">
+        <Corner card={card} />
+      </div>
+    </div>
+  )
+}
+
+/** What an older card shows when a newer one lies on it, with its own check. */
+export function CardStrip({ card, onCheck }: { card: CardView; onCheck: () => void }) {
+  const stamp = useStamp(card.runId, card.pips)
+  const off = !card.doneToday && !card.canCheckIn
+  return (
+    <div className={`ui-strip ui-suit-${card.challenge.suit}`}>
+      <div className="ui-strip-info" role="img" aria-label={card.label}>
+        <Corner card={card} />
+        <div className="ui-strip-name">
+          <div className="ui-card-title">{card.challenge.title}</div>
+          <div className="ui-strip-pips">
+            {card.pips.map((pip, i) => (
+              <PipShape key={`${i}${pip}`} card={card} pip={pip} stamp={stamp === i} />
+            ))}
+          </div>
+          {off && card.opensAt && <div className="ui-card-sub">From {card.opensAt}</div>}
+        </div>
+      </div>
+      <button type="button" className="ui-check" aria-pressed={card.doneToday} aria-label={`Done for today: ${card.challenge.title}`} disabled={off} onClick={onCheck}>
+        <svg viewBox="0 0 42 42" aria-hidden="true">
+          <circle cx="21" cy="21" r="19" />
+          {card.doneToday && <path d="M12 21l6.5 6.5L30.5 15" />}
+        </svg>
+      </button>
+    </div>
+  )
+}
+
+/** Overlaps its children: older strips first, the front card last. */
+export function Stack({ children }: { children: ReactNode }) {
+  return <div className="ui-deck">{children}</div>
+}

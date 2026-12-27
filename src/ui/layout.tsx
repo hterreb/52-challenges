@@ -1,0 +1,131 @@
+import { useEffect, useId, useRef, type ReactNode } from 'react'
+
+export function Screen({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
+  return (
+    <main className="ui-screen">
+      <header className="ui-bar">
+        <h1>{title}</h1>
+        {right}
+      </header>
+      <div className="ui-body">{children}</div>
+    </main>
+  )
+}
+
+export type Tab = 'today' | 'cards' | 'year'
+
+const TABS: { tab: Tab; label: string; icon: ReactNode }[] = [
+  {
+    tab: 'today',
+    label: 'Today',
+    icon: (
+      <>
+        <rect x="6" y="3" width="14" height="20" rx="3" />
+        <circle cx="13" cy="13" r="3" fill="currentColor" stroke="none" />
+      </>
+    ),
+  },
+  {
+    tab: 'cards',
+    label: 'Cards',
+    icon: (
+      <>
+        <rect x="3.5" y="6" width="12" height="17" rx="2.5" />
+        <path d="M9 3h10.5a3 3 0 0 1 3 3v13" />
+      </>
+    ),
+  },
+  { tab: 'year', label: 'Year', icon: <path d="M4 4h4v6H4zM11 4h4v6h-4zM18 4h4v6h-4zM4 15h4v6H4zM11 15h4v6h-4zM18 15h4v6h-4z" /> },
+]
+
+export function BottomBar({ current, onSelect }: { current: Tab; onSelect: (tab: Tab) => void }) {
+  return (
+    <nav className="ui-tabs" aria-label="Main">
+      {TABS.map(({ tab, label, icon }) => (
+        <button key={tab} type="button" aria-current={tab === current ? 'page' : undefined} onClick={() => onSelect(tab)}>
+          <svg viewBox="0 0 26 26" aria-hidden="true">
+            {icon}
+          </svg>
+          {label}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+/** A full-screen dialog that is open for as long as it is mounted. */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const id = useId()
+  useEffect(() => {
+    const dialog = ref.current!
+    const before = document.activeElement
+    // jsdom has no showModal.
+    if (dialog.showModal) dialog.showModal()
+    else dialog.setAttribute('open', '')
+    dialog.querySelector('button')!.focus()
+    return () => {
+      if (dialog.close) dialog.close()
+      if (before instanceof HTMLElement) before.focus()
+    }
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className="ui-sheet"
+      aria-labelledby={id}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        e.preventDefault()
+        e.stopPropagation()
+        onClose()
+      }}
+      // The back gesture on Android.
+      onCancel={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        onClose()
+      }}
+    >
+      <header className="ui-bar">
+        <h2 id={id}>{title}</h2>
+        <button type="button" className="ui-close" onClick={onClose}>
+          Close
+        </button>
+      </header>
+      <div className="ui-body">{children}</div>
+    </dialog>
+  )
+}
+
+/** News that needs a choice. It sits under the card, never as a pop-up. */
+export function Notice({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
+  const id = useId()
+  return (
+    <section className="ui-notice" aria-labelledby={id}>
+      <b id={id}>{title}</b>
+      {children && <div>{children}</div>}
+      {actions && <div className="ui-actions">{actions}</div>}
+    </section>
+  )
+}
+
+export function Badge({ children }: { children: ReactNode }) {
+  return <span className="ui-badge">{children}</span>
+}
+
+/** One short message, announced politely. Keep it mounted so that screen readers hear changes. */
+export function Toast({ message, onDone }: { message?: string; onDone: () => void }) {
+  const done = useRef(onDone)
+  done.current = onDone
+  useEffect(() => {
+    if (!message) return
+    const timer = setTimeout(() => done.current(), 4000)
+    return () => clearTimeout(timer)
+  }, [message])
+  return (
+    <div className="ui-toast" role="status" aria-live="polite">
+      {message && <p>{message}</p>}
+    </div>
+  )
+}
