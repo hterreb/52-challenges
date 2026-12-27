@@ -1,0 +1,97 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CardView, TodayView } from '../domain/types'
+import { engine } from '../domain/engine'
+import { loadDevice, loadState } from '../store/db'
+import { isTodayOpen, openApp, reminderText, showReminder } from './reminder'
+
+vi.mock('../store/db', () => ({ loadState: vi.fn(), loadDevice: vi.fn() }))
+vi.mock('../domain/engine', () => ({ engine: { todayView: vi.fn() } }))
+
+const card = (title: string, patch: Partial<CardView> = {}) =>
+  ({ challenge: { title }, doneToday: false, count: 1, needed: 4, ...patch }) as CardView
+const view = (mode: TodayView['mode'], cards: CardView[] = []) => ({ mode, cards }) as TodayView
+
+afterEach(() => {
+  vi.resetAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('reminderText', () => {
+  const open = view('running', [card('No alcohol'), card('Walk', { doneToday: true })])
+
+  it('never names a challenge unless that is turned on', () => {
+    expect(reminderText(open, false)).toBe('Your card is waiting.')
+  })
+
+  it('names only what is still open when turned on', () => {
+    expect(reminderText(open, true)).toBe('Your card is waiting: No alcohol.')
+    expect(reminderText(view('running', [card('No alcohol'), card('Walk')]), true)).toBe(
+      'Your cards are waiting: No alcohol, Walk.',
+    )
+  })
+
+  it('is calm when everything is done, today or for the week', () => {
+    const done = view('running', [card('Walk', { doneToday: true }), card('Read', { count: 4 })])
+    expect(reminderText(done, true)).toBe('Done for today.')
+    expect(isTodayOpen(done)).toBe(false)
+  })
+
+  it('does not call for a card during a pause or before the first week', () => {
+    expect(reminderText(view('paused', [card('Walk')]), true)).toBe('Nothing to do today.')
+    expect(reminderText(view('waiting'), true)).toBe('Nothing to do today.')
+  })
+
+  it('has a general text when nothing could be read', () => {
+    expect(reminderText(undefined, true)).toBe('Your card is waiting.')
+  })
+})
+
+describe('showReminder', () => {
+  const setup = () => {
+    const badge = { setAppBadge: vi.fn(async () => {}), clearAppBadge: vi.fn(async () => {}) }
+    vi.stubGlobal('navigator', badge)
+    const showNotification = vi.fn(async (_title: string, _options: object) => {})
+    return { badge, showNotification, registration: { showNotification } as unknown as ServiceWorkerRegistration }
+  }
+
+  it('shows a notification even when reading fails, without touching the badge', async () => {
+    const { badge, showNotification, registration } = setup()
+    vi.mocked(loadState).mockRejectedValue(new Error('no database'))
+    await showReminder(registration)
+    expect(showNotification).toHaveBeenCalledOnce()
+    expect(showNotification.mock.calls[0]![1]).toMatchObject({ body: 'Your card is waiting.', tag: 'reminder' })
+    expect(badge.setAppBadge).not.toHaveBeenCalled()
+    expect(badge.clearAppBadge).not.toHaveBeenCalled()
+  })
+
+  it('keeps names hidden if the setting cannot be read', async () => {
+    const { showNotification, registration } = setup()
+    vi.mocked(engine.todayView).mockReturnValue(view('running', [card('No alcohol')]))
+    vi.mocked(loadDevice).mockRejectedValue(new Error('no database'))
+    await showReminder(registration)
+    expect(showNotification.mock.calls[0]![1]).toMatchObject({ body: 'Your card is waiting.' })
+  })
+
+  it('sets the badge while today is open and clears it when done', async () => {
+    const { badge, registration } = setup()
+    vi.mocked(loadDevice).mockResolvedValue({ theme: 'system', reminders: { on: true, asked: true, showNames: false } })
+    vi.mocked(engine.todayView).mockReturnValue(view('running', [card('Walk')]))
+    await showReminder(registration)
+    expect(badge.setAppBadge).toHaveBeenCalledWith(1)
+    vi.mocked(engine.todayView).mockReturnValue(view('running', [card('Walk', { doneToday: true })]))
+    await showReminder(registration)
+    expect(badge.clearAppBadge).toHaveBeenCalledOnce()
+  })
+})
+
+describe('a tap on the reminder', () => {
+  it('focuses the open app, or opens it on Today', async () => {
+    const focus = vi.fn(async () => {})
+    const openWindow = vi.fn(async () => {})
+    await openApp({ matchAll: async () => [{ focus }], openWindow })
+    expect(focus).toHaveBeenCalledOnce()
+    expect(openWindow).not.toHaveBeenCalled()
+    await openApp({ matchAll: async () => [], openWindow })
+    expect(openWindow).toHaveBeenCalledWith('/')
+  })
+})
