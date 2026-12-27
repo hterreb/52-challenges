@@ -275,6 +275,8 @@ button:disabled {
   align-items: center;
   gap: var(--space-1) var(--space-3);
 }
+/* The button lays its picture out as the strip does. */
+.ui-strip-look { display: contents; }
 button.ui-strip-info {
   padding: 0;
   border: 0;

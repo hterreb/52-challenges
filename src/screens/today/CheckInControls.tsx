@@ -54,7 +54,7 @@ export function CheckInControls({ card, date }: { card: CardView; date: LocalDat
   if (checkType === 'write') {
     return (
       <div className="ui-stackv">
-        <TextArea label="Write it here" hint="You can leave this empty." rows={3} value={text} onChange={(e) => setText(e.target.value)} />
+        <TextArea label="Write it here" hint="You can leave this empty." rows={2} value={text} onChange={(e) => setText(e.target.value)} />
         {button({ text: text.trim() || undefined })}
       </div>
     )

@@ -205,7 +205,10 @@ export function TodayScreen({ today }: { today: TodayView }) {
     )
   }
 
-  const crowded = older.length > 0 || missed !== undefined || filled !== undefined || !!heavy || today.keptDue.length > 0
+  // A smaller card keeps the check-in on the first screen when something else needs the room.
+  const crowded =
+    older.length > 0 || missed !== undefined || filled !== undefined || !!heavy || today.keptDue.length > 0 ||
+    (front !== undefined && !front.doneToday && front.challenge.checkType !== 'tap')
 
   return (
     <Screen title={paused ? 'Paused' : weekday(today.date)} right={<BoonBalance balance={today.boons} onClick={() => open('boons')} />}>
@@ -223,8 +226,8 @@ export function TodayScreen({ today }: { today: TodayView }) {
           <Card key={front.runId} card={front} compact={crowded} paused={paused && { backOn: paused.backOn }} />
         </Stack>
       )}
-      {news}
-      {front && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
+      <div className="td-news">{news}</div>
+      {front && !missed && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
       <div className="ui-grow" />
       {paused ? (
         <Button onClick={() => run({ type: 'endPause' }, 'Good to have you back.')}>Come back early</Button>

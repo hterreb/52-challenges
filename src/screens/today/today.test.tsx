@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../App'
-import type { Command } from '../../domain/types'
+import { NavProvider } from '../../nav'
+import { KeptChecks } from '.'
+import type { Command, TodayView } from '../../domain/types'
 import { dispatch, eraseEverything, loadState } from '../../store'
 
 const reminders = vi.hoisted(() => vi.fn())
@@ -318,6 +320,17 @@ describe('the stack', () => {
     await says('Good to hear.')
     await vi.waitFor(() => expect(screen.queryByText('A kept habit')).toBeNull())
   }, 20_000)
+})
+
+describe('KeptChecks', () => {
+  it('renders nothing when nothing is due', () => {
+    const { container } = render(
+      <NavProvider>
+        <KeptChecks today={{ keptDue: [] } as unknown as TodayView} />
+      </NavProvider>,
+    )
+    expect(container.querySelector('.td-kept')).toBeNull()
+  })
 })
 
 describe('pause', () => {

@@ -1,4 +1,12 @@
 /* Today and card details. */
+/* The three answers about yesterday share one row where they fit. */
+.td-news:not(:has(*)) {
+  display: none;
+}
+.td-news .ui-actions .ui-button {
+  flex-basis: 5.5rem;
+  padding-inline: var(--space-1);
+}
 .td-say {
   text-align: center;
 }
@@ -39,4 +47,11 @@
   border: 2px solid var(--edge);
   border-radius: var(--radius-control);
   padding: var(--space-2) var(--space-3);
+}
+/* Placed by itself above another screen, it keeps to the page’s margins. */
+#root > .td-kept {
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: var(--space-3) min(var(--space-5), 7vw) 0;
 }

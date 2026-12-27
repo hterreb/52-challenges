@@ -118,8 +118,12 @@ export function CardStrip({ card, onCheck, onSelect }: { card: CardView; onCheck
   return (
     <div className={`ui-strip ui-suit-${card.challenge.suit}`}>
       {onSelect ? (
-        <button type="button" className="ui-strip-info" aria-label={`${card.label} Show this card.`} onClick={onSelect}>
-          {info}
+        <button type="button" className="ui-strip-info" onClick={onSelect}>
+          {/* One sentence to hear, as on the card. */}
+          <span className="ui-sr">{`${card.label} Show this card.`}</span>
+          <span className="ui-strip-look" aria-hidden="true">
+            {info}
+          </span>
         </button>
       ) : (
         <div className="ui-strip-info" role="img" aria-label={card.label}>
