@@ -142,7 +142,6 @@ export interface CheckIn extends Synced {
 export interface BoonEntry extends Synced {
   /** 'adjust' is written by the sync merge only, to keep the balance from 0 to 4. */
   kind: 'start' | 'earned' | 'cover' | 'pause' | 'adjust'
-| 'earned' | 'cover' | 'pause'
   amount: number
   date: LocalDate
   /** For 'cover': the run, its week and the day covered (`date`). */
