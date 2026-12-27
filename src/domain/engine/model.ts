@@ -122,8 +122,27 @@ export function read(state: AppState, library: Challenge[], now: Date) {
     return newest ? Math.max(0, STEADY_WEEKS - goodWeeks(newest.id)) : 0
   }
 
-  const isFast = (c: Challenge) => c.safety === 'fasting'
-  const isWorkout = (c: Challenge) => c.workout || c.safety === 'workout'
+  const keptChecks = live(state.keptChecks).sort(
+    (a, b) => a.date.localeCompare(b.date) || a.updatedAt - b.updatedAt || a.id.localeCompare(b.id),
+  )
+  const lastKeptCheck = (runId: string) => keptChecks.filter((k) => k.runId === runId).at(-1)
+
+  /** A kept habit is asked about seven days after it was kept, and seven days after each answer (D21). */
+  const keptDue = (run: Run) => {
+    const since = lastKeptCheck(run.id)?.date ?? run.endedOn
+    return run.state === 'kept' && weeks.length > 0 && (!since || today >= addDays(since, WEEK_DAYS))
+  }
+
+  /** True if this challenge is a fast and a workout is still being done, or the other way round (D20). */
+  const clashes = (challenge: Challenge) => {
+    const isFast = (c: Challenge) => c.safety === 'fasting'
+    const isWorkout = (c: Challenge) => c.workout || c.safety === 'workout'
+    return runs.some((run) => {
+      const done = run.state === 'active' || (run.state === 'kept' && lastKeptCheck(run.id)?.stillDoing !== false)
+      const other = done && run.challengeId !== challenge.id ? challengeOf(run.challengeId) : undefined
+      return !!other && ((isFast(challenge) && isWorkout(other)) || (isWorkout(challenge) && isFast(other)))
+    })
+  }
 
   /** Why a challenge cannot be taken now. The safety check is asked for separately. */
   const blocked = (id: string): Refusal | undefined => {
@@ -137,9 +156,7 @@ export function read(state: AppState, library: Challenge[], now: Date) {
     if (goodWeeksToAdd() > 0) return 'newestNotSteady'
     const others = active.map((r) => challengeOf(r.challengeId)).filter((c) => c !== undefined)
     if (challenge.food && others.some((c) => c.food)) return 'oneFoodAtATime'
-    if (others.some((c) => (isFast(challenge) && isWorkout(c)) || (isWorkout(challenge) && isFast(c)))) {
-      return 'fastAndWorkout'
-    }
+    if (clashes(challenge)) return 'fastAndWorkout'
     return undefined
   }
 
@@ -171,7 +188,7 @@ export function read(state: AppState, library: Challenge[], now: Date) {
     state, now, today, time: localTime(now), settings, own, runs, weeks, runWeeks, checkIns, boons, pauses, open, strays, nextIndex, openRows,
     balance,
     all, challengeOf, pauseOn, weekDays, dayAfter, nextStart, progress, resultOf, runWeeksOf, reviewDue, goodWeeks,
-    activeRuns, byNewest, goodWeeksToAdd, blocked, newBadges,
+    activeRuns, byNewest, goodWeeksToAdd, blocked, clashes, keptDue, newBadges,
   }
 }
 

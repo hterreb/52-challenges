@@ -203,6 +203,8 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
         workout: input.workout || safety === 'workout',
         boonCover: input.boonCover && safety !== 'smoking',
       }
+      // A running or kept card must not turn into a workout beside a fast (D20).
+      need(!running.length || old?.workout || !challenge.workout || !m.clashes(challenge), 'fastAndWorkout')
       put('own', challenge)
       if (open && open.startedOn > today) {
         for (const run of running) if (rowOf(run.id)) put('runWeeks', { ...rowOf(run.id), amount: amountFor(challenge, run) })
@@ -383,10 +385,10 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
       need(typeof command.stillDoing === 'boolean')
       need(!m.pauseOn(today), 'paused')
       need(!m.reviewDue(), 'reviewFirst')
-      need(open && open.startedOn <= today, 'dayNotOpen')
-      const id = `${run.id}:${open.id}`
-      need(!m.state.keptChecks.some((k) => k.id === id && !k.deleted), 'alreadyDone')
-      put('keptChecks', { id, runId: run.id, weekId: open.id, date: today, stillDoing: command.stillDoing })
+      need(m.keptDue(run), 'alreadyDone')
+      // Filed under the latest week. If no new week has started since the last answer, this one replaces it (D21).
+      const weekId = m.weeks.at(-1)!.id
+      put('keptChecks', { id: `${run.id}:${weekId}`, runId: run.id, weekId, date: today, stillDoing: command.stillDoing })
       break
     }
 

@@ -167,7 +167,10 @@ export interface Badge extends Synced {
   earnedOn: LocalDate
 }
 
-/** The quick weekly check on a kept habit. id is `${runId}:${weekId}`. */
+/**
+ * The quick weekly check on a kept habit. id is `${runId}:${weekId}`, with the latest week at the time (D21).
+ * A "no" lets a fast and a workout run together again (D20).
+ */
 export interface KeptCheck extends Synced {
   runId: string
   weekId: string
@@ -309,7 +312,7 @@ export interface CardView {
   yesterday?: { date: LocalDate; canCheckIn: boolean; canCover: boolean }
   /** Missed days that a boon can cover now. */
   coverable: LocalDate[]
-  /** Days 1 to 3 of an alcohol week show the warning again. */
+  /** Days 1 to 3 of every alcohol week show the warning again (D19). */
   showSafetyReminder: boolean
   /** One sentence for screen readers. */
   label: string
@@ -361,7 +364,7 @@ export interface TodayView {
   canAddCard: boolean
   /** Good weeks still needed on the newest card before another can join. */
   goodWeeksToAdd?: number
-  /** Kept habits whose weekly check is due. */
+  /** Kept habits whose weekly check is due, with or without a running week (D21). */
   keptDue: { runId: string; title: string }[]
   /** The first week after a pause suggests the light version. */
   suggestLightAfterPause: boolean

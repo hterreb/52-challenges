@@ -15,7 +15,9 @@ const live = (sim: Sim, ...runIds: string[]) => {
   const from = sim.week!.startedOn
   for (let i = 0; i < 7; i++) {
     sim.on(addDays(from, i))
-    for (const runId of runIds) sim.ok({ type: 'checkIn', runId, date: addDays(from, i) })
+    for (const runId of runIds) {
+      if (sim.card(runId).canCheckIn) sim.ok({ type: 'checkIn', runId, date: addDays(from, i) })
+    }
   }
   sim.on(addDays(from, 7))
   return sim.view().review!.items
@@ -190,22 +192,118 @@ describe('stages and kept habits', () => {
     sim.ok({ type: 'reviewWeek', decisions: [{ runId: walk, next: 'finish' }] })
   })
 
-  it('checks a kept habit once a week while a week runs', () => {
-    const { sim, walk } = walking(9)
-    const check = { type: 'keptCheck' as const, runId: walk, stillDoing: false }
-    sim.no(check, 'unknownRun')
-    live(sim, walk)
-    sim.review({ [walk]: { next: 'keep', habitScore: 4 } })
-    sim.no(check, 'dayNotOpen')
-    sim.take('read')
-    expect(sim.view().keptDue).toEqual([{ runId: walk, title: 'Walk' }])
-    sim.ok(check)
+})
+
+/** `id` kept today after ten good weeks, with nothing else running. */
+const keeping = (id: string) => {
+  const sim = new Sim()
+  const runId = sim.take(id)
+  for (let i = 0; i < 9; i++) sim.fullWeek(runId)
+  live(sim, runId)
+  sim.review({ [runId]: { next: 'keep', habitScore: 4 } })
+  const keptOn = sim.state.runs[0].endedOn!
+  return { sim, runId, after: (days: number) => sim.on(addDays(keptOn, days)) }
+}
+
+const answer = (runId: string, stillDoing = true) => ({ type: 'keptCheck' as const, runId, stillDoing })
+
+describe('the weekly check on a kept habit (D21)', () => {
+  it('comes once a week to someone who only has kept habits', () => {
+    const { sim, runId, after } = keeping('walk')
+    expect(after(6).view().keptDue).toEqual([])
+    sim.no(answer(runId), 'alreadyDone')
+    expect(after(7).view()).toMatchObject({ mode: 'choose', keptDue: [{ runId, title: 'Walk' }] })
+    sim.ok(answer(runId, false))
     expect(sim.view().keptDue).toEqual([])
-    expect(sim.state.keptChecks[0]).toMatchObject({ stillDoing: false })
     expect(sim.state.runs[0].state).toBe('kept')
-    sim.no(check, 'alreadyDone')
-    sim.fullWeek(sim.runId('read'))
-    expect(sim.view().keptDue).toHaveLength(1)
+    sim.no(answer(runId), 'alreadyDone')
+    expect(after(13).view().keptDue).toEqual([])
+    expect(after(14).view().keptDue).toHaveLength(1)
+    sim.ok(answer(runId))
+    // No new week since: the answer keeps its ID, which names a week that exists.
+    const last = sim.state.weeks.at(-1)!.id
+    expect(sim.state.keptChecks).toEqual([expect.objectContaining({ id: `${runId}:${last}`, weekId: last, stillDoing: true })])
+  })
+
+  it('also comes while a week runs or waits, under the latest week', () => {
+    const { sim, runId, after } = keeping('walk')
+    after(7)
+    sim.take('read')
+    expect(sim.view()).toMatchObject({ mode: 'running', keptDue: [{ runId }] })
+    sim.ok(answer(runId))
+    expect(sim.state.keptChecks[0].weekId).toBe(sim.week!.id)
+
+    const next = keeping('walk')
+    next.after(7)
+    next.sim.state = { ...next.sim.state, settings: { ...next.sim.state.settings, startOn: '2030-01-01' } }
+    next.sim.take('read')
+    expect(next.sim.view()).toMatchObject({ mode: 'waiting', keptDue: [{ runId: next.runId }] })
+  })
+
+  it('waits while paused and behind a review', () => {
+    const { sim, runId, after } = keeping('walk')
+    after(7)
+    sim.take('read')
+    const from = sim.week!.startedOn
+    sim.on(addDays(from, 7))
+    expect(sim.view()).toMatchObject({ mode: 'review', keptDue: [] })
+    sim.no(answer(runId), 'reviewFirst')
+    sim.on(from).ok({ type: 'startPause', kind: 'health', from })
+    expect(sim.view()).toMatchObject({ mode: 'paused', keptDue: [] })
+    sim.no(answer(runId), 'paused')
+  })
+
+  it('lets a kept challenge be taken again: other limits ignore kept runs', () => {
+    const { sim, runId } = keeping('walk')
+    expect(sim.take('walk')).not.toBe(runId)
+  })
+})
+
+describe('a kept fast or workout (D20)', () => {
+  it.each([
+    ['fast', 'gym'],
+    ['gym', 'fast'],
+  ])('a kept %s blocks %s until a check says it is no longer done', (kept, other) => {
+    const { sim, runId, after } = keeping(kept)
+    sim.refuse(other, 'fastAndWorkout')
+    after(7).ok(answer(runId, true))
+    sim.refuse(other, 'fastAndWorkout')
+    after(14).ok(answer(runId, false))
+    sim.take(other)
+  })
+
+  it('goes by the latest check, and a stopped habit blocks nothing', () => {
+    const { sim, runId, after } = keeping('fast')
+    after(7).ok(answer(runId, false))
+    after(14).ok(answer(runId, true))
+    sim.refuse('gym', 'fastAndWorkout')
+    sim.ok({ type: 'stopRun', runId })
+    sim.take('gym')
+  })
+
+  const own = (title: string, workout = false) => ({
+    suit: 'body' as const, name: 'own', title, checkType: 'tap' as const, topics: [], food: false, workout,
+    evening: false, boonCover: true, standard: { text: 'x', days: 7 as const }, light: { text: 'x', days: 7 as const },
+  })
+
+  it.each([
+    ['own workout beside a kept fast', 'fast', own('Lift', true)],
+    ['own fast beside a kept workout', 'gym', own('Night fast')],
+  ])('holds for an %s', (_name, kept, challenge) => {
+    const { sim } = keeping(kept)
+    sim.ok({ type: 'saveOwn', challenge })
+    sim.no(
+      { type: 'takeCard', challengeId: sim.state.own[0].id, level: 'standard', safetyPassed: true },
+      'fastAndWorkout',
+    )
+  })
+
+  it('does not let an edit turn a running card into a workout beside a kept fast', () => {
+    const { sim } = keeping('fast')
+    sim.ok({ type: 'saveOwn', challenge: own('Lift') })
+    const id = sim.state.own[0].id
+    sim.ok({ type: 'takeCard', challengeId: id, level: 'standard' })
+    sim.no({ type: 'saveOwn', id, challenge: own('Lift', true) }, 'fastAndWorkout')
   })
 })
 
@@ -290,20 +388,6 @@ describe('your own challenges (D8)', () => {
 })
 
 describe('smaller rules', () => {
-  it('lets a kept challenge be taken again, and holds its check back while paused or before a review', () => {
-    const { sim, walk } = walking(9)
-    live(sim, walk)
-    sim.review({ [walk]: { next: 'keep', habitScore: 4 } })
-    const again = sim.take('walk')
-    expect(again).not.toBe(walk)
-    const check = { type: 'keptCheck' as const, runId: walk, stillDoing: true }
-    const from = sim.week!.startedOn
-    sim.on(addDays(from, 7)).no(check, 'reviewFirst')
-    sim.on(from)
-    sim.ok({ type: 'startPause', kind: 'health', from })
-    sim.no(check, 'paused')
-  })
-
   it('does not cover a paused day', () => {
     const sim = new Sim()
     const walk = sim.take('walk')

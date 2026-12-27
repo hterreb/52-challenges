@@ -2,7 +2,7 @@
 
 > summary: Rules that were settled after the first draft of the spec, with the reason for each.
 > They win over `product-requirements.md` and `design-guide.html` where those are unclear.
-> IDs (D1 to D18) are stable. Code comments and tests refer to them.
+> IDs (D1 to D21) are stable. Code comments and tests refer to them.
 
 | ID | Decision | Why |
 | --- | --- | --- |
@@ -24,6 +24,9 @@
 | D16 | The name “52 Challenges” is a working title. It is one constant in `src/config.ts`. | It will change. |
 | D17 | “Hide food challenges” hides every challenge about eating. “Only one food challenge at a time” applies only to those marked **Food** in the library. | They are two different rules. |
 | D18 | “Later” in the spec (a shared week with a friend, more languages, app store versions) is not part of this build. | The spec does not define it. |
+| D19 | The alcohol warning shows on days 1 to 3 of every alcohol week, not only the first. | It is the safer reading of the spec. |
+| D20 | The overnight fast and a workout never run together. A kept habit counts too, unless its latest weekly check says it is no longer done. All other limits ignore kept habits. | The risk stays while the habit goes on. |
+| D21 | The weekly check on a kept habit is due seven days after it was kept or last answered, also when no week is running. | Someone with only kept habits still gets it. |
 
 ## Open, and only a person can close them
 

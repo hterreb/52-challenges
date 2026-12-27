@@ -84,10 +84,7 @@ export function cardView(m: Model, run: Run, challenge: Challenge): CardView {
       if (late || cover) yesterday = { date: before, canCheckIn: late, canCover: cover }
     }
 
-    const isFirstWeek = !m.runWeeks.some(
-      (rw) => rw.runId === run.id && m.weeks.some((w) => w.id === rw.weekId && w.startedOn < m.open!.startedOn),
-    )
-    firstDays = isFirstWeek && f.todayIndex >= 0 && f.todayIndex < 3
+    firstDays = f.todayIndex >= 0 && f.todayIndex < 3 // D19
   }
 
   const mark = corner(run, good)
@@ -223,12 +220,11 @@ export function todayView(m: Model, after: (results: RunWeek[]) => Model): Today
     canAddCard: mode !== 'setup' && active.length < MAX_ACTIVE && toAdd === 0,
     goodWeeksToAdd: active.length < MAX_ACTIVE && toAdd > 0 ? toAdd : undefined,
     keptDue:
-      mode === 'running'
-        ? [...m.runs].sort(m.byNewest).flatMap((run) => {
-            const challenge = m.challengeOf(run.challengeId)
-            const checked = m.state.keptChecks.some((k) => !k.deleted && k.runId === run.id && k.weekId === open!.id)
-            return run.state === 'kept' && challenge && !checked ? [{ runId: run.id, title: challenge.title }] : []
-          })
+      mode === 'running' || mode === 'choose' || mode === 'waiting'
+        ? m.runs
+            .filter(m.keptDue)
+            .sort(m.byNewest)
+            .map((run) => ({ runId: run.id, title: m.challengeOf(run.challengeId)!.title }))
         : [],
     suggestLightAfterPause: backFromPause(m),
   }
