@@ -1,0 +1,227 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { applySync, createBackup, dispatch, eraseEverything, exportForSync, loadDevice, loadState, restoreBackup, saveDevice } from '.'
+import { db, loadStored, replaceStored, TABLES } from './db'
+import { emptyState, fullState } from './testData'
+
+vi.mock('../domain/engine', async () => ({ engine: (await import('./testData')).fakeEngine }))
+
+const seed = () => db.transaction('rw', TABLES, () => replaceStored(fullState()))
+const file = (content: unknown) => new Blob([typeof content === 'string' ? content : JSON.stringify(content)])
+const backupOf = async (edit: (json: any) => void = () => {}) => {
+  const json = JSON.parse(await (await createBackup()).blob.text())
+  edit(json)
+  return file(json)
+}
+const setUp = () => dispatch({ type: 'completeSetup', hiddenTopics: [], startOn: '2027-01-04', country: 'GB' })
+
+beforeEach(async () => {
+  vi.restoreAllMocks()
+  await eraseEverything()
+})
+
+describe('dispatch', () => {
+  it('gives defaults with time 0 before set-up, so that they never win a merge', async () => {
+    expect((await loadState()).settings).toMatchObject({ adult: false, updatedAt: 0 })
+  })
+
+  it('saves what the engine returns', async () => {
+    expect((await setUp()).ok).toBe(true)
+    const state = await loadState()
+    expect(state.settings.adult).toBe(true)
+    expect(state.boons).toHaveLength(1)
+  })
+
+  it('spends one boon only once when two commands arrive together', async () => {
+    await setUp()
+    const results = await Promise.all([
+      dispatch({ type: 'coverDay', runId: 'r1', date: '2027-01-04' }),
+      dispatch({ type: 'coverDay', runId: 'r2', date: '2027-01-04' }),
+    ])
+    expect(results.map((r) => r.ok).sort()).toEqual([false, true])
+    expect((await loadState()).boons.reduce((sum, e) => sum + e.amount, 0)).toBe(0)
+  })
+
+  it('keeps no content of a deleted record, and hides it from the app', async () => {
+    await dispatch({ type: 'savePerson', person: { name: 'Sam', kind: 'friend', phone: '000' } })
+    await dispatch({ type: 'deletePerson', id: 'h1' })
+    expect((await loadState()).people).toEqual([])
+    expect((await loadStored()).people).toEqual([{ id: 'h1', deleted: true, updatedAt: expect.any(Number) }])
+  })
+
+  it('gives a newer write a later time even if the clock went back', async () => {
+    await seed()
+    await db.table('people').update('h1', { updatedAt: 8e14 })
+    await dispatch({ type: 'savePerson', id: 'h1', person: { name: 'Ana', kind: 'friend' } })
+    expect((await loadStored()).people[0]).toMatchObject({ name: 'Ana', updatedAt: 8e14 + 1 })
+  })
+
+  it('asks for persistent storage after set-up only', async () => {
+    const persist = vi.fn().mockResolvedValue(true)
+    vi.stubGlobal('navigator', { storage: { persist } })
+    await dispatch({ type: 'savePerson', person: { name: 'Sam', kind: 'friend' } })
+    expect(persist).not.toHaveBeenCalled()
+    await setUp()
+    expect(persist).toHaveBeenCalledOnce()
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('backup', () => {
+  it('restores every table on an empty phone, and no device data', async () => {
+    await seed()
+    await saveDevice({ theme: 'dark', sync: { consentAt: 1, code: 'secret-code' } })
+    const before = await loadStored()
+    const { filename, blob } = await createBackup()
+    expect(filename).toMatch(/^52-challenges-backup-\d{4}-\d\d-\d\d\.json$/)
+    const text = await blob.text()
+    expect(text).not.toContain('secret-code')
+    const json = JSON.parse(text)
+    expect(json).toMatchObject({ app: 'fifty-two', format: 1, createdAt: expect.any(String) })
+    expect(Object.keys(json.data).sort()).toEqual([...TABLES].sort())
+    expect((await loadDevice()).lastBackupAt).toBeGreaterThan(0)
+
+    await eraseEverything()
+    expect(await restoreBackup(file(text))).toEqual({ ok: true })
+    expect(await loadStored()).toEqual(before)
+  })
+
+  it('can restore a backup made before set-up', async () => {
+    expect(await restoreBackup(await backupOf())).toEqual({ ok: true })
+  })
+
+  it('replaces what is there and keeps the settings of this device', async () => {
+    await seed()
+    const backup = await backupOf()
+    await dispatch({ type: 'savePerson', id: 'later', person: { name: 'Later', kind: 'other' } })
+    await saveDevice({ theme: 'dark' })
+    await restoreBackup(backup)
+    expect((await loadState()).people.map((p) => p.id)).toEqual(['h1'])
+    expect((await loadDevice()).theme).toBe('dark')
+  })
+
+  it('drops unknown fields', async () => {
+    await seed()
+    const backup = await backupOf((json) => {
+      json.extra = 1
+      json.data.extra = [1]
+      json.data.settings.extra = 1
+      json.data.runs[0].extra = 1
+      json.data.runs[0].cue.extra = 1
+      json.data.people[1].name = 'left over'
+      json.data.people[0]['__proto__x'] = 1
+    })
+    expect(await restoreBackup(backup)).toEqual({ ok: true })
+    expect(await loadStored()).toEqual(fullState())
+  })
+
+  const damage: [string, (data: any) => void][] = [
+    ['a missing table', (d) => delete d.checkIns],
+    ['a table that is not a list', (d) => (d.runs = {})],
+    ['no settings', (d) => delete d.settings],
+    ['deleted settings', (d) => (d.settings.deleted = true)],
+    ['a record that is not an object', (d) => d.runs.push(null)],
+    ['a missing field', (d) => delete d.runs[0].startedOn],
+    ['a wrong type', (d) => (d.settings.adult = 'yes')],
+    ['a number as text', (d) => (d.boons[0].amount = '-1')],
+    ['null', (d) => (d.checkIns[0].value = null)],
+    ['a value out of range', (d) => (d.runWeeks[0].amount.days = 8)],
+    ['a negative time', (d) => (d.runs[0].updatedAt = -1)],
+    ['an unknown choice', (d) => (d.runs[0].state = 'paused')],
+    ['a date that does not exist', (d) => (d.weeks[0].startedOn = '2027-02-30')],
+    ['a date with a time', (d) => (d.weeks[0].startedOn = '2027-01-04T00:00:00Z')],
+    ['a wrong time of day', (d) => (d.settings.eveningTime = '24:00')],
+    ['an empty ID', (d) => (d.people[0].id = '')],
+    ['a repeated ID', (d) => d.people.push(d.people[0])],
+    ['a wrong tombstone mark', (d) => (d.people[1].deleted = false)],
+    ['an unknown badge', (d) => (d.badges[0].id = 'streak')],
+    ['a run of a missing own challenge', (d) => (d.runs[0].challengeId = 'own:none')],
+    ['a check-in of a missing run', (d) => Object.assign(d.checkIns[0], { runId: 'no', id: 'no:2027-01-04' })],
+    ['a check-in of a missing week', (d) => (d.checkIns[0].weekId = 'no')],
+    ['a check-in ID that does not fit', (d) => (d.checkIns[0].id = 'r1:2027-01-07')],
+    ['a week record of a missing run', (d) => Object.assign(d.runWeeks[0], { runId: 'no', id: 'w1:no' })],
+    ['a kept check of a missing week', (d) => Object.assign(d.keptChecks[0], { weekId: 'no', id: 'r1:no' })],
+    ['a boon of a missing pause', (d) => (d.boons[1].pauseId = 'no')],
+    ['a huge text', (d) => (d.people[0].name = 'x'.repeat(10_001))],
+  ]
+  it.each(damage)('refuses %s and changes nothing', async (_, edit) => {
+    await seed()
+    const backup = await backupOf((json) => edit(json.data))
+    expect(await restoreBackup(backup)).toEqual({ ok: false, reason: 'damaged' })
+    expect(await loadStored()).toEqual(fullState())
+  })
+
+  it.each([
+    ['unreadable', 'not json'],
+    ['unreadable', '{"app":"fifty-two","format":1,"data":'],
+    ['notABackup', 'null'],
+    ['notABackup', '[]'],
+    ['notABackup', '{"app":"other","format":1}'],
+    ['newerFormat', '{"app":"fifty-two","format":2}'],
+    ['damaged', '{"app":"fifty-two","format":0.5}'],
+  ])('refuses as %s: %s', async (reason, content) => {
+    await seed()
+    expect(await restoreBackup(file(content))).toEqual({ ok: false, reason })
+    expect(await loadStored()).toEqual(fullState())
+  })
+
+  it('refuses a file that is too large without reading it', async () => {
+    const text = vi.fn()
+    expect(await restoreBackup({ size: 50 * 1024 * 1024 + 1, text } as never)).toEqual({ ok: false, reason: 'tooLarge' })
+    expect(text).not.toHaveBeenCalled()
+  })
+
+  it('changes nothing if writing fails half way', async () => {
+    await seed()
+    const backup = await backupOf((json) => (json.data.people[0].name = 'New'))
+    await db.table('people').update('h1', { name: 'Old' })
+    const before = await loadStored()
+    // `outings` is written last: all other tables are already replaced by then.
+    const fail = () => {
+      throw new DOMException('full', 'QuotaExceededError')
+    }
+    db.table('outings').hook('creating', fail)
+    await expect(restoreBackup(backup)).rejects.toThrow()
+    db.table('outings').hook('creating').unsubscribe(fail)
+    expect(await loadStored()).toEqual(before)
+  })
+
+  it('still hands out the file when the phone is full', async () => {
+    await seed()
+    vi.spyOn(db.Table.prototype, 'put').mockRejectedValue(new DOMException('full', 'QuotaExceededError'))
+    expect((await createBackup()).blob.size).toBeGreaterThan(100)
+  })
+})
+
+describe('sync', () => {
+  it('merges the other phone in, tombstones included', async () => {
+    await seed()
+    const remote = await exportForSync()
+    remote.people = [{ id: 'h1', updatedAt: 100, deleted: true } as never]
+    remote.outings.push({ id: 'o2', updatedAt: 100, what: 'Film', date: '2027-01-10' })
+    expect(await applySync(remote)).toBe(true)
+    const state = await loadState()
+    expect(state.people).toEqual([])
+    expect(state.outings.map((o) => o.id)).toEqual(['o1', 'o2'])
+  })
+
+  it('takes the other phone’s settings on a phone that is not set up', async () => {
+    expect(await applySync(fullState())).toBe(true)
+    expect((await loadState()).settings.country).toBe('GB')
+  })
+
+  it('refuses data that is not valid', async () => {
+    await seed()
+    expect(await applySync({ ...emptyState(), runs: [{ id: 'x' }] })).toBe(false)
+    expect(await loadStored()).toEqual(fullState())
+  })
+})
+
+describe('erase', () => {
+  it('removes all data, device settings included', async () => {
+    await seed()
+    await saveDevice({ theme: 'dark' })
+    await eraseEverything()
+    for (const table of db.tables) expect(await table.count()).toBe(0)
+    expect((await loadDevice()).theme).toBe('system')
+  })
+})

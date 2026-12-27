@@ -1,1 +1,189 @@
-export {}
+import Dexie from 'dexie'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { engine } from '../domain/engine'
+import type { AppState, BoonsView, Command, DeviceSettings, ReduceResult, TodayView, YearView } from '../domain/types'
+import * as backup from './backup'
+import { now } from './clock'
+import * as store from './db'
+import { mergeStates } from './merge'
+import { parseState } from './validate'
+
+export { now } from './clock'
+export { loadDevice, loadState } from './db'
+export { MAX_BACKUP_BYTES, type BackupProblem, type RestoreResult } from './backup'
+export { mergeStates } from './merge'
+
+/* ---------- Storage problems ---------- */
+
+/** 'blocked': the browser gives no access. 'full': no space left. */
+export type StorageProblem = 'blocked' | 'full'
+
+let problem: StorageProblem | undefined
+const listeners = new Set<() => void>()
+
+function setProblem(next: StorageProblem | undefined) {
+  if (next === problem) return
+  problem = next
+  listeners.forEach((listener) => listener())
+}
+
+function noteProblem(error: unknown) {
+  // Other errors are bugs, not storage trouble.
+  if (!(error instanceof Dexie.DexieError || error instanceof DOMException)) return
+  const { name, inner } = error as { name: string; inner?: { name?: string } }
+  setProblem(`${name} ${inner?.name}`.includes('Quota') ? 'full' : 'blocked')
+}
+
+/** Every write goes through here. It rejects if nothing was saved. */
+async function save<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    const result = await write()
+    setProblem(undefined)
+    return result
+  } catch (error) {
+    noteProblem(error)
+    throw error
+  }
+}
+
+export function useStorageProblem(): StorageProblem | undefined {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    () => problem,
+  )
+}
+
+/* ---------- Writing ---------- */
+
+/** Asks the browser not to clear the data when space runs low. */
+function keepStorage() {
+  navigator.storage?.persist?.().catch(() => {})
+}
+
+/** Load, reduce and write in one transaction, so that two taps or two tabs cannot spend the same boon. */
+export async function dispatch(command: Command): Promise<ReduceResult> {
+  const result = await save(() =>
+    store.db.transaction('rw', store.TABLES, async () => {
+      const result = engine.reduce(await store.loadState(), command, now())
+      if (result.ok) await store.writeChanges(result.changes)
+      return result
+    }),
+  )
+  if (result.ok && command.type === 'completeSetup') keepStorage()
+  return result
+}
+
+export function saveDevice(patch: Partial<DeviceSettings>): Promise<void> {
+  return save(() => store.saveDevice(patch))
+}
+
+export function createBackup(): Promise<{ filename: string; blob: Blob }> {
+  return backup.createBackup().catch((error) => {
+    noteProblem(error)
+    throw error
+  })
+}
+
+export async function restoreBackup(file: Blob): Promise<backup.RestoreResult> {
+  const result = await save(() => backup.restoreBackup(file))
+  if (result.ok) keepStorage()
+  return result
+}
+
+/** Everything, tombstones included. */
+export function exportForSync(): Promise<AppState> {
+  return store.loadStored()
+}
+
+/** Merges the other device’s data into this one. `false`: the data is not valid, and nothing changed. */
+export async function applySync(remote: unknown): Promise<boolean> {
+  const clean = parseState(remote)
+  if (!clean) return false
+  await save(() =>
+    store.db.transaction('rw', store.TABLES, async () => {
+      await store.replaceStored(mergeStates(await store.loadStored(), clean))
+    }),
+  )
+  return true
+}
+
+/** All tables, the settings of this device included. */
+export async function eraseEverything(): Promise<void> {
+  await save(() =>
+    store.db.transaction('rw', store.db.tables, async () => {
+      for (const table of store.db.tables) await table.clear()
+    }),
+  )
+}
+
+/* ---------- Reading ---------- */
+
+/** `undefined` while loading, and if storage cannot be read. */
+function useStored<T>(read: () => Promise<T>): T | undefined {
+  return useLiveQuery(async () => {
+    try {
+      return await read()
+    } catch (error) {
+      noteProblem(error)
+      return undefined
+    }
+  }, [])
+}
+
+/** Calls `onTick` now, on every full minute (so also at midnight) and when the app comes back to the front. */
+function watchNow(onTick: (at: Date) => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const tick = () => {
+    clearTimeout(timer)
+    const at = now()
+    onTick(at)
+    timer = setTimeout(tick, 60_000 - (at.getTime() % 60_000))
+  }
+  const events = [
+    [document, 'visibilitychange'],
+    [window, 'focus'],
+    [window, 'pageshow'],
+  ] as const
+  for (const [target, name] of events) target.addEventListener(name, tick)
+  tick()
+  return () => {
+    clearTimeout(timer)
+    for (const [target, name] of events) target.removeEventListener(name, tick)
+  }
+}
+
+export function useNow(): Date {
+  const [at, setAt] = useState(now)
+  useEffect(() => watchNow(setAt), [])
+  return at
+}
+
+export function useAppState(): AppState | undefined {
+  return useStored(store.loadState)
+}
+
+export function useDevice(): DeviceSettings | undefined {
+  return useStored(store.loadDevice)
+}
+
+export function useToday(): TodayView | undefined {
+  const state = useAppState()
+  const at = useNow()
+  return state && engine.todayView(state, at)
+}
+
+export function useYear(year?: number): YearView | undefined {
+  const state = useAppState()
+  const at = useNow()
+  return state && engine.yearView(state, at, year)
+}
+
+export function useBoons(): BoonsView | undefined {
+  const state = useAppState()
+  const at = useNow()
+  return state && engine.boonsView(state, at)
+}
