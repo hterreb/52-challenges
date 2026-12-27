@@ -37,7 +37,7 @@ screen <- view model        <- engine.todayView(state, now) ...   <- state   <- 
 | `src/screens/<name>/` | One folder per screen group | Uses `src/ui` and `src/store` |
 | `src/net/` | Clients for reminders, sync and usage counts | Works with the server missing |
 | `src/pwa/` | Service worker, install state, icon badge | |
-| `worker/` | The Cloudflare Worker and D1 migrations | Shares only `src/net/contract.ts` |
+| `worker/` | The Cloudflare Worker and D1 migrations | Shares only `src/net/contract.ts` (which reads the library and safety data) and the date helpers |
 | `e2e/` | Playwright tests | |
 
 `src/App.tsx` chooses the screen from `TodayView.mode` and the open tab. Detail screens open as full-screen sheets.

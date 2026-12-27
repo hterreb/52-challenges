@@ -3,8 +3,8 @@ import { APP_DESCRIPTION, APP_NAME, SECOND_RELEASE } from '../../config'
 import { countries } from '../../domain/safety'
 import type { AppState, DeviceSettings, Topic } from '../../domain/types'
 import { useNav, type SheetName } from '../../nav'
-import { unsubscribePush } from '../../pwa'
-import { eraseEverything, saveDevice, useAppState, useDevice } from '../../store'
+import { eraseWithReminders } from '../../net/reminders'
+import { saveDevice, useAppState, useDevice } from '../../store'
 import { Button, ChipGroup, Field, Notice, Sheet, ToggleRow } from '../../ui'
 import { HiddenCards } from '../cards/HiddenCards'
 import { NOT_SAVED, send } from '../cards/text'
@@ -40,16 +40,15 @@ function Row({ name, label, state }: { name: SheetName; label: string; state?: s
 }
 
 function Erase() {
-  const { goTo } = useNav()
+  const { goTo, toast } = useNav()
   const [step, setStep] = useState<0 | 1 | 2>(0)
   const [problem, setProblem] = useState<string>()
 
   async function erase() {
     try {
-      // Before the data goes, so that no reminder arrives for an empty app.
-      await unsubscribePush().catch(() => {})
-      await eraseEverything()
+      const removed = await eraseWithReminders()
       goTo('today')
+      if (!removed) toast('Erased. We couldn’t reach the reminder server: your entry there is deleted by itself.')
     } catch {
       setProblem('Nothing was erased. Please try again.')
     }
@@ -77,7 +76,7 @@ function Erase() {
             keep,
           ]}
         >
-          Your cards, check-ins, journal, people and settings all go. Save a backup first if you might want them again.
+          Your cards, check-ins, journal and settings all go. Save a backup first if you might want them again.
         </Notice>
       )}
       {step === 2 && (
@@ -90,7 +89,7 @@ function Erase() {
             keep,
           ]}
         >
-          Backup files you saved, and any copy kept by private sync, are not touched.
+          Backup files you saved are not touched.
         </Notice>
       )}
       {problem && <p role="alert">{problem}</p>}

@@ -1,4 +1,5 @@
-import { MAX_REMINDER_TIMES, type ReminderRequest } from '../src/net/contract'
+import { addDays, isDate } from '../src/domain/engine/dates'
+import { MAX_QUIET_DAYS, MAX_REMINDER_TIMES, REMINDER_EXPIRY_MONTHS, type ReminderRequest } from '../src/net/contract'
 import { bearer, fail, hash, isObject, json, matches, randomId, readJson, type Env } from './http'
 import { isPushAddress, PUSH_TTL_SECONDS, vapidAuthorization, vapidOf } from './push'
 import { isTimeZone, nextSend } from './time'
@@ -11,15 +12,20 @@ export const BATCH_SIZE = 20
 const RETRY_AFTER_MS = 5 * 60_000
 
 function parse(body: unknown): ReminderRequest | undefined {
-  if (!isObject(body, ['subscription', 'times', 'timeZone'])) return
-  const { subscription, times, timeZone } = body
+  if (!isObject(body, ['subscription', 'times', 'timeZone', 'quietUntil'])) return
+  const { subscription, times, timeZone, quietUntil } = body
   if (!isObject(subscription, ['endpoint', 'keys', 'expirationTime'])) return
   if (typeof subscription.endpoint !== 'string' || !isPushAddress(subscription.endpoint)) return
   if (!Array.isArray(times) || times.length < 1 || times.length > MAX_REMINDER_TIMES) return
   if (!times.every((t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t))) return
   if (new Set(times).size !== times.length) return
   if (typeof timeZone !== 'string' || timeZone.length > 64 || !isTimeZone(timeZone)) return
-  return { subscription: { endpoint: subscription.endpoint }, times: times as string[], timeZone }
+  if (quietUntil !== undefined) {
+    // One day more than the limit: the phone’s day can be ahead of the server’s.
+    const latest = addDays(new Date(Date.now()).toISOString().slice(0, 10), MAX_QUIET_DAYS + 1)
+    if (!isDate(quietUntil) || quietUntil > latest) return
+  }
+  return { subscription: { endpoint: subscription.endpoint }, times: times as string[], timeZone, quietUntil }
 }
 
 /** `POST /api/reminders` (no ID), `PUT` and `DELETE /api/reminders/:id`. */
@@ -44,7 +50,9 @@ export async function reminders(request: Request, env: Env, id?: string): Promis
 
   const { endpoint } = entry.subscription
   const times = JSON.stringify(entry.times)
-  const next = nextSend(entry.times, entry.timeZone, Date.now())
+  const quiet = entry.quietUntil ?? null
+  const now = Date.now()
+  const next = nextSend(entry.times, entry.timeZone, now, quiet)
   // One entry for each push address, so no phone is ever reminded twice.
   const dropOthers = env.DB.prepare('DELETE FROM reminders WHERE endpoint = ? AND id != ?').bind(endpoint, id ?? '')
 
@@ -52,8 +60,8 @@ export async function reminders(request: Request, env: Env, id?: string): Promis
     await env.DB.batch([
       dropOthers,
       env.DB.prepare(
-        'UPDATE reminders SET endpoint = ?, times = ?, time_zone = ?, next_send = ?, retry_slot = NULL WHERE id = ?',
-      ).bind(endpoint, times, entry.timeZone, next, id),
+        'UPDATE reminders SET endpoint = ?, times = ?, time_zone = ?, quiet_until = ?, next_send = ?, retry_slot = NULL, used_at = ? WHERE id = ?',
+      ).bind(endpoint, times, entry.timeZone, quiet, next, now, id),
     ])
     return json({ ok: true })
   }
@@ -62,8 +70,8 @@ export async function reminders(request: Request, env: Env, id?: string): Promis
   await env.DB.batch([
     dropOthers,
     env.DB.prepare(
-      'INSERT INTO reminders (id, secret_hash, endpoint, times, time_zone, next_send) VALUES (?, ?, ?, ?, ?, ?)',
-    ).bind(created.id, await hash(created.secret), endpoint, times, entry.timeZone, next),
+      'INSERT INTO reminders (id, secret_hash, endpoint, times, time_zone, quiet_until, next_send, used_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(created.id, await hash(created.secret), endpoint, times, entry.timeZone, quiet, next, now),
   ])
   return json(created, 201)
 }
@@ -73,6 +81,7 @@ interface Row {
   endpoint: string
   times: string
   time_zone: string
+  quiet_until: string | null
   next_send: number
   /** The slot being retried, if this is a retry. */
   retry_slot: number | null
@@ -90,7 +99,7 @@ export async function sendDue(env: Env, now: number): Promise<void> {
   const statuses = await Promise.allSettled(
     results.map(async (row) => {
       const slot = row.retry_slot ?? row.next_send
-      const following = nextSend(JSON.parse(row.times), row.time_zone, now)
+      const following = nextSend(JSON.parse(row.times), row.time_zone, now, row.quiet_until)
       const claim = await env.DB.prepare(
         'UPDATE reminders SET next_send = ?, retry_slot = NULL WHERE id = ? AND next_send = ?',
       )
@@ -125,4 +134,14 @@ export async function sendDue(env: Env, now: number): Promise<void> {
   // Never log the reason: it can hold the push address.
   const errors = statuses.filter((s) => s.status === 'rejected').length
   if (errors) console.error(`${errors} reminders could not be sent`)
+}
+
+/**
+ * Entries of phones the server has not heard from for a long time. A dead address is normally dropped
+ * sooner, when the push service refuses it.
+ */
+export async function deleteStale(env: Env, now: number): Promise<void> {
+  const limit = new Date(now)
+  limit.setUTCMonth(limit.getUTCMonth() - REMINDER_EXPIRY_MONTHS)
+  await env.DB.prepare('DELETE FROM reminders WHERE used_at < ?').bind(limit.getTime()).run()
 }

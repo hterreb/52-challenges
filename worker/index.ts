@@ -1,6 +1,6 @@
 import { fail, json, type Env } from './http'
 import { vapidOf } from './push'
-import { reminders, sendDue } from './reminders'
+import { deleteStale, reminders, sendDue } from './reminders'
 import { deleteUnused, sync } from './sync'
 import { usage } from './usage'
 
@@ -47,5 +47,6 @@ export default {
   async scheduled(controller, env) {
     await sendDue(env, controller.scheduledTime)
     await deleteUnused(env, controller.scheduledTime)
+    await deleteStale(env, controller.scheduledTime)
   },
 } satisfies ExportedHandler<Env>

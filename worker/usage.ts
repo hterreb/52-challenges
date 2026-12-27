@@ -1,10 +1,8 @@
 /** Plain daily counters (D13): no ID, no IP address, no user agent. */
-import { MAX_USAGE_ENTRIES, MAX_USAGE_N, USAGE_COUNTERS, type UsageRequest } from '../src/net/contract'
+import { MAX_USAGE_ENTRIES, MAX_USAGE_N, USAGE_KEYS, type UsageRequest } from '../src/net/contract'
 import { fail, isObject, json, readJson, type Env } from './http'
 
-const isKey = (key: unknown) =>
-  typeof key === 'string' &&
-  ((USAGE_COUNTERS as readonly string[]).includes(key) || /^(hidden|swapped):(own|lib:[a-z0-9-]{1,40})$/.test(key))
+const isKey = (key: unknown) => typeof key === 'string' && USAGE_KEYS.has(key)
 
 function parse(body: unknown): UsageRequest['counts'] | undefined {
   if (!isObject(body, ['counts'])) return

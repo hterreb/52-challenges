@@ -9,7 +9,7 @@ import { syncReminders, takeOffer } from './reminders'
 import { noteChange, syncNow } from './sync'
 import { countUsage, flushUsage, record } from './usage'
 
-export { countSwap } from './usage'
+export { countSwap, leaveUncounted } from './usage'
 
 const SYNC_DELAY_MS = 4000
 

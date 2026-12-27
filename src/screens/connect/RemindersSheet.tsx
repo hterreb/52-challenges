@@ -17,7 +17,7 @@ const CANNOT: Record<Exclude<TurnOnResult, 'ok'>, string> = {
 }
 
 /** A card with no cue yet gets one that names the time, because a cue needs words. */
-const cueText = (run: Run, time: string) => (!run.cue || /^At \d\d:\d\d$/.test(run.cue.text) ? `At ${time}` : run.cue.text)
+const isMadeUp = (run: Run) => !run.cue || /^At \d\d:\d\d$/.test(run.cue.text)
 
 export function RemindersSheet({ offer }: { offer?: boolean }) {
   const { close, open, toast } = useNav()
@@ -74,7 +74,11 @@ export function RemindersSheet({ offer }: { offer?: boolean }) {
 
   const setTime = (run: Run, time: string) =>
     attempt(async () => {
-      const cue = time ? { text: cueText(run, time), time } : run.cue && { text: run.cue.text }
+      const cue = time
+        ? { text: isMadeUp(run) ? `At ${time}` : run.cue!.text, time }
+        : isMadeUp(run)
+          ? undefined
+          : { text: run.cue!.text }
       const result = await dispatch({ type: 'changeCue', runId: run.id, cue })
       if (!result.ok) setMessage('That time could not be saved.')
     })
@@ -95,14 +99,19 @@ export function RemindersSheet({ offer }: { offer?: boolean }) {
             ? 'Paused. No reminders until you are back.'
             : times.length
               ? `Reminders are on, at ${times.join(', ')}.`
-              : 'Reminders are on. Give a card a time below to get one.'}
+              : 'Reminders are on. There’s no running card to remind you of.'}
       </p>
       {running.map((run) => (
         <Field
           key={run.id}
           type="time"
           label={`Time for ${challenges.find((c) => c.id === run.challengeId)?.title ?? 'your card'}`}
-          hint={run.cue && run.cue.text !== `At ${run.cue.time}` ? `Your cue: ${run.cue.text}` : undefined}
+          hint={[
+            !isMadeUp(run) && `Your cue: ${run.cue!.text}.`,
+            !run.cue?.time && `Without a time here, the reminder comes at ${state.settings.eveningTime}.`,
+          ]
+            .filter(Boolean)
+            .join(' ')}
           value={run.cue?.time ?? ''}
           onChange={(e) => void setTime(run, e.target.value)}
         />
@@ -122,7 +131,8 @@ export function RemindersSheet({ offer }: { offer?: boolean }) {
         !blocked && <Button onClick={turnOn}>Turn reminders on</Button>
       )}
       <p className="ui-quiet">
-        The server is told only the times, your time zone and where to send the reminder. Your phone writes the words.
+        Nothing comes once the day is done or during a pause. The server is told only the times, your time zone, where to send the reminder
+        and a date to stay quiet until. Your phone writes the words.
       </p>
       <Button variant="quiet" onClick={() => open('privacy')}>
         Read the privacy text

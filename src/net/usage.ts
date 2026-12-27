@@ -2,15 +2,28 @@
 import { weekMisses } from '../domain/engine/misses'
 import { library } from '../domain/library'
 import type { AppState, Challenge } from '../domain/types'
-import { loadDevice, saveDevice } from '../store'
+import { loadDevice, loadState, saveDevice } from '../store'
 import { api, queue } from './api'
-import { MAX_USAGE_ENTRIES, MAX_USAGE_N, type UsageKey, type UsageRequest, type UsageSubject } from './contract'
+import { isCounted, MAX_USAGE_ENTRIES, MAX_USAGE_N, type UsageKey, type UsageRequest, type UsageSubject } from './contract'
 
 /** Counted once from one phone. The last four are shares of the first, so they need it. */
 const ONCE: UsageKey[] = ['week1.done', 'week1.good', 'week2.started', 'steady.first', 'kept.first']
 
-const subject = (challengeId: string): UsageSubject =>
-  library.some((c) => c.id === challengeId) ? (challengeId as UsageSubject) : 'own'
+const uncounted = new Set<string>()
+
+/**
+ * For a hide after a safety check that the card itself does not show, as when an own amount brought
+ * it in. Kept in memory only: nothing about the reason is stored.
+ */
+export const leaveUncounted = (challengeId: string) => void uncounted.add(challengeId)
+
+/** How a card is named in a count. Undefined: it is not counted at all (D44). */
+function subject(challengeId: string, own: Challenge[]): UsageSubject | undefined {
+  const listed = library.find((c) => c.id === challengeId)
+  const challenge = listed ?? own.find((c) => c.id === challengeId)
+  if (uncounted.has(challengeId) || (challenge && !isCounted(challenge))) return
+  return listed ? (listed.id as UsageSubject) : 'own'
+}
 
 type Counts = Partial<Record<UsageKey, number>>
 
@@ -39,7 +52,8 @@ export function countUsage(before: AppState, after: AppState, challenges: Challe
   if (earned(after, 'steady') && !earned(before, 'steady')) add('steady.first')
   if (earned(after, 'kept') && !earned(before, 'kept')) add('kept.first')
   for (const id of after.settings.hiddenChallenges) {
-    if (!before.settings.hiddenChallenges.includes(id)) add(`hidden:${subject(id)}`)
+    const as = before.settings.hiddenChallenges.includes(id) ? undefined : subject(id, after.own)
+    if (as) add(`hidden:${as}`)
   }
   return Object.entries(counts).map(([key, n]) => ({ key: key as UsageKey, n: n! }))
 }
@@ -66,7 +80,10 @@ export function record(counts: UsageRequest['counts']): Promise<void> {
 }
 
 /** A card that was swapped away. The swap is not saved data, so the choose screen calls this. */
-export const countSwap = (challengeId: string) => record([{ key: `swapped:${subject(challengeId)}`, n: 1 }])
+export async function countSwap(challengeId: string): Promise<void> {
+  const as = subject(challengeId, (await loadState()).own)
+  if (as) await record([{ key: `swapped:${as}`, n: 1 }])
+}
 
 /** Sends what waits. One try: what does not arrive is tried again the next time. */
 export function flushUsage(): Promise<void> {

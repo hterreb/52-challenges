@@ -49,6 +49,19 @@ it('erases only after asking twice', async () => {
   await waitFor(async () => expect((await loadState()).settings.adult).toBe(false))
 })
 
+it('erases without a connection, and says that the server entry disappears by itself', async () => {
+  vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('offline')))
+  await saveDevice({ reminders: { on: true, asked: true, showNames: false, server: { id: 'x', secret: 'y', sent: '', at: 0 } } })
+  await openSettings()
+  await click('Erase everything')
+  await click('Continue')
+  await click('Erase for good')
+  await screen.findByText(/deleted by itself/)
+  expect((await loadState()).settings.adult).toBe(false)
+  expect((await loadDevice()).reminders.on).toBe(false)
+  vi.unstubAllGlobals()
+})
+
 it('keeps the data when the person changes their mind', async () => {
   await openSettings()
   await click('Erase everything')

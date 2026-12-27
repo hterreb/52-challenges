@@ -39,6 +39,14 @@ describe('sending usage counts', () => {
     expect((await loadDevice()).usage!.queue).toEqual({})
   })
 
+  it('never counts the swap of a card with a safety check', async () => {
+    await setUsageConsent(true)
+    await countSwap('lib:alcohol')
+    await countSwap('lib:overnight-fast')
+    await flushUsage()
+    expect(server.seen).toEqual([])
+  })
+
   it('counts a once-only counter once, and shares only with their base', async () => {
     await setUsageConsent(true)
     await record([{ key: 'steady.first', n: 1 }])
