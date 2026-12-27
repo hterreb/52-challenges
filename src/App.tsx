@@ -1,14 +1,15 @@
 import { useEffect } from 'react'
+import { THEME_COLOR, THEME_COLOR_DARK } from './config'
 import type { TodayView } from './domain/types'
 import { NavProvider, useNav, type OpenSheet } from './nav'
-import { isTodayOpen, setIconBadge, useUpdate } from './pwa'
+import { isTodayOpen, onReminderTap, setIconBadge, useUpdate } from './pwa'
 import { BoonsSheet } from './screens/boons'
 import { CardSheet, CardsScreen } from './screens/cards'
 import { ChooseScreen, ChooseSheet, OwnSheet, WaitingScreen } from './screens/choose'
 import { RemindersSheet, SyncSheet, UsageSheet } from './screens/connect'
 import { OutingsSheet, PeopleSheet } from './screens/people'
 import { AddCardOffer, ReviewScreen } from './screens/review'
-import { PrivacySheet, SettingsSheet, StorageProblemScreen, SupportSheet } from './screens/settings'
+import { CrashGuard, PrivacySheet, SettingsSheet, StorageProblemScreen, SupportSheet } from './screens/settings'
 import { SetupFlow } from './screens/setup'
 import { KeptChecks, RunSheet, TodayScreen } from './screens/today'
 import { YearScreen } from './screens/year'
@@ -87,14 +88,20 @@ function UpdateNotice() {
 }
 
 function Main() {
-  const { tab, setTab, sheets } = useNav()
+  const { tab, setTab, sheets, goTo } = useNav()
   const today = useToday()
   const problem = useStorageProblem()
   const theme = useDevice()?.theme
 
+  useEffect(() => onReminderTap(() => goTo('today')), [goTo])
   useEffect(() => {
     if (!theme || theme === 'system') delete document.documentElement.dataset.theme
     else document.documentElement.dataset.theme = theme
+    // The bar of the browser or of the installed app follows a forced theme too.
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+      const dark = theme === 'dark' || (theme !== 'light' && meta.getAttribute('media')?.includes('dark'))
+      meta.setAttribute('content', dark ? THEME_COLOR_DARK : THEME_COLOR)
+    }
   }, [theme])
   useEffect(() => {
     if (today) setIconBadge(isTodayOpen(today))
@@ -119,8 +126,10 @@ function Main() {
 
 export function App() {
   return (
-    <NavProvider>
-      <Main />
-    </NavProvider>
+    <CrashGuard>
+      <NavProvider>
+        <Main />
+      </NavProvider>
+    </CrashGuard>
   )
 }

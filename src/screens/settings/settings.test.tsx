@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
+import { THEME_COLOR, THEME_COLOR_DARK } from '../../config'
+import { db } from '../../store/db'
 import { createBackup, dispatch, eraseEverything, loadDevice, loadState, now, saveDevice } from '../../store'
 import { StorageProblemScreen, SupportSheet } from '.'
 import { NavProvider } from '../../nav'
@@ -60,6 +62,108 @@ it('erases without a connection, and says that the server entry disappears by it
   expect((await loadState()).settings.adult).toBe(false)
   expect((await loadDevice()).reminders.on).toBe(false)
   vi.unstubAllGlobals()
+})
+
+it('erasing leaves nothing behind: stored records, screen memory, push, badge and reminders on show', async () => {
+  localStorage.setItem('today:timer:x', '{"elapsed":1}')
+  localStorage.setItem('today:closed', '["x"]')
+  await saveDevice({ lastBackupAt: 1 })
+  const unsubscribe = vi.fn(async () => true)
+  const close = vi.fn()
+  const registration = {
+    pushManager: { getSubscription: async () => ({ endpoint: 'e', unsubscribe }) },
+    getNotifications: async () => [{ close }],
+  }
+  const clearAppBadge = vi.fn(async () => {})
+  Object.assign(navigator, {
+    clearAppBadge,
+    serviceWorker: Object.assign(new EventTarget(), { getRegistration: async () => registration, ready: registration }),
+  })
+  vi.stubGlobal('PushManager', class {})
+  vi.stubGlobal('Notification', class {})
+  await openSettings()
+  clearAppBadge.mockClear()
+  await click('Erase everything')
+  await click('Continue')
+  await click('Erase for good')
+  await waitFor(() => expect(close).toHaveBeenCalled())
+  expect(unsubscribe).toHaveBeenCalled()
+  expect(clearAppBadge).toHaveBeenCalled()
+  expect(localStorage.length).toBe(0)
+  for (const table of db.tables) expect(await table.count(), table.name).toBe(0)
+  delete (navigator as { serviceWorker?: unknown }).serviceWorker
+  delete (navigator as { clearAppBadge?: unknown }).clearAppBadge
+  vi.unstubAllGlobals()
+})
+
+it('says next to saving that anyone with the file can read it', async () => {
+  await openSettings()
+  screen.getByText('Anyone who has a backup file can read it.')
+})
+
+it.each([
+  [true, /^Your phone protects your data/],
+  [false, /^Your phone doesn’t protect your data/],
+])('says whether the phone protects the data (%s)', async (persisted, sentence) => {
+  const persist = vi.fn(async () => false)
+  Object.defineProperty(navigator, 'storage', { configurable: true, value: { persisted: async () => persisted, persist } })
+  await openSettings()
+  await screen.findByText(sentence)
+  // A tab is not asked: some browsers would put a question to the person.
+  expect(persist).not.toHaveBeenCalled()
+  delete (navigator as { storage?: unknown }).storage
+})
+
+it('asks for protection in the installed app', async () => {
+  const persist = vi.fn(async () => true)
+  Object.defineProperty(navigator, 'storage', { configurable: true, value: { persisted: async () => false, persist } })
+  Object.assign(navigator, { standalone: true })
+  await openSettings()
+  await screen.findByText(/^Your phone protects your data/)
+  expect(persist).toHaveBeenCalled()
+  delete (navigator as { storage?: unknown }).storage
+  delete (navigator as { standalone?: unknown }).standalone
+})
+
+it('offers to move to the installed app only in an iPhone browser tab', async () => {
+  const first = render(<App />)
+  await click('Year')
+  await click('Settings')
+  await screen.findByRole('heading', { name: 'Backup' })
+  expect(screen.queryByRole('heading', { name: 'Move to your Home Screen' })).toBeNull()
+  first.unmount()
+
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+  )
+  await openSettings()
+  await screen.findByRole('heading', { name: 'Move to your Home Screen' })
+  screen.getByText(/starts empty/)
+  screen.getByText(/Used the app before\?/)
+  vi.restoreAllMocks()
+})
+
+it('a tap on a reminder shows Today, even from another tab with a sheet open', async () => {
+  const worker = Object.assign(new EventTarget(), { getRegistration: async () => undefined })
+  Object.assign(navigator, { serviceWorker: worker })
+  await openSettings()
+  worker.dispatchEvent(new MessageEvent('message', { data: { type: 'OPEN_TODAY' } }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.getByRole('button', { name: 'Today' }).getAttribute('aria-current')).toBeTruthy()
+  delete (navigator as { serviceWorker?: unknown }).serviceWorker
+})
+
+it('keeps the browser bar in the colour of a forced theme', async () => {
+  document.head.insertAdjacentHTML(
+    'beforeend',
+    '<meta name="theme-color" media="(prefers-color-scheme: light)" content=""><meta name="theme-color" media="(prefers-color-scheme: dark)" content="">',
+  )
+  const colours = () => [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.getAttribute('content'))
+  await saveDevice({ theme: 'dark' })
+  render(<App />)
+  await waitFor(() => expect(colours()).toEqual([THEME_COLOR_DARK, THEME_COLOR_DARK]))
+  await saveDevice({ theme: 'system' })
+  await waitFor(() => expect(colours()).toEqual([THEME_COLOR, THEME_COLOR_DARK]))
 })
 
 it('keeps the data when the person changes their mind', async () => {

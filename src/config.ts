@@ -5,7 +5,7 @@ export const APP_NAME = '52 Challenges'
 export const APP_DESCRIPTION = 'One small challenge a week.'
 /** People, outings and private sync are built, but wait for the second release. This shows their entrances. */
 export const SECOND_RELEASE: boolean = false
-/** Page background of the light theme, as in the design guide. */
-export const THEME_COLOR = '#E9F0EC'
-/** Page background of the dark theme. */
-export const THEME_COLOR_DARK = '#0B201E'
+/** App background of the light theme (D46), `--table` in the styles. */
+export const THEME_COLOR = '#CFDDD6'
+/** App background of the dark theme. */
+export const THEME_COLOR_DARK = '#12312D'

@@ -4,6 +4,7 @@ import { countries } from '../../domain/safety'
 import type { AppState, DeviceSettings, Topic } from '../../domain/types'
 import { useNav, type SheetName } from '../../nav'
 import { eraseWithReminders } from '../../net/reminders'
+import { clearShownReminders } from '../../pwa'
 import { saveDevice, useAppState, useDevice } from '../../store'
 import { Button, ChipGroup, Field, Notice, Sheet, ToggleRow } from '../../ui'
 import { HiddenCards } from '../cards/HiddenCards'
@@ -14,7 +15,7 @@ import './settings.css'
 
 export { LoadBackup } from './Backup'
 export { PrivacySheet } from './Privacy'
-export { StorageProblemScreen } from './StorageProblem'
+export { CrashGuard, StorageProblemScreen } from './StorageProblem'
 export { SupportSheet } from './Support'
 
 const TOPICS: { topic: Topic; label: string }[] = [
@@ -47,6 +48,8 @@ function Erase() {
   async function erase() {
     try {
       const removed = await eraseWithReminders()
+      // A reminder or badge still on show would name what was just erased.
+      await clearShownReminders()
       goTo('today')
       if (!removed) toast('Erased. We couldn’t reach the reminder server: your entry there is deleted by itself.')
     } catch {
