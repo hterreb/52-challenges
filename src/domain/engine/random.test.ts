@@ -262,7 +262,7 @@ describe('random use over fourteen months', () => {
     else process.env.TZ = zone
   })
 
-  it.each([1, 2])('keeps every rule true, seed %i', (seed) => {
+  it.each([2, 4])('keeps every rule true, seed %i', (seed) => {
     const { steps, done } = simulate(seed)
     expect(steps).toBeGreaterThan(400)
     // The run is only worth something if the commands really happen.

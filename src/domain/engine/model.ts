@@ -224,14 +224,33 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
     )
   }
 
-  /** The Mondays the review covers: every open week that is over, and on Sunday this week once all its days are filled. */
-  const weeksToReview = (): LocalDate[] => {
+  /** Every open week that is over, and on Sunday this week once all its days are filled. */
+  const dueWeeks = (): LocalDate[] => {
     const isDue = (weekId: LocalDate) =>
       addDays(weekId, WEEK_DAYS) <= today ||
       (addDays(weekId, WEEK_DAYS - 1) === today &&
         rows.every((rw) => rw.weekId !== weekId || !inStack(runOf(rw), today) || progress(rw).days.every(Boolean)))
     return [...new Set(rows.map((rw) => rw.weekId))].filter((weekId) => !closed.has(weekId) && isDue(weekId))
   }
+
+  /**
+   * The review would close days that still wait for a safety answer which can be given now (D32), so it waits too.
+   * A workout check and a kept habit block no day, and during a pause nothing is asked.
+   */
+  const reviewHeld = () =>
+    dueWeeks().some((weekId) =>
+      rows.some((rw) => {
+        const run = runOf(rw)
+        const last = run.endedOn !== undefined && run.endedOn < today ? run.endedOn : today
+        return (
+          rw.weekId === weekId && asksSafety(run) &&
+          weekDays(weekId).some((date) => date <= last && !fillOf(run.id, date) && awaitsSafety(run, date))
+        )
+      }),
+    )
+
+  /** The Mondays the review covers. */
+  const weeksToReview = (): LocalDate[] => (reviewHeld() ? [] : dueWeeks())
 
   /* ---------- Rewards: only from closed weeks (D48) ---------- */
 
@@ -310,7 +329,7 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
   return {
     state, now, today, thisWeek, time: localTime(now), settings, own, runs, overruled, rows, checkIns, boons, pauses, balance, all,
     challengeOf, closed, pauseOn, runOf, stateOf, stackOn, byNewest, clash, keptOnes, progress, resultOf, missingRows, openRows, rowOn, isOpen,
-    weeksToReview, closedRows, goodWeeks, newBadges, newCardStart, goodWeeksToAdd, blocked, keptDue,
+    weeksToReview, reviewHeld, closedRows, goodWeeks, newBadges, newCardStart, goodWeeksToAdd, blocked, keptDue,
     safetyKinds, unanswered, awaitsSafety, asksSafety, afterPause,
   }
 }

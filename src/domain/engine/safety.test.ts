@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mergeStates } from '../../store/merge'
 import { parseState } from '../../store/validate'
+import type { Command } from '../types'
 import { day, Sim } from './fixtures'
 
 const health = (from: number, backOn?: number) =>
@@ -156,6 +157,45 @@ describe('the safety check after a pause (D32)', () => {
     expect(asked(other)).toEqual([run])
     other.state = mergeStates(other.state, sim.state)
     expect(asked(other)).toEqual([])
+  })
+})
+
+describe('the review while a safety answer is missing', () => {
+  /** A pause in week 1 and no answer, now the Monday of week 2. */
+  const monday = (id: string) => {
+    const { sim, run } = paused(id)
+    sim.day(8)
+    return { sim, run }
+  }
+  const close: Command = { type: 'reviewWeek', weeks: [day(1)], decisions: [] }
+
+  it.each([true, false])('waits, and comes once answered (suitable: %s)', (suitable) => {
+    const { sim, run } = monday('fast')
+    expect(sim.view().review).toBeUndefined()
+    expect(asked(sim)).toEqual([run])
+    sim.no(close, 'needsSafetyCheck')
+    sim.ok(answer(run, suitable))
+    expect(sim.view().review!.weeks).toEqual([day(1)])
+    sim.review()
+  })
+
+  it('does not wait for a workout check, which only advises', () => {
+    const { sim, run } = monday('gym')
+    expect(asked(sim)).toEqual([run])
+    expect(sim.view().review!.weeks).toEqual([day(1)])
+  })
+
+  it('does not wait during another pause, when nothing is asked', () => {
+    const { sim } = paused('fast')
+    sim.day(7).ok(health(8, 10))
+    expect(sim.day(8).view().review!.weeks).toEqual([day(1)])
+  })
+
+  it('does not wait when no blocked day is empty', () => {
+    const sim = new Sim()
+    sim.take('fast')
+    sim.day(5).ok(health(5, 8))
+    expect(sim.day(8).view().review!.weeks).toEqual([day(1)])
   })
 })
 
