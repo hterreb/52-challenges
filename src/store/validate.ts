@@ -1,5 +1,5 @@
 import type {
-  Amount, AppState, Badge, BadgeKind, BoonEntry, CheckIn, Cue, KeptCheck, Outing, OwnChallenge, Pause, Person,
+  Amount, AppState, Badge, BadgeKind, BoonEntry, CheckIn, Clearance, Cue, KeptCheck, Outing, OwnChallenge, Pause, Person,
   Run, RunWeek, Settings, Synced, TableName, Topic, Week,
 } from '../domain/types'
 import { mondayOf } from '../domain/engine/dates'
@@ -168,6 +168,7 @@ const checks: { [K in Exclude<TableName, 'settings'>]: Check<AppState[K][number]
   pauses: object<Pause>({ ...record, kind: oneOf('holiday', 'health'), from: date, backOn: optional(date) }),
   badges: object<Badge>({ ...record, id: badgeKind, earnedOn: date }),
   keptChecks: object<KeptCheck>({ ...record, runId: id, date, stillDoing: bool }),
+  clearances: object<Clearance>({ ...record, runId: id, pauseId: id }),
   people: object<Person>({ ...record, name: short, kind: oneOf('friend', 'relative', 'other'), phone: optional(short) }),
   outings: object<Outing>({ ...record, what: short, date, time: optional(time), withWhom: optional(short) }),
 }
@@ -227,6 +228,9 @@ function checkReferences(state: AppState) {
   }
   for (const row of live(state.keptChecks)) {
     ensure(runs.has(row.runId) && row.id === `${row.runId}:${mondayOf(row.date)}`, 'kept check')
+  }
+  for (const row of live(state.clearances)) {
+    ensure(runs.has(row.runId) && pauses.has(row.pauseId) && row.id === `${row.runId}:${row.pauseId}`, 'clearance')
   }
   for (const row of live(state.boons)) {
     ensure((!row.runId || runs.has(row.runId)) && (!row.pauseId || pauses.has(row.pauseId)), 'boon')

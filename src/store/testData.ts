@@ -5,7 +5,7 @@ export const emptyState = (): AppState => ({
   settings: {
     id: 'settings', updatedAt: 1, adult: false, country: 'other', hiddenTopics: [], hiddenChallenges: [], eveningTime: '18:00',
   },
-  own: [], runs: [], weeks: [], runWeeks: [], checkIns: [], boons: [], pauses: [], badges: [], keptChecks: [], people: [], outings: [],
+  own: [], runs: [], weeks: [], runWeeks: [], checkIns: [], boons: [], pauses: [], badges: [], keptChecks: [], clearances: [], people: [], outings: [],
 })
 
 const amount = { text: '20 minutes', activeDays: 4 as const, target: 20, unit: 'minutes' }
@@ -36,6 +36,7 @@ export const fullState = (): AppState => ({
   pauses: [{ id: 'p1', updatedAt: 7, kind: 'holiday', from: '2027-01-12', backOn: '2027-01-19' }],
   badges: [{ id: 'firstOwn', updatedAt: 5, earnedOn: '2027-01-04' }],
   keptChecks: [{ id: 'r1:2027-01-11', updatedAt: 5, runId: 'r1', date: '2027-01-11', stillDoing: true }],
+  clearances: [{ id: 'r1:p1', updatedAt: 5, runId: 'r1', pauseId: 'p1' }],
   people: [
     { id: 'h1', updatedAt: 5, name: 'Sam', kind: 'friend', phone: '000' },
     { id: 'h2', updatedAt: 8, deleted: true } as never,
@@ -74,7 +75,7 @@ export const fakeEngine: Engine = {
   apply: (state) => state,
   todayView: (state, at) => ({
     mode: state.settings.adult ? 'choose' : 'setup', date: at.toDateString(), weekIndex: 0, dayOfWeek: 1, newCardStartsOn: '2027-01-04', cards: [],
-    boons: state.boons.reduce((sum, entry) => sum + entry.amount, 0), canAddCard: false, keptDue: [], suggestLightAfterPause: false,
+    boons: state.boons.reduce((sum, entry) => sum + entry.amount, 0), canAddCard: false, keptDue: [], askSafety: [], suggestLightAfterPause: false,
   }),
   yearView: (_state, _at, year = 1) => ({ cells: [], details: [], position: 1, year, challenges: [], badges: [] }),
   boonsView: (state) => ({ balance: state.boons.reduce((sum, e) => sum + e.amount, 0), max: 4, coverable: [], longestHoliday: 0 }),

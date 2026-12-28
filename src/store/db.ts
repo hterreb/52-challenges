@@ -7,14 +7,14 @@ import { now } from './clock'
 
 const tableNames: Record<TableName, true> = {
   settings: true, own: true, runs: true, weeks: true, runWeeks: true, checkIns: true,
-  boons: true, pauses: true, badges: true, keptChecks: true, people: true, outings: true,
+  boons: true, pauses: true, badges: true, keptChecks: true, clearances: true, people: true, outings: true,
 }
 
 /** The synced tables. `device` is not one of them. */
 export const TABLES = Object.keys(tableNames) as TableName[]
 
 export const db = new Dexie('fifty-two')
-db.version(1).stores(Object.fromEntries([...TABLES, 'device'].map((name) => [name, 'id'])))
+db.version(2).stores(Object.fromEntries([...TABLES, 'device'].map((name) => [name, 'id'])))
 
 /** Everything, tombstones included. For backup and sync. */
 export function loadStored(): Promise<AppState> {

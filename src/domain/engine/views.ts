@@ -3,7 +3,7 @@ import type {
   BoonsView, CardView, Challenge, DayAction, Pip, ReviewItem, ReviewView, ReviewWeek, Run, RunWeek, TodayView, YearCell,
   YearDetail, YearView,
 } from '../types'
-import { addDays, daysBetween, localDate, mondayOf, weekDays } from './dates'
+import { addDays, daysBetween, localDate, weekDays } from './dates'
 import {
   MAX_ACTIVE, MAX_BOONS, STEADY_WEEKS, WEEK_DAYS,
   amountFor, corner, coverLimit, live, stage, type Model, type Progress,
@@ -19,6 +19,15 @@ export function canCover(m: Model, row: RunWeek, p: Progress) {
     m.challengeOf(run.challengeId)!.boonCover && p.spare === 0 && p.covered < coverLimit(row.amount.activeDays) && m.balance > 0 &&
     (run.endedOn === undefined || run.endedOn >= addDays(row.weekId, WEEK_DAYS - 1))
   )
+}
+
+/**
+ * A switch to light during a week costs its boon (D4, D33). Not after a pause that was over by Monday while the card has
+ * nothing checked in yet: then it counts from this Monday (D52).
+ */
+export function lightCostsBoon(m: Model, row: RunWeek) {
+  const { done, rest, covered } = m.progress(row)
+  return done + rest + covered > 0 || !m.afterPause(WEEK_DAYS).some((p) => p.backOn! <= row.weekId)
 }
 
 /** The past days of these weeks that something can still be done about (D47). */
@@ -59,6 +68,8 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
     return date < m.today ? 'missed' : toFill && i === todayIndex ? 'today' : 'open'
   })
 
+  const waitsForSafety = m.awaitsSafety(run, m.today)
+  const lightNow = todayIndex >= 0 && row !== undefined && row.level !== 'light' && !m.closed.has(weekId)
   const mark = corner(m.stateOf(run), good)
   const name =
     challenge.title.toLowerCase().includes(amount.text.toLowerCase()) || amount.text === 'None'
@@ -71,6 +82,8 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
       ? ''
       : m.pauseOn(m.today)
         ? ' Paused.'
+        : waitsForSafety
+          ? ' Waits for the safety question.'
         : todayCheckIn
           ? todayCheckIn.rest ? ` Today is a ${off}.` : ' Today is done.'
           : canCheckIn
@@ -101,16 +114,19 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
     leaving: run.state !== 'active' && m.stateOf(run) === 'active' ? run.state : undefined,
     nextLevel: run.level,
     nextAmount: amountFor(challenge, run),
-    lightNow: todayIndex >= 0 && row !== undefined && row.level !== 'light' && !m.closed.has(weekId),
+    lightNow,
+    lightCostsBoon: lightNow && lightCostsBoon(m, row!),
+    waitsForSafety,
     journal: m.checkIns
       .filter((c) => c.runId === run.id && (c.text || c.person))
       .sort((a, b) => b.date.localeCompare(a.date))
       .map(({ date, text, person }) => ({ date, text, person })),
     opensAt,
     pastDays: pastDays(m, m.openRows(run.id)),
-    // D19: the first three days of the week that are not paused.
+    // D19: the first three days of the week that are not paused, and the first three after a pause.
     showSafetyReminder:
-      challenge.safety === 'alcohol' && row !== undefined && days.filter((d) => !m.pauseOn(d)).slice(0, 3).includes(m.today),
+      row !== undefined && m.safetyKinds(run).includes('alcohol') &&
+      (days.filter((d) => !m.pauseOn(d)).slice(0, 3).includes(m.today) || (!m.pauseOn(m.today) && m.afterPause(3).length > 0)),
     label:
       `${mark === 'K' ? 'Kept' : `Week ${mark}`}. ${name}. ${count} of ${needed} ${needed === 1 ? 'day' : 'days'} done.` +
       `${restLeft ? ` ${restLeft} ${restLeft === 1 ? off : offs} left.` : ''}${todayText}`,
@@ -228,9 +244,11 @@ export function todayView(m: Model): TodayView {
           .filter(m.keptDue)
           .sort(m.byNewest)
           .map((run) => ({ runId: run.id, title: m.challengeOf(run.challengeId)!.title })),
-    suggestLightAfterPause:
-      !pause &&
-      m.pauses.some((p) => p.backOn !== undefined && p.backOn > p.from && p.backOn <= today && mondayOf(p.backOn) === thisWeek),
+    askSafety: [...m.runs]
+      .filter(m.asksSafety)
+      .sort(m.byNewest)
+      .map((run) => ({ runId: run.id, challenge: m.challengeOf(run.challengeId)!, kinds: m.safetyKinds(run) })),
+    suggestLightAfterPause: !pause && m.afterPause(WEEK_DAYS).length > 0,
   }
 }
 

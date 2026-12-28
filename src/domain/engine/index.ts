@@ -27,7 +27,7 @@ function apply(state: AppState, changes: Change[]): AppState {
 }
 
 export function createEngine({ library, screenOwn }: EngineParts): Engine {
-  const model = (state: AppState, now: Date) => read(state, library, now)
+  const model = (state: AppState, now: Date) => read(state, library, screenOwn, now)
   return {
     initialState: () => ({
       // updatedAt 0: a fresh install never overwrites real settings in a merge.
@@ -36,7 +36,7 @@ export function createEngine({ library, screenOwn }: EngineParts): Engine {
         hiddenTopics: [], hiddenChallenges: [], eveningTime: '18:00',
       },
       own: [], runs: [], weeks: [], runWeeks: [], checkIns: [], boons: [],
-      pauses: [], badges: [], keptChecks: [], people: [], outings: [],
+      pauses: [], badges: [], keptChecks: [], clearances: [], people: [], outings: [],
     }),
     reduce: (state, command, now) =>
       reduce({ screenOwn, apply, read: (s) => model(s, now) }, state, command, now),

@@ -183,6 +183,15 @@ export interface KeptCheck extends Synced {
   stillDoing: boolean
 }
 
+/**
+ * A running card was asked its safety check again after a pause and may go on (D32). id is `${runId}:${pauseId}`.
+ * Which check it was and what was answered is never stored.
+ */
+export interface Clearance extends Synced {
+  runId: string
+  pauseId: string
+}
+
 export interface Person extends Synced {
   name: string
   kind: 'friend' | 'relative' | 'other'
@@ -207,6 +216,7 @@ export interface AppState {
   pauses: Pause[]
   badges: Badge[]
   keptChecks: KeptCheck[]
+  clearances: Clearance[]
   people: Person[]
   outings: Outing[]
 }
@@ -278,6 +288,8 @@ export type Command =
    */
   | { type: 'reviewWeek'; weeks: LocalDate[]; decisions: ReviewDecision[] }
   | { type: 'keptCheck'; runId: string; stillDoing: boolean }
+  /** The safety check asked again after a pause (D32). Not suitable: the card stops and its challenge is hidden. */
+  | { type: 'answerSafety'; runId: string; suitable: boolean }
   | { type: 'startPause'; kind: 'holiday' | 'health'; from: LocalDate; backOn?: LocalDate }
   | { type: 'endPause' }
   | { type: 'updateSettings'; patch: Partial<Pick<Settings, 'country' | 'hiddenTopics' | 'eveningTime'>> }
@@ -350,6 +362,10 @@ export interface CardView {
   nextAmount: Amount
   /** Switching to light now changes this week, which then earns no boon (D4). */
   lightNow: boolean
+  /** That switch costs this week's boon (D33). False after a pause while nothing is checked in yet (D52). */
+  lightCostsBoon: boolean
+  /** Days after a pause cannot be checked in until the safety question is answered (D32). */
+  waitsForSafety: boolean
   /** Check-ins of this run that hold words or a name, newest first. */
   journal: { date: LocalDate; text?: string; person?: string }[]
   /** Set when the check-in opens later today. */
@@ -406,6 +422,14 @@ export interface PauseView {
   day: number
 }
 
+/** A safety check that has to be answered again (D32). */
+export interface SafetyAsk {
+  runId: string
+  challenge: Challenge
+  /** The checks to show, one after the other. An own amount can bring one of its own (D8). */
+  kinds: SafetyKind[]
+}
+
 export interface TodayView {
   /**
    * setup: not set up yet. choose: no card. waiting: the cards start on a later Monday.
@@ -433,7 +457,9 @@ export interface TodayView {
   goodWeeksToAdd?: number
   /** Kept habits whose weekly check is due, with or without a running week (D21). */
   keptDue: { runId: string; title: string }[]
-  /** The first week after a pause suggests the light version. */
+  /** Open safety questions, newest card first. */
+  askSafety: SafetyAsk[]
+  /** The first seven days after a pause suggest the light version. */
   suggestLightAfterPause: boolean
 }
 

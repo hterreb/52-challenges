@@ -41,6 +41,8 @@ export function cardView({ runId = 'a', suit = 'body', title = 'Walk 20 minutes'
     nextLevel: 'standard',
     nextAmount: amount,
     lightNow: true,
+    lightCostsBoon: true,
+    waitsForSafety: false,
     journal: [],
     showSafetyReminder: false,
     label: `Week ${corner}. ${title}. ${count} of ${needed} days done.`,
