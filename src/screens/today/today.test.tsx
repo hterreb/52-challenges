@@ -460,6 +460,30 @@ describe('safety', () => {
 
   it('names the card that made room until “OK” is pressed (D54, D55)', async () => {
     const walk = await take('lib:walk')
+    await ok({ type: 'planCard', week: date(8), challengeId: 'lib:alcohol' })
+    for (let d = 1; d <= 7; d++) {
+      at(d)
+      await ok({ type: 'checkIn', runId: walk, date: date(d) })
+    }
+    await ok({ type: 'reviewWeek', weeks: [date(1)], decisions: [{ runId: walk, next: 'finish' }] })
+    // Its safety question had no answer, so another card started.
+    at(8)
+    const first = render(<App />)
+    // The question for its new week comes first.
+    expect((await button('Answer the safety question')).closest('.ui-notice')?.textContent).toContain('No alcohol')
+    await press('Answer the safety question')
+    await press('None of these')
+    await says(/^No alcohol moves to Monday/)
+    await press('OK')
+    expect(screen.queryByText(/moves to Monday/)).toBeNull()
+    first.unmount()
+    render(<App />)
+    await button('Card details')
+    expect(screen.queryByText(/moves to Monday/)).toBeNull()
+  })
+
+  it('does not say again what the review said about it', async () => {
+    const walk = await take('lib:walk')
     await ok({ type: 'planCard', week: date(8), challengeId: 'lib:read' })
     for (let d = 1; d <= 7; d++) {
       at(d)
@@ -467,11 +491,6 @@ describe('safety', () => {
     }
     await ok({ type: 'reviewWeek', weeks: [date(1)], decisions: [{ runId: walk, next: 'keepGoing' }] })
     at(8)
-    const first = render(<App />)
-    await says(/^Read.* moves to Monday/)
-    await press('OK')
-    expect(screen.queryByText(/moves to Monday/)).toBeNull()
-    first.unmount()
     render(<App />)
     await button('Done for today')
     expect(screen.queryByText(/moves to Monday/)).toBeNull()
