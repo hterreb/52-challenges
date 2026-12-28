@@ -121,6 +121,8 @@ export function WeekPips({ card, pips }: { card: Pick<CardView, 'challenge'>; pi
 export function CardStrip({ card, onCheck, onSelect }: { card: CardView; onCheck?: () => void; onSelect?: () => void }) {
   const stamp = useStamp(card.runId, card.pips)
   const off = card.doneToday ? !card.canUndo : !card.canCheckIn
+  // The amount alone, so that it fits. The title says “None” already.
+  const note = card.opensAt ? `From ${card.opensAt}` : card.amount.text !== 'None' && card.amount.text
   const info = (
     <>
       <Corner card={card} />
@@ -131,7 +133,7 @@ export function CardStrip({ card, onCheck, onSelect }: { card: CardView; onCheck
             <PipShape key={`${i}${pip}`} card={card} pip={pip} stamp={stamp === i} />
           ))}
         </span>
-        <span className="ui-card-goal">{card.opensAt ? `From ${card.opensAt}` : amountLine(card)}</span>
+        {note && <span className="ui-card-goal">{note}</span>}
       </span>
     </>
   )

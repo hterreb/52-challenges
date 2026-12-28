@@ -46,9 +46,7 @@ describe('Card', () => {
     ['Two this week', 2, false, 'Two this week, 5 days off'],
   ] as const)('writes “%s” under the title, on %i days (D50)', (text, needed, workout, goal) => {
     const card = cardView()
-    const { container, rerender } = render(<Card card={{ ...card, needed, amount: { text, activeDays: needed }, challenge: { ...card.challenge, workout } }} />)
-    expect(container.querySelector('.ui-card-goal')!.textContent).toBe(goal)
-    rerender(<CardStrip card={{ ...card, needed, amount: { text, activeDays: needed }, challenge: { ...card.challenge, workout } }} />)
+    const { container } = render(<Card card={{ ...card, needed, amount: { text, activeDays: needed }, challenge: { ...card.challenge, workout } }} />)
     expect(container.querySelector('.ui-card-goal')!.textContent).toBe(goal)
   })
 
@@ -108,6 +106,14 @@ describe('CardStrip', () => {
     const check = screen.getByRole<HTMLButtonElement>('button', { name })
     expect(check.getAttribute('aria-pressed')).toBe('true')
     expect(check.disabled).toBe(false)
+  })
+
+  it('shows the amount, unless the title says it', () => {
+    const card = cardView()
+    const { container, rerender } = render(<CardStrip card={card} />)
+    expect(container.querySelector('.ui-card-goal')!.textContent).toBe('20 minutes')
+    rerender(<CardStrip card={{ ...card, amount: { text: 'None', activeDays: 7 } }} />)
+    expect(container.querySelector('.ui-card-goal')).toBeNull()
   })
 
   it('is off before the evening, and says when it opens', () => {
