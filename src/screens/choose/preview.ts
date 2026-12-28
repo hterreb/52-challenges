@@ -1,12 +1,13 @@
-import type { Amount, CardView, Challenge } from '../../domain/types'
+import type { Amount, CardView, Challenge, Cue } from '../../domain/types'
 
 /** A card that has not started, drawn like a real one. */
-export function preview(challenge: Challenge, amount: Amount): CardView {
+export function preview(challenge: Challenge, amount: Amount, cue?: Cue): CardView {
   return {
     runId: challenge.id,
     challenge,
     level: 'standard',
     amount,
+    cue,
     corner: 1,
     goodWeeks: 0,
     stage: 'new',

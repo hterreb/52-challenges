@@ -4,20 +4,12 @@ import { engine } from '../../domain/engine'
 import type { Amount, Challenge, Cue, Level, OwnAmount, Refusal } from '../../domain/types'
 import { dispatch, loadState, now } from '../../store'
 import { Button, ChoiceGroup, ChoiceRow, Field, NumberStepper } from '../../ui'
-import { DETAIL_LABELS } from '../cards/text'
-import { CuePicker, emptyCue, toCue, type CueDraft } from './CuePicker'
+import { amountText, DETAIL_LABELS } from '../cards/text'
+import { CuePicker, draftOf, toCue, type CueDraft } from './CuePicker'
 import { longDate, Refused, refusalSentence } from './text'
 import type { Plan } from './usePlan'
 
 const NUMBERS = ['atLeast', 'atMost', 'timer']
-
-export const daysText = ({ activeDays }: Amount) =>
-  activeDays === 7 ? 'every day' : `${activeDays} ${activeDays === 1 ? 'day' : 'days'} a week`
-
-function hint(amount: Amount) {
-  // “Two this week” already says how many days.
-  return amount.activeDays === 7 || amount.text.endsWith('this week') ? amount.text : `${amount.text}, ${daysText(amount)}`
-}
 
 interface Props {
   plan: Plan
@@ -87,8 +79,8 @@ export function AmountStep({ plan, week, challenge, initialCue, onBack, onDone }
     <>
       <p className="ui-quiet">{`Week ${plan.weekNo(week)}, from ${longDate(week)}`}</p>
       <ChoiceGroup legend="How much?" hideLegend>
-        <ChoiceRow name={radios} label="Standard" hint={hint(standard)} checked={level === 'standard'} onChange={() => setLevel('standard')} />
-        <ChoiceRow name={radios} label="Light" hint={hint(light)} checked={level === 'light'} onChange={() => setLevel('light')} />
+        <ChoiceRow name={radios} label="Standard" hint={amountText(standard)} checked={level === 'standard'} onChange={() => setLevel('standard')} />
+        <ChoiceRow name={radios} label="Light" hint={amountText(light)} checked={level === 'light'} onChange={() => setLevel('light')} />
         <ChoiceRow
           name={radios}
           label={counted ? 'Your own number' : 'Your own amount'}
@@ -106,12 +98,13 @@ export function AmountStep({ plan, week, challenge, initialCue, onBack, onDone }
       {cued && (
         <>
           {set?.cue && !cue && <p className="ui-quiet">{`Your cue: ${set.cue.text}.`}</p>}
-          <CuePicker value={cue ?? emptyCue} onChange={setCue} />
+          <CuePicker value={cue ?? draftOf(set?.cue)} onChange={setCue} />
         </>
       )}
       {amount.asks && (
         <Field
-          label={DETAIL_LABELS[amount.asks]}
+          label={amount.asks === 'time' ? 'What time is your bedtime?' : DETAIL_LABELS[amount.asks]}
+          type={amount.asks === 'time' ? 'time' : 'text'}
           hint="You can add this later. Only you see it, and it stays on your phone."
           value={detail}
           maxLength={100}

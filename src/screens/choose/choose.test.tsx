@@ -206,7 +206,7 @@ describe('planning a card', () => {
   it('offers no more than four days for an own workout (D30)', async () => {
     show(<OwnSheet />)
     fireEvent.change(await screen.findByLabelText('What will you do, or go without?'), { target: { value: 'Gym workout' } })
-    expect(await screen.findByText('A workout card has four active days at most.')).toBeTruthy()
+    expect(await screen.findByText('The other days are days off. Workouts: four at most.')).toBeTruthy()
     expect(screen.queryByRole('radio', { name: '5' })).toBeNull()
   })
 

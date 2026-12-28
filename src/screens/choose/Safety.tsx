@@ -1,20 +1,10 @@
 /** The safety check and what follows it. The answer is passed on as a callback and kept nowhere. */
-import { useCallback, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { emergencyNumber, safetyChecks } from '../../domain/safety'
 import type { SafetyKind, Suit } from '../../domain/types'
 import { useNav } from '../../nav'
 import { Button, SuitIcon } from '../../ui'
-import { Support } from './text'
-
-/** A new step is read out from its top. */
-function Step({ children }: { children: ReactNode }) {
-  const focus = useCallback((el: HTMLDivElement | null) => el?.focus(), [])
-  return (
-    <div className="ch-step" ref={focus} tabIndex={-1}>
-      {children}
-    </div>
-  )
-}
+import { Step, Support } from './text'
 
 interface CheckProps {
   kind: SafetyKind
