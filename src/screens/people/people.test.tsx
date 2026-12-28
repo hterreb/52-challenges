@@ -130,21 +130,21 @@ describe('outings', () => {
     await user.clear(screen.getByLabelText('Date'))
     await user.click(await button('Save'))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Choose a date.'))
-    await user.type(screen.getByLabelText('Date'), '2999-01-09')
+    await user.type(screen.getByLabelText('Date'), '2099-01-09')
     await user.type(screen.getByLabelText('With whom (optional)'), 'Sam')
     await user.click(await button('Save'))
     await gone('What')
 
     const coming = await screen.findByRole('region', { name: 'Coming up' })
-    expect(coming.textContent).toContain('January 2999')
+    expect(coming.textContent).toContain('January 2099')
     await user.click(await button('Add to calendar, Cinema'))
     expect(click).toHaveBeenCalled()
-    expect(await saved!.text()).toContain('DTSTART;VALUE=DATE:29990109')
+    expect(await saved!.text()).toContain('DTSTART;VALUE=DATE:20990109')
     expect(await screen.findByText(/Calendar file saved/)).toBeTruthy()
 
     await user.click(await button('Edit Cinema'))
     await user.clear(await screen.findByLabelText('Date'))
-    await user.type(screen.getByLabelText('Date'), '2000-01-09')
+    await user.type(screen.getByLabelText('Date'), '2026-01-09')
     await user.click(await button('Save'))
     expect(await screen.findByRole('region', { name: 'Past' })).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Coming up' })).toBeNull()
@@ -158,7 +158,7 @@ describe('outings', () => {
   })
 
   it('uses the share sheet when it takes files, and downloads if sharing fails', async () => {
-    await dispatch({ type: 'saveOuting', outing: { what: 'Cinema', date: '2999-01-09' } })
+    await dispatch({ type: 'saveOuting', outing: { what: 'Cinema', date: '2099-01-09' } })
     const share = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { share, canShare: () => true })
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x')
@@ -166,7 +166,7 @@ describe('outings', () => {
     const user = await openSheet('outings')
 
     await user.click(await button('Add to calendar, Cinema'))
-    expect(share.mock.calls[0]![0].files[0].name).toBe('outing-2999-01-09.ics')
+    expect(share.mock.calls[0]![0].files[0].name).toBe('outing-2099-01-09.ics')
     share.mockRejectedValueOnce(new DOMException('', 'AbortError'))
     await user.click(await button('Add to calendar, Cinema'))
     expect(click).not.toHaveBeenCalled()
@@ -185,7 +185,7 @@ describe('outings', () => {
       </NavProvider>,
     )
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Open the outing planner' })).toHaveLength(2))
-    await act(() => dispatch({ type: 'saveOuting', outing: { what: 'Cinema', date: '2999-01-09', time: '19:00' } }))
+    await act(() => dispatch({ type: 'saveOuting', outing: { what: 'Cinema', date: '2099-01-09', time: '19:00' } }))
     await waitFor(() => expect(screen.getAllByText('Next outing: Cinema')).toHaveLength(2))
   })
 })

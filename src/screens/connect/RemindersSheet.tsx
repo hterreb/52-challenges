@@ -4,7 +4,7 @@ import { localDate } from '../../domain/engine/dates'
 import { inStack } from '../../domain/engine/model'
 import type { Run } from '../../domain/types'
 import { useNav } from '../../nav'
-import { isPaused, reminderTimes, setShowNames, turnRemindersOff, turnRemindersOn, type TurnOnResult } from '../../net/reminders'
+import { isPaused, quietUntil, reminderTimes, setShowNames, turnRemindersOff, turnRemindersOn, type TurnOnResult } from '../../net/reminders'
 import { pushSupport } from '../../pwa'
 import { dispatch, useAppState, useDevice, useNow } from '../../store'
 import { Button, CheckRow, Field, Sheet } from '../../ui'
@@ -99,7 +99,9 @@ export function RemindersSheet({ offer }: { offer?: boolean }) {
         {!reminders.on
           ? 'Reminders are off.'
           : paused
-            ? 'Paused. No reminders until you are back.'
+            ? quietUntil(state, at) === false
+              ? 'Paused. Reminders start again once you open the app after your pause.'
+              : 'Paused. No reminders until you are back.'
             : times.length
               ? `Reminders are on, at ${times.join(', ')}.`
               : 'Reminders are on. There’s no running card to remind you of.'}

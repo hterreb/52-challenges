@@ -3,7 +3,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import worker from './index'
 import type { Env } from './http'
-import { call, ctx, ORIGIN } from './test-env'
+import { scrubEvent } from './sentry'
+import { call, ctx, NO_LIMITS, ORIGIN } from './test-env'
 
 const DSN = 'https://public@o1.ingest.de.sentry.io/2'
 const sent: { url: string; headers: Headers; body: string }[] = []
@@ -29,9 +30,24 @@ const broken = () => {
   throw new TypeError('secret-push-address')
 }
 const env = (extra: Partial<Env> = {}) =>
-  ({ DB: { prepare: broken }, RATE_LIMIT: { limit: async () => ({ success: true }) }, SENTRY_DSN: DSN, ...extra }) as unknown as Env
+  ({ DB: { prepare: broken }, ...NO_LIMITS, SENTRY_DSN: DSN, ...extra }) as unknown as Env
 
 const events = () => sent.flatMap((s) => s.body.split('\n').map((l) => JSON.parse(l))).filter((l) => l.exception)
+
+// First in this file: the SDK wraps the `fetch` that it finds at the first request, and later tests put in a new one.
+it('sends push services no trace headers', async () => {
+  const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign'])) as CryptoKeyPair
+  const { d } = (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey
+  const row = { id: 'a', endpoint: 'https://fcm.googleapis.com/fcm/send/a', times: '["08:00"]', time_zone: 'UTC', next_send: 0, retry_slot: null }
+  const statement = { bind: () => statement, all: async () => ({ results: [row] }), run: async () => ({ meta: { changes: 1 } }) }
+  const vapid = {
+    VAPID_PUBLIC_KEY: Buffer.from((await crypto.subtle.exportKey('raw', pair.publicKey)) as ArrayBuffer).toString('base64url'),
+    VAPID_PRIVATE_KEY: d, VAPID_SUBJECT: 'mailto:ops@example.com',
+  }
+  await worker.scheduled({ scheduledTime: 0, cron: '* * * * *' } as ScheduledController, env({ DB: { prepare: () => statement } as never, ...vapid }), ctx)
+  const [push] = sent.filter((s) => s.url === row.endpoint)
+  expect([...push.headers.keys()].sort()).toEqual(['authorization', 'ttl', 'urgency'])
+})
 
 it('reports a fault with the API area only: no message, ID, query, header or address', async () => {
   const request = new Request(`${ORIGIN}/api/reminders/private-id-123?q=secret-query`, {
@@ -47,6 +63,7 @@ it('reports a fault with the API area only: no message, ID, query, header or add
   expect(events()[0].exception.values[0].type).toBe('TypeError')
   expect(events()[0].sdk.settings).toEqual({ infer_ip: 'never' })
   expect(sent.map((s) => s.body).join()).not.toMatch(/secret|private-id|1\.2\.3\.4/)
+  expect(Object.fromEntries(sent[0].headers)).toMatchObject({ 'cf-connecting-ip': '0.0.0.0', 'x-forwarded-for': '0.0.0.0' })
 })
 
 it('reports a fault of the cron job', async () => {
@@ -68,7 +85,7 @@ it('does not report expected answers', async () => {
 })
 
 const event = {
-  event_id: 'abc',
+  event_id: '0123456789abcdef0123456789abcdef',
   message: 'secret-message',
   user: { ip_address: '1.2.3.4' },
   request: { url: 'https://app.example/?secret', headers: { 'User-Agent': 'Browser/1', Cookie: 'secret' } },
@@ -93,6 +110,25 @@ it('passes a report of the app on to our own project, with nothing about the cli
   expect(body).toContain('Browser/1')
 })
 
+it('takes only the form of our own version, and sets the environment itself', async () => {
+  const send = async (extra: object) => {
+    sent.length = 0
+    expect((await report(envelope(undefined, undefined, { ...event, ...extra }))).status).toBe(200)
+    return events()[0]
+  }
+  expect(await send({ release: '2026.12.28-6db72ee', environment: 'staging' })).toMatchObject({ release: '2026.12.28-6db72ee', environment: 'production' })
+  expect(await send({ release: 'visit-evil.example' })).not.toHaveProperty('release')
+  const frame = (filename: string) => ({ exception: { values: [{ type: 'Error', stacktrace: { frames: [{ filename }] } }] } })
+  expect((await send(frame(`${ORIGIN}/assets/a.js`))).exception.values[0].stacktrace.frames).toHaveLength(1)
+  expect((await send(frame('https://evil.example/assets/a.js'))).exception.values[0].stacktrace.frames).toEqual([])
+})
+
+it('keeps places in the Worker’s own file, and no line of the message that looks like one', () => {
+  const frames = [{ filename: 'index.js' }, { filename: 'file:///index.js' }, { filename: 'home with Anna' }, { filename: 'cardiology, 3 pm' }]
+  const safe = scrubEvent({ type: undefined, exception: { values: [{ type: 'Error', stacktrace: { frames } }] } })
+  expect(safe.exception!.values![0].stacktrace!.frames!.map((f) => f.filename)).toEqual(['index.js', 'file:///index.js'])
+})
+
 it('accepts nothing else', async () => {
   const refused = [
     envelope({ dsn: 'https://public@o1.ingest.de.sentry.io/3' }),
@@ -106,7 +142,7 @@ it('accepts nothing else', async () => {
   for (const body of refused) expect((await report(body)).status).toBe(400)
   expect((await report('x'.repeat(65 * 1024))).status).toBe(413)
   expect((await report(envelope(), { origin: 'https://other.example' })).status).toBe(403)
-  expect((await report(envelope(), {}, env({ RATE_LIMIT: { limit: async () => ({ success: false }) } }))).status).toBe(429)
+  expect((await report(envelope(), {}, env({ REPORT_LIMIT: { limit: async () => ({ success: false }) } }))).status).toBe(429)
   expect((await report(envelope(), {}, env({ SENTRY_DSN: '' }))).status).toBe(503)
   expect(sent).toEqual([])
 })

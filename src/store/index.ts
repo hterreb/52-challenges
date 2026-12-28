@@ -28,11 +28,12 @@ function setProblem(next: StorageProblem | undefined) {
   listeners.forEach((listener) => listener())
 }
 
-function noteProblem(error: unknown) {
-  // Other errors are bugs, not storage trouble.
-  if (!(error instanceof Dexie.DexieError || error instanceof DOMException)) return
+/** False if it is no storage trouble but a bug. */
+function noteProblem(error: unknown): boolean {
+  if (!(error instanceof Dexie.DexieError || error instanceof DOMException)) return false
   const { name, inner } = error as { name: string; inner?: { name?: string } }
   setProblem(`${name} ${inner?.name}`.includes('Quota') ? 'full' : 'blocked')
+  return true
 }
 
 /** Every write goes through here. It rejects if nothing was saved. */
@@ -144,7 +145,7 @@ async function reading<T>(read: () => Promise<T>): Promise<T | undefined> {
   try {
     return await read()
   } catch (error) {
-    noteProblem(error)
+    if (!noteProblem(error)) throw error
     return undefined
   }
 }
@@ -156,6 +157,8 @@ async function reading<T>(read: () => Promise<T>): Promise<T | undefined> {
 let query: Subscription | undefined
 /** Everything that is stored, tombstones included, and the state that screens see. Missing until it is read. */
 let latest: { stored: AppState; state: AppState } | undefined
+/** What the engine threw at this data. Screens throw it again, so that the crash screen shows instead of an empty page. */
+let fault: { error: unknown } | undefined
 const readers = new Set<() => void>()
 
 function follow(reader: () => void): () => void {
@@ -165,15 +168,23 @@ function follow(reader: () => void): () => void {
       const stored = await store.loadStored()
       return { stored, state: store.currentState(stored) }
     }),
-  ).subscribe((next) => {
-    latest = next
-    readers.forEach((each) => each())
-  })
+  ).subscribe(
+    (next) => {
+      latest = next
+      fault = undefined
+      readers.forEach((each) => each())
+    },
+    (error) => {
+      latest = undefined
+      fault = { error }
+      readers.forEach((each) => each())
+    },
+  )
   return () => {
     readers.delete(reader)
     if (readers.size) return
     query?.unsubscribe()
-    query = latest = undefined
+    query = latest = fault = undefined
   }
 }
 
@@ -215,7 +226,10 @@ export function useNow(): Date {
 
 /** `undefined` while loading, and if storage cannot be read. */
 export function useAppState(): AppState | undefined {
-  return useSyncExternalStore(follow, () => latest?.state)
+  return useSyncExternalStore(follow, () => {
+    if (fault) throw fault.error
+    return latest?.state
+  })
 }
 
 export function useDevice(): DeviceSettings | undefined {

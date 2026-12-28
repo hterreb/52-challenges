@@ -1,12 +1,12 @@
 /**
  * Reminders (D12, D41): the server gets a push address, up to three times, a time zone and a date
- * before which it stays quiet. It never learns why.
+ * before which it stays quiet. It never learns why, and gets no date that only a health pause can have.
  */
 import { engine } from '../domain/engine'
 import { addDays, later, localDate } from '../domain/engine/dates'
 import { inStack } from '../domain/engine/model'
 import type { AppState, DeviceSettings, LocalDate, LocalTime } from '../domain/types'
-import { currentSubscription, pushSupport, subscribePush, unsubscribePush, type PushSupport, type SubscribeResult } from '../pwa'
+import { clearShownReminders, currentSubscription, pushSupport, subscribePush, unsubscribePush, type PushSupport, type SubscribeResult } from '../pwa'
 import { eraseEverything, loadDevice, loadState, now, saveDevice } from '../store'
 import { api, queue } from './api'
 import { MAX_QUIET_DAYS, MAX_REMINDER_TIMES, type PushKeyResponse, type ReminderCreated, type ReminderRequest } from './contract'
@@ -15,6 +15,8 @@ type Reminders = DeviceSettings['reminders']
 
 /** The entry is sent again this often, in case the server has dropped it. */
 const REFRESH_MS = 24 * 60 * 60_000
+/** In days. A pause that has no end or is longer can only be a health pause (D28). */
+export const LONGEST_HOLIDAY = 14
 const inOrder = queue()
 
 export const isPaused = (state: AppState, today: LocalDate) =>
@@ -37,20 +39,25 @@ export function reminderTimes(state: AppState, at: Date): LocalTime[] {
 
 /**
  * The first day a reminder is wanted again, if that is not today (D41): after a day that is done,
- * after a pause, and not before the first card starts. An open pause gets the longest time the
- * server takes, renewed whenever the app is used.
+ * after a pause, and not before the first card starts. `false`: the date would give a health pause
+ * away, so the server must not hold an entry at all.
  */
-export function quietUntil(state: AppState, at: Date): LocalDate | undefined {
+export function quietUntil(state: AppState, at: Date): LocalDate | false | undefined {
   const today = localDate(at)
   const latest = addDays(today, MAX_QUIET_DAYS)
   const { running, next } = cards(state, at)
   // Every running card has a check-in today. A rest day is one too (D50).
   const done = running.length > 0 && running.every((run) => state.checkIns.some((c) => c.runId === run.id && c.date === today && !c.deleted))
   let day = done ? addDays(today, 1) : later(today, next?.week ?? today)
+  let health = false
   // In date order, so that a pause which follows another is seen too.
   for (const pause of state.pauses.filter((p) => !p.deleted).sort((a, b) => a.from.localeCompare(b.from))) {
-    if (pause.from <= day && (pause.backOn === undefined || day < pause.backOn)) day = pause.backOn ?? latest
+    if (pause.from > day || (pause.backOn !== undefined && day >= pause.backOn)) continue
+    if (pause.backOn === undefined) return false
+    day = pause.backOn
+    health ||= pause.kind === 'health'
   }
+  if (health && day > addDays(today, LONGEST_HOLIDAY)) return false
   if (day > today) return day < latest ? day : latest
 }
 
@@ -72,7 +79,7 @@ async function subscribe(): Promise<PushSubscription | undefined> {
 async function forget(server: NonNullable<Reminders['server']>) {
   const { status } = await api('DELETE', `/api/reminders/${server.id}`, { token: server.secret })
   // Kept after a failure, so that it is tried again.
-  if (status === 200 || status === 404) await update({ server: undefined })
+  if (status === 200 || status === 404) await update({ server: undefined, problem: undefined })
 }
 
 /** Makes the server match what is on this phone. */
@@ -87,7 +94,8 @@ async function run() {
   }
   const state = await loadState()
   const times = reminderTimes(state, now())
-  if (!times.length) {
+  const quiet = quietUntil(state, now())
+  if (!times.length || quiet === false) {
     if (server) await forget(server)
     return
   }
@@ -100,7 +108,7 @@ async function run() {
     subscription: { endpoint: subscription.endpoint },
     times,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    quietUntil: quietUntil(state, now()),
+    quietUntil: quiet,
   }
   const sent = JSON.stringify(body)
   const at = now().getTime()
@@ -168,7 +176,12 @@ export function eraseWithReminders(): Promise<boolean> {
   })
 }
 
-export const setShowNames = (showNames: boolean) => inOrder(() => update({ showNames }))
+export const setShowNames = (showNames: boolean) =>
+  inOrder(async () => {
+    await update({ showNames })
+    // One that is on show may hold a name.
+    if (!showNames) await clearShownReminders()
+  })
 
 /** True the one time reminders may be offered. After that they are never offered again. */
 export function takeOffer(): Promise<boolean> {

@@ -1,5 +1,6 @@
 import { useNav } from '../../nav'
 import { REMINDER_EXPIRY_MONTHS } from '../../net/contract'
+import { LONGEST_HOLIDAY } from '../../net/reminders'
 import { Notice, Sheet } from '../../ui'
 
 export function PrivacySheet() {
@@ -29,6 +30,7 @@ export function PrivacySheet() {
         <li>your time zone</li>
         <li>a “quiet until” date, when there is one</li>
         <li>when it will next send, and when the app last reached it</li>
+        <li>on how many days in a row the push service refused a reminder, and the last of those days</li>
         <li>a random number for the entry, and a fingerprint of the key that lets your phone change it</li>
       </ul>
       <p>
@@ -37,12 +39,18 @@ export function PrivacySheet() {
         still arrive.
       </p>
       <p>
+        During a health pause with no end, or with an end more than {LONGEST_HOLIDAY} days away, the server holds no
+        entry at all, and the app makes a new one when you open it after that.
+      </p>
+      <p>
         A reminder is an empty message through your browser maker’s push service, and your phone writes the words. The
         server never gets a challenge name.
       </p>
       <p>
         Turning reminders off or “Erase everything” deletes the entry. It is also deleted when the push service says
-        your phone is gone, and after {REMINDER_EXPIRY_MONTHS} months without hearing from the app.
+        your phone is gone or refuses reminders for three days in a row, and after {REMINDER_EXPIRY_MONTHS} months
+        without hearing from the app. The database keeps a restore history, so a deleted entry stays in it for up to 30
+        days more.
       </p>
 
       <h3>Usage counts, only if you agree</h3>
@@ -72,8 +80,9 @@ export function PrivacySheet() {
       <h3>Sensitive things</h3>
       <p>
         Some cards can say something about your health or beliefs, such as alcohol, smoking, fasting, sleep or prayer.
-        That is why they stay on your phone. Your answer to a safety check is never saved. If a check puts a card away,
-        only the fact that it’s hidden is kept.
+        That is why they stay on your phone. Your answers in a safety check are never saved. If a check puts a card
+        away, only the fact that it’s hidden is kept. If a card can go ahead, the app keeps the fact that the check is
+        done, also in a backup file.
       </p>
 
       <h3>Removing your data</h3>

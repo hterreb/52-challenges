@@ -13,9 +13,9 @@ interface Seen {
 }
 
 export async function fakeServer(vars: Record<string, string> = {}) {
-  const { testEnv, call } = await import(/* @vite-ignore */ WORKER_TEST_ENV)
-  const { proxy, DB, platformLimit } = await testEnv()
-  const env = { DB, RATE_LIMIT: { limit: async () => ({ success: true }) }, platformLimit, ...vars }
+  const { testEnv, call, NO_LIMITS } = await import(/* @vite-ignore */ WORKER_TEST_ENV)
+  const { proxy, DB } = await testEnv()
+  const env = { DB, ...NO_LIMITS, ...vars }
   const seen: Seen[] = []
   const server = {
     env: env as Record<string, unknown>,

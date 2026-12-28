@@ -3,8 +3,8 @@ import worker from './index'
 import type { Env } from './http'
 import { isPushAddress } from './push'
 import { MAX_QUIET_DAYS } from '../src/net/contract'
-import { BATCH_SIZE, sendDue } from './reminders'
-import { call, ctx, testEnv } from './test-env'
+import { BATCH_SIZE, MAX_FAILED_DAYS, sendDue } from './reminders'
+import { call, ctx, NO_LIMITS, testEnv } from './test-env'
 
 let proxy: Awaited<ReturnType<typeof testEnv>>['proxy']
 let env: Env
@@ -29,7 +29,7 @@ beforeAll(async () => {
   publicKey = pair.publicKey
   env = {
     DB: test.DB,
-    RATE_LIMIT: { limit: async () => ({ success: true }) },
+    ...NO_LIMITS,
     VAPID_PUBLIC_KEY: Buffer.from((await crypto.subtle.exportKey('raw', pair.publicKey)) as ArrayBuffer).toString('base64url'),
     VAPID_PRIVATE_KEY: ((await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey).d,
     VAPID_SUBJECT: 'mailto:ops@example.com',
@@ -73,7 +73,7 @@ describe('registration', () => {
     expect(answer.status).toBe(201)
     const [row] = await rows()
     expect(Object.keys(row).sort()).toEqual(
-      ['endpoint', 'id', 'next_send', 'quiet_until', 'retry_slot', 'secret_hash', 'time_zone', 'times', 'used_at'].sort(),
+      ['endpoint', 'failed_days', 'failed_on', 'id', 'next_send', 'quiet_until', 'retry_slot', 'secret_hash', 'time_zone', 'times', 'used_at'].sort(),
     )
     expect(row.next_send).toBe(at('2027-01-10T12:30:00Z'))
     expect(JSON.stringify(row)).not.toContain(answer.body.secret)
@@ -248,6 +248,18 @@ describe('sending', () => {
     expect(push).toHaveBeenCalledTimes(BATCH_SIZE + 1)
   })
 
+  it('takes addresses that work before those that fail', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    status = 400
+    for (let i = 0; i < BATCH_SIZE; i++) await register(entry(`${ENDPOINT}-made-up-${i}`, ['12:00']))
+    await cron('2027-01-10T12:00:00Z')
+    push.mockClear()
+    vi.setSystemTime(at('2027-01-11T08:00:00Z'))
+    await register(entry(`${ENDPOINT}-real`, ['12:01']))
+    await cron('2027-01-11T12:01:00Z')
+    expect(push.mock.calls.map(([url]) => url)).toContain(`${ENDPOINT}-real`)
+  })
+
   it.each([404, 410])('deletes the entry on %i', async (code) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     await register()
@@ -267,6 +279,64 @@ describe('sending', () => {
     await cron('2027-01-10T12:35:00Z')
     expect(push).toHaveBeenCalledTimes(2)
     expect(await rows()).toMatchObject([{ next_send: at('2027-01-11T12:30:00Z'), retry_slot: null }])
+  })
+
+  /** 530: Cloudflare found no such host. `undefined`: no answer at all. */
+  const fails = (code: number | undefined) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    if (code) status = code
+    else push.mockImplementation(async () => Promise.reject(new TypeError('no network')))
+  }
+  afterEach(() => void push.mockImplementation(async () => new Response(null, { status, headers: responseHeaders })))
+
+  it.each([400, 401, 403, 530, undefined])('deletes the entry after three failed days in a row, not before (%s)', async (code) => {
+    await register(entry(ENDPOINT, ['08:30', '12:30', '18:30']))
+    fails(code)
+    for (const day of ['10', '11']) for (const time of ['08:30', '12:30', '18:30']) await cron(`2027-01-${day}T${time}:00Z`)
+    expect(push).toHaveBeenCalledTimes(6)
+    expect(await rows()).toMatchObject([{ failed_days: MAX_FAILED_DAYS - 1 }])
+    await cron('2027-01-12T08:30:00Z')
+    expect(await rows()).toEqual([])
+  })
+
+  it('counts days in the time zone of the phone', async () => {
+    // 08:00 and 14:00 in Auckland are on two days in UTC.
+    await register({ ...entry(ENDPOINT, ['08:00', '14:00']), timeZone: 'Pacific/Auckland' })
+    fails(403)
+    await cron('2027-01-10T19:00:00Z')
+    await cron('2027-01-11T01:00:00Z')
+    expect(await rows()).toMatchObject([{ failed_days: 1 }])
+  })
+
+  it('starts counting again after a success', async () => {
+    await register()
+    fails(403)
+    for (const day of ['10', '11']) await cron(`2027-01-${day}T12:30:00Z`)
+    status = 201
+    await cron('2027-01-12T12:30:00Z')
+    expect(await rows()).toMatchObject([{ failed_days: 0, failed_on: null }])
+    status = 403
+    for (const day of ['13', '14']) await cron(`2027-01-${day}T12:30:00Z`)
+    expect(await rows()).toHaveLength(1)
+  })
+
+  it.each([429, 500, 503])('never counts %i as a failed day', async (code) => {
+    await register()
+    fails(code)
+    for (const day of ['10', '11', '12', '13']) await cron(`2027-01-${day}T12:30:00Z`)
+    expect(await rows()).toMatchObject([{ failed_days: 0 }])
+  })
+
+  it('starts counting again for a new push address, but not for the same one', async () => {
+    const { id, secret } = await register()
+    const replace = (endpoint: string) => call(env, 'PUT', `/api/reminders/${id}`, { token: secret, body: entry(endpoint) })
+    fails(403)
+    await cron('2027-01-10T12:30:00Z')
+    await replace(ENDPOINT)
+    expect(await rows()).toMatchObject([{ failed_days: 1 }])
+    await replace(`${ENDPOINT}-new`)
+    expect(await rows()).toMatchObject([{ endpoint: `${ENDPOINT}-new`, failed_days: 0 }])
   })
 
   it('waits as long as the push service asks, and gives up when the reminder is too old', async () => {

@@ -21,6 +21,9 @@ export function isTimeZone(name: string): boolean {
   }
 }
 
+/** The calendar day in this zone, to compare with another one. */
+export const dayIn = (timeZone: string, at: number) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(at)
+
 /**
  * The first instant after `after` at which the clock in `timeZone` shows one of `times`.
  * Nothing falls on a day before `quietUntil` ('YYYY-MM-DD', a day in that zone).

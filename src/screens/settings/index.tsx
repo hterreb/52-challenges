@@ -4,14 +4,13 @@ import { countries } from '../../domain/safety'
 import type { AppState, DeviceSettings, Topic } from '../../domain/types'
 import { canReportErrors, setErrorReports } from '../../monitoring'
 import { useNav, type SheetName } from '../../nav'
-import { eraseWithReminders } from '../../net/reminders'
-import { clearShownReminders } from '../../pwa'
 import { saveDevice, useAppState, useDevice } from '../../store'
-import { Button, CheckRow, ChipGroup, Field, Notice, Sheet, ToggleRow } from '../../ui'
+import { CheckRow, ChipGroup, Field, Sheet, ToggleRow } from '../../ui'
 import { HiddenCards } from '../cards/HiddenCards'
 import { NOT_SAVED, send } from '../cards/text'
 import { Backup } from './Backup'
 import { countryName } from './country'
+import { ENTRY_LEFT, Erase } from './Erase'
 import './settings.css'
 
 export { LoadBackup } from './Backup'
@@ -41,67 +40,8 @@ function Row({ name, label, state }: { name: SheetName; label: string; state?: s
   )
 }
 
-function Erase() {
-  const { goTo, toast } = useNav()
-  const [step, setStep] = useState<0 | 1 | 2>(0)
-  const [problem, setProblem] = useState<string>()
-
-  async function erase() {
-    try {
-      const removed = await eraseWithReminders()
-      // A reminder or badge still on show would name what was just erased.
-      await clearShownReminders()
-      goTo('today')
-      if (!removed) toast('Erased. We couldn’t reach the reminder server: your entry there is deleted by itself.')
-    } catch {
-      setProblem('Nothing was erased. Please try again.')
-    }
-  }
-
-  const keep = (
-    <Button key="no" variant="outline" onClick={() => setStep(0)}>
-      Keep my data
-    </Button>
-  )
-  return (
-    <>
-      {step === 0 && (
-        <Button variant="quiet" onClick={() => setStep(1)}>
-          Erase everything
-        </Button>
-      )}
-      {step === 1 && (
-        <Notice
-          title="Erase everything on this phone?"
-          actions={[
-            <Button key="yes" variant="outline" onClick={() => setStep(2)}>
-              Continue
-            </Button>,
-            keep,
-          ]}
-        >
-          Your cards, check-ins, journal and settings all go. Save a backup first if you might want them again.
-        </Notice>
-      )}
-      {step === 2 && (
-        <Notice
-          title="This can’t be undone"
-          actions={[
-            <Button key="yes" variant="outline" onClick={() => void erase()}>
-              Erase for good
-            </Button>,
-            keep,
-          ]}
-        >
-          Backup files you saved are not touched.
-        </Notice>
-      )}
-      {problem && <p role="alert">{problem}</p>}
-    </>
-  )
-}
-
 function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
+  const { goTo, toast } = useNav()
   const [problem, setProblem] = useState<string>()
   const [time, setTime] = useState<string>()
   const { country, hiddenTopics, eveningTime, startOn } = state.settings
@@ -191,7 +131,12 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
       </section>
 
       <Backup startOn={startOn}>
-        <Erase />
+        <Erase
+          onErased={(removed) => {
+            goTo('today')
+            if (!removed) toast(ENTRY_LEFT)
+          }}
+        />
       </Backup>
 
       <section className="ui-stackv" aria-labelledby="st-about">
