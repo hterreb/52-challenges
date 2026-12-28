@@ -46,6 +46,8 @@ async function open(page: Page, challenges: string[], now: string, change?: (sta
 
 /** Wholly on the first screen, above the bottom bar. */
 async function reachable(page: Page, name: string | RegExp) {
+  // Text is wider in the fallback font.
+  await page.evaluate(() => document.fonts.ready)
   const button = (await page.getByRole('button', { name }).boundingBox())!
   const bar = (await page.getByRole('navigation').boundingBox())!
   expect(button.y + button.height, String(name)).toBeLessThanOrEqual(bar.y)
