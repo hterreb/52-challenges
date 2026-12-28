@@ -85,6 +85,10 @@ describe('the year view', () => {
     sim.review()
     expect(states(sim, 5)).toEqual(['full', 'empty', 'paused', 'now', 'open'])
     expect(sim.year().details[2]).toMatchObject({ from: day(15), pause: 'health', cards: [{ runId: walk, result: 'paused' }] })
+    // The year shows the seven days of each card.
+    const [paused] = sim.year().details[2]!.cards
+    expect(paused!.pips).toHaveLength(7)
+    expect(paused!.pips.slice(0, 2)).toEqual(['paused', 'paused'])
   })
 
   it('takes the colour and result of the week’s newest card', () => {

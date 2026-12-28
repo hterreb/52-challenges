@@ -108,8 +108,8 @@ export function Questions({ ask, onDone }: { ask: SafetyAsk; onDone: (result: 'p
         note: !startsOn
           ? 'Much can change during a pause, so we ask again. Your answer isn’t saved.'
           : waits
-            ? 'Without an answer by Monday, another card takes the week and this one waits for later. Your answer isn’t saved.'
-            : 'Your answer isn’t saved.',
+            ? 'Without an answer by Monday, another card takes the week and this one waits for later.'
+            : undefined,
         onLater: () => onDone('later'),
       }}
       onSome={() => {

@@ -236,7 +236,7 @@ describe('safety checks for a planned card (D24)', () => {
     expect((await planned()).cleared).toBeUndefined()
     await askFromToday()
     await heading('Before Monday', 2)
-    expect(await screen.findByText(/Without an answer by Monday, another card takes the week.*Your answer isn’t saved\./)).toBeTruthy()
+    expect(await screen.findByText(/Without an answer by Monday, another card takes the week/)).toBeTruthy()
     const answers = ['None of these', 'Yes, or I’m not sure'].map((name) => screen.getByRole('button', { name }))
     expect(new Set(answers.map((b) => b.className)).size).toBe(1)
     fireEvent.click(answers[0]!)

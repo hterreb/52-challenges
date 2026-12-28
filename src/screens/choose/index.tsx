@@ -74,7 +74,7 @@ export function WaitingScreen({ today }: { today: TodayView }) {
 
 /** Plans a card the person picked: first the week, then the amount. Without one, a card for next week is picked first. */
 export function ChooseSheet({ challengeId, initialCue }: { challengeId?: string; initialCue?: CueDraft }) {
-  const { close, goTo, tab, toast } = useNav()
+  const { close, toast } = useNav()
   const plan = usePlan()
   const [id, setId] = useState(challengeId)
   const [week, setWeek] = useState<string>()
@@ -145,7 +145,8 @@ export function ChooseSheet({ challengeId, initialCue }: { challengeId?: string;
       onBack={() => (challengeId ? setWeek(undefined) : setId(undefined))}
       onDone={(needsCheck) => {
         toast(putLine(challenge.title, plan.weekNo(target), needsCheck))
-        goTo(tab)
+        // Back to where the card was picked: the plan, the saved cards or its details.
+        close()
       }}
     />,
   )

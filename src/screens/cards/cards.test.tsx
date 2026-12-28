@@ -66,7 +66,7 @@ it('plans a card into a chosen week, and says why where the engine does not allo
   await screen.findByText('Go for a walk is in week 3.')
   const { plan } = await loadState()
   expect(plan.find((w) => w.id === '2027-01-18')).toMatchObject({ challengeId: 'lib:walk', chosen: true })
-  expect(screen.queryByRole('dialog')).toBeNull()
+  await click('Close')
   await click(/Meditate/)
   await screen.findByText('This card is in your stack now. Finish it first.')
   expect(screen.queryByRole('button', { name: 'Plan this card' })).toBeNull()
