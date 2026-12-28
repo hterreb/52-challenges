@@ -93,6 +93,8 @@ export function SafetyAdvice({ kind, country, busy, problem, onPass, onOther, ru
   const check = safetyChecks[kind]
   const advice = check.advice!
   const number = emergencyNumber(country)
+  // Where the card cannot go on, finding support is the main way out.
+  const leads = check.support && check.blocks
   return (
     <Step>
       <h3>{advice.title}</h3>
@@ -110,12 +112,12 @@ export function SafetyAdvice({ kind, country, busy, problem, onPass, onOther, ru
       {problem}
       <div className="ui-stackv">
         {check.support && (
-          <Button variant="outline" onClick={() => open('support')}>
+          <Button variant={leads ? 'solid' : 'outline'} onClick={() => open('support')}>
             Find support near me
           </Button>
         )}
         {check.blocks ? (
-          <Button onClick={onOther}>{running ? 'Back to today' : 'Choose another card'}</Button>
+          <Button variant={leads ? 'outline' : 'solid'} onClick={onOther}>{running ? 'Back to today' : 'Choose another card'}</Button>
         ) : (
           <>
             <Button disabled={busy} onClick={onPass}>

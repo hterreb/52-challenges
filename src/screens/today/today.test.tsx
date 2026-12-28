@@ -436,6 +436,47 @@ describe('safety', () => {
     expect(screen.queryByText(/withdrawal/)).toBeNull()
   })
 
+  it('holds the warning back while its question is open, and makes support the way out', async () => {
+    await take('lib:alcohol')
+    await ok({ type: 'startPause', kind: 'health', from: date(2), backOn: date(3) })
+    at(3)
+    render(<App />)
+    await press('Answer the safety question')
+    expect(screen.queryByText('Please keep an eye out')).toBeNull()
+    await press('Yes, or I’m not sure')
+    const solid = () => [...document.querySelectorAll('dialog .ui-button--solid')].map((b) => b.textContent)
+    expect(solid()).toEqual(['Find support near me'])
+  })
+
+  it('warns once the question is answered', async () => {
+    await take('lib:alcohol')
+    await ok({ type: 'startPause', kind: 'health', from: date(2), backOn: date(3) })
+    at(3)
+    render(<App />)
+    await press('Answer the safety question')
+    await press('None of these')
+    await says('Please keep an eye out')
+  })
+
+  it('names the card that made room until “OK” is pressed (D54, D55)', async () => {
+    const walk = await take('lib:walk')
+    await ok({ type: 'planCard', week: date(8), challengeId: 'lib:read' })
+    for (let d = 1; d <= 7; d++) {
+      at(d)
+      await ok({ type: 'checkIn', runId: walk, date: date(d) })
+    }
+    await ok({ type: 'reviewWeek', weeks: [date(1)], decisions: [{ runId: walk, next: 'keepGoing' }] })
+    at(8)
+    const first = render(<App />)
+    await says(/^Read.* moves to Monday/)
+    await press('OK')
+    expect(screen.queryByText(/moves to Monday/)).toBeNull()
+    first.unmount()
+    render(<App />)
+    await button('Done for today')
+    expect(screen.queryByText(/moves to Monday/)).toBeNull()
+  })
+
   it('says that stop-smoking medicines are fine', async () => {
     await take('lib:smoking')
     render(<App />)
