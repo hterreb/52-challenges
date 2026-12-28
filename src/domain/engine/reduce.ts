@@ -252,7 +252,7 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
       need(a && b && a !== b, 'invalidDates')
       // The question for a planned card is asked again before its new Monday.
       for (const [to, from] of [[a, b], [b, a]]) {
-        plan.put(to.id, { ...setupOf(from), chosen: from.chosen, joins: to.joins })
+        plan.put(to.id, { ...setupOf(from), chosen: true, joins: to.joins })
       }
       break
     }
