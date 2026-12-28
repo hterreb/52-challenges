@@ -21,9 +21,20 @@ const HEADERS = {
   'x-content-type-options': 'nosniff',
 }
 
+/** Cloudflare lets a Worker set these for servers outside its network. Said outright, so no client address goes along. */
+export const NO_ADDRESS = { 'cf-connecting-ip': '0.0.0.0', 'x-forwarded-for': '0.0.0.0' }
+
 export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: HEADERS })
 
 export const fail = (status: number, error: ApiError) => json({ error }, status)
+
+/** One connection has billions of IPv6 addresses, which share the first 64 bits. An IPv4 address stays as it is. */
+export function network(address: string): string {
+  if (!address.includes(':')) return address
+  const [head, tail = []] = address.split('::').map((part) => (part ? part.split(':') : []))
+  const zeros = Array<string>(8 - head.length - tail.length).fill('0')
+  return [...head, ...zeros, ...tail].slice(0, 4).join(':')
+}
 
 /** The body as text, or the error answer. The limit counts bytes as they arrive, not what the sender claims. */
 export async function readText(request: Request, maxBytes: number): Promise<string | Response> {

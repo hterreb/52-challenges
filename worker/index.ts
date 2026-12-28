@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/cloudflare'
 import { errors } from './errors'
-import { fail, json, type Env } from './http'
+import { fail, json, network, type Env } from './http'
 import { vapidOf } from './push'
 import { deleteStale, reminders, sendDue } from './reminders'
 import { deleteUnused, sync } from './sync'
@@ -8,14 +8,6 @@ import { sentryOptions } from './sentry'
 import { usage } from './usage'
 
 export type { Env }
-
-/** One connection has billions of IPv6 addresses, which share the first 64 bits. An IPv4 address stays as it is. */
-export function network(address: string): string {
-  if (!address.includes(':')) return address
-  const [head, tail = []] = address.split('::').map((part) => (part ? part.split(':') : []))
-  const zeros = Array<string>(8 - head.length - tail.length).fill('0')
-  return [...head, ...zeros, ...tail].slice(0, 4).join(':')
-}
 
 async function api(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url)

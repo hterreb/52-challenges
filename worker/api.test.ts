@@ -1,8 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import config from '../wrangler.jsonc?raw'
 import { MAX_SYNC_DATA, MAX_USAGE_ENTRIES, USAGE_COUNTERS, USAGE_KEYS } from '../src/net/contract'
-import worker, { network } from './index'
-import type { Env } from './http'
+import worker from './index'
+import { network, type Env } from './http'
 import { call, ctx, NO_LIMITS, testEnv } from './test-env'
 
 let test: Awaited<ReturnType<typeof testEnv>>
@@ -214,13 +214,13 @@ describe('every API', () => {
 
   it.each([
     ['reads', 60, 'GET', '/api/push-key'],
-    ['deleting', 60, 'DELETE', `/api/sync/${ID}`],
     ['writes', 10, 'POST', '/api/usage'],
     ['error reports', 5, 'POST', '/api/errors'],
   ])('limits %s to %i a minute for each client, through the platform binding', async (_, limit, method, path) => {
     const limited = { ...env, ...test.platformLimits }
     const from = async (ip: string) =>
-      (await call(limited, method, path, { token: TOKEN, body: method === 'POST' ? count : undefined, headers: { 'cf-connecting-ip': ip } })).status
+      // Nothing that is stored: the database would only slow this down.
+      (await call(limited, method, path, { body: method === 'POST' ? {} : undefined, headers: { 'cf-connecting-ip': ip } })).status
     // The limit is for a clock minute, so a run that crosses into the next one gets up to twice as many through.
     let passed = 0
     while (passed <= 2 * limit && (await from('192.0.2.7')) !== 429) passed++
@@ -228,6 +228,13 @@ describe('every API', () => {
     expect(passed).toBeLessThanOrEqual(2 * limit)
     expect(await from('192.0.2.7')).toBe(429)
     expect(await from('192.0.2.8')).not.toBe(429)
+  })
+
+  it('never holds back deleting because of too many writes', async () => {
+    const full = { ...env, WRITE_LIMIT: { limit: async () => ({ success: false }) } }
+    expect((await call(full, 'POST', '/api/usage', { body: count })).status).toBe(429)
+    expect((await call(full, 'PUT', `/api/sync/${ID}`, { token: TOKEN, body: { version: 0, data: 'YQ' } })).status).toBe(429)
+    expect((await call(full, 'DELETE', `/api/sync/${ID}`, { token: TOKEN })).status).toBe(200)
   })
 
   it('counts all IPv6 addresses of one network as one client', () => {

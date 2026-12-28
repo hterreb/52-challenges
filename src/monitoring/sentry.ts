@@ -30,7 +30,7 @@ export function init(): void {
     },
     sendClientReports: false,
     // Asked for each report, so that turning reports off (or erasing everything) stops them at once.
-    beforeSend: async (event) => ((await loadDevice()).errorReports ? scrubApp(event, navigator.userAgent) : null),
+    beforeSend: async (event) => ((await loadDevice()).errorReports ? scrubApp(event, navigator.userAgent, location.origin) : null),
   })
 }
 
