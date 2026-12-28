@@ -1,5 +1,6 @@
 /** The two screens for when the app cannot carry on: the phone cannot save, or a screen crashed. */
 import { Component, useState, type ReactNode } from 'react'
+import { reportError } from '../../monitoring'
 import { useUpdate } from '../../pwa'
 import { loadDevice, useDevice, type StorageProblem } from '../../store'
 import { Button, Screen } from '../../ui'
@@ -64,7 +65,7 @@ function CrashScreen() {
   return (
     <Screen title="Something went wrong">
       <p>The app hit a fault and can’t show this screen. It isn’t anything you did.</p>
-      <p>Reloading usually helps. You can also save a backup file first. Nothing is sent anywhere.</p>
+      <p>Your data is still on this phone. Reloading usually helps, and you can save a backup file first.</p>
       <Button onClick={apply}>Reload</Button>
       <Button variant="outline" onClick={() => void save()}>
         Save a backup
@@ -75,11 +76,14 @@ function CrashScreen() {
   )
 }
 
-/** Keeps a crash in any screen from leaving a white page. It reports nothing. */
+/** Keeps a crash in any screen from leaving a white page. The fault is reported only with consent (D56). */
 export class CrashGuard extends Component<{ children: ReactNode }, { crashed: boolean }> {
   state = { crashed: false }
   static getDerivedStateFromError() {
     return { crashed: true }
+  }
+  componentDidCatch(error: unknown) {
+    reportError(error)
   }
   render() {
     return this.state.crashed ? <CrashScreen /> : this.props.children

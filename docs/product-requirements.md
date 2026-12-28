@@ -209,6 +209,10 @@ Everything stays on the phone by default, with no account, ads or trackers.
 | Challenges, check-ins, journal entries, names of friends | On the phone, and in backup files you save |
 | Reminder times, push address, time zone and a “quiet until” date | On the reminder server, with no challenge name and no reason for the quiet date **[D41, D44]** |
 | Usage counts | Sent only if you agree, with no names or text |
+| Error reports of the app | Sent to Sentry (EU region) only if you turn on “Send error reports”, off by default, through our own server **[D56]** |
+| Error reports of the server | Always sent to Sentry (EU region) **[D56]** |
+
+An error report holds the kind of error, the place in the code, the app version and the browser. It never holds the error message, an address with an ID, a card, a text, a name or an IP address. The Sentry code is not loaded before you agree, and your phone never contacts Sentry. **[D56]**
 
 This matters because of what the challenges reveal. Praying points to religious belief, and alcohol, smoking, fasting and sleep are health information. The UK regulator treats both as [special category data](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/a-guide-to-lawful-basis/special-category-data), including when they are only inferred. The EU has the same categories. If sync is added, it needs explicit consent and a legal review.
 

@@ -4,6 +4,7 @@ export interface Env {
   DB: D1Database
   RATE_LIMIT: RateLimit
   SYNC_ENABLED?: string
+  SENTRY_DSN?: string
   VAPID_PUBLIC_KEY?: string
   VAPID_PRIVATE_KEY?: string
   VAPID_SUBJECT?: string
@@ -22,9 +23,8 @@ export const json = (body: unknown, status = 200) => Response.json(body, { statu
 
 export const fail = (status: number, error: ApiError) => json({ error }, status)
 
-/** The body as JSON, or the error answer. The limit counts bytes as they arrive, not what the sender claims. */
-export async function readJson(request: Request, maxBytes: number): Promise<{ body: unknown } | Response> {
-  if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return fail(400, 'bad_request')
+/** The body as text, or the error answer. The limit counts bytes as they arrive, not what the sender claims. */
+export async function readText(request: Request, maxBytes: number): Promise<string | Response> {
   const chunks: Uint8Array[] = []
   let size = 0
   const reader = request.body?.getReader()
@@ -36,8 +36,16 @@ export async function readJson(request: Request, maxBytes: number): Promise<{ bo
     }
     chunks.push(part.value)
   }
+  return new Blob(chunks).text()
+}
+
+/** The body as JSON, or the error answer. */
+export async function readJson(request: Request, maxBytes: number): Promise<{ body: unknown } | Response> {
+  if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return fail(400, 'bad_request')
+  const text = await readText(request, maxBytes)
+  if (text instanceof Response) return text
   try {
-    return { body: JSON.parse(await new Blob(chunks).text()) }
+    return { body: JSON.parse(text) }
   } catch {
     return fail(400, 'bad_request')
   }

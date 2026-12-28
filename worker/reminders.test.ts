@@ -4,7 +4,7 @@ import type { Env } from './http'
 import { isPushAddress } from './push'
 import { MAX_QUIET_DAYS } from '../src/net/contract'
 import { BATCH_SIZE, sendDue } from './reminders'
-import { call, testEnv } from './test-env'
+import { call, ctx, testEnv } from './test-env'
 
 let proxy: Awaited<ReturnType<typeof testEnv>>['proxy']
 let env: Env
@@ -20,7 +20,7 @@ const rows = async () => (await env.DB.prepare('SELECT * FROM reminders').all<Re
 const register = async (body: unknown = entry()) =>
   (await call(env, 'POST', '/api/reminders', { body })).body as { id: string; secret: string }
 const cron = (iso: string) =>
-  worker.scheduled({ scheduledTime: at(iso) } as ScheduledController, env)
+  worker.scheduled({ scheduledTime: at(iso) } as ScheduledController, env, ctx)
 
 beforeAll(async () => {
   const test = await testEnv()

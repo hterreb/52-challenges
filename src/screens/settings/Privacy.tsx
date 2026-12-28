@@ -53,6 +53,16 @@ export function PrivacySheet() {
         nothing in them points to you.
       </p>
 
+      <h3>Error reports</h3>
+      <p>
+        Our server reports its own faults to Sentry, in the EU. The app does so only if you turn on “Send error reports”,
+        and through our server, so your phone never contacts Sentry.
+      </p>
+      <p>
+        A report holds the kind of error, the place in the code, the app version and the browser. It never holds the error
+        message, an address with an ID, a card, a text, a name or an IP address.
+      </p>
+
       <h3>The website itself</h3>
       <p>
         The app is served by Cloudflare. As with any website, it sees your internet address when the app loads or talks
