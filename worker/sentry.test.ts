@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import worker from './index'
 import type { Env } from './http'
-import { call, ctx, ORIGIN } from './test-env'
+import { call, ctx, NO_LIMITS, ORIGIN } from './test-env'
 
 const DSN = 'https://public@o1.ingest.de.sentry.io/2'
 const sent: { url: string; headers: Headers; body: string }[] = []
@@ -29,7 +29,7 @@ const broken = () => {
   throw new TypeError('secret-push-address')
 }
 const env = (extra: Partial<Env> = {}) =>
-  ({ DB: { prepare: broken }, RATE_LIMIT: { limit: async () => ({ success: true }) }, SENTRY_DSN: DSN, ...extra }) as unknown as Env
+  ({ DB: { prepare: broken }, ...NO_LIMITS, SENTRY_DSN: DSN, ...extra }) as unknown as Env
 
 const events = () => sent.flatMap((s) => s.body.split('\n').map((l) => JSON.parse(l))).filter((l) => l.exception)
 
@@ -106,7 +106,7 @@ it('accepts nothing else', async () => {
   for (const body of refused) expect((await report(body)).status).toBe(400)
   expect((await report('x'.repeat(65 * 1024))).status).toBe(413)
   expect((await report(envelope(), { origin: 'https://other.example' })).status).toBe(403)
-  expect((await report(envelope(), {}, env({ RATE_LIMIT: { limit: async () => ({ success: false }) } }))).status).toBe(429)
+  expect((await report(envelope(), {}, env({ REPORT_LIMIT: { limit: async () => ({ success: false }) } }))).status).toBe(429)
   expect((await report(envelope(), {}, env({ SENTRY_DSN: '' }))).status).toBe(503)
   expect(sent).toEqual([])
 })

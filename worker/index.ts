@@ -9,6 +9,14 @@ import { usage } from './usage'
 
 export type { Env }
 
+/** One connection has billions of IPv6 addresses, which share the first 64 bits. An IPv4 address stays as it is. */
+export function network(address: string): string {
+  if (!address.includes(':')) return address
+  const [head, tail = []] = address.split('::').map((part) => (part ? part.split(':') : []))
+  const zeros = Array<string>(8 - head.length - tail.length).fill('0')
+  return [...head, ...zeros, ...tail].slice(0, 4).join(':')
+}
+
 async function api(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url)
   const [, , area, id, ...rest] = url.pathname.split('/')
@@ -25,9 +33,11 @@ async function api(request: Request, env: Env): Promise<Response> {
 
   // Writes only from the app itself. There are no CORS headers, so other sites cannot read either.
   if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) return fail(403, 'forbidden')
+  // Deleting has the wide limit, so that nobody is kept from erasing their entry.
+  const limit = area === 'errors' ? env.REPORT_LIMIT : ['POST', 'PUT'].includes(request.method) ? env.WRITE_LIMIT : env.RATE_LIMIT
   // The address is only the key of the platform's counter. It is not stored or logged.
-  const client = request.headers.get('cf-connecting-ip') ?? 'local'
-  if (!(await env.RATE_LIMIT.limit({ key: `${area}:${client}` })).success) return fail(429, 'rate_limited')
+  const client = network(request.headers.get('cf-connecting-ip') ?? 'local')
+  if (!(await limit.limit({ key: `${area}:${client}` })).success) return fail(429, 'rate_limited')
 
   if (area === 'push-key') {
     const vapid = vapidOf(env)

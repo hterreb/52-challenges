@@ -3,6 +3,8 @@ import type { ApiError } from '../src/net/contract'
 export interface Env {
   DB: D1Database
   RATE_LIMIT: RateLimit
+  WRITE_LIMIT: RateLimit
+  REPORT_LIMIT: RateLimit
   SYNC_ENABLED?: string
   SENTRY_DSN?: string
   VAPID_PUBLIC_KEY?: string

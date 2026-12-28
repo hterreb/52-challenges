@@ -3,7 +3,7 @@ import { addDays, isDate } from '../src/domain/engine/dates'
 import { MAX_QUIET_DAYS, MAX_REMINDER_TIMES, REMINDER_EXPIRY_MONTHS, type ReminderRequest } from '../src/net/contract'
 import { bearer, fail, hash, isObject, json, matches, randomId, readJson, type Env } from './http'
 import { isPushAddress, PUSH_TTL_SECONDS, vapidAuthorization, vapidOf } from './push'
-import { isTimeZone, nextSend } from './time'
+import { dayIn, isTimeZone, nextSend } from './time'
 
 /**
  * Rows handled in one cron run. Each costs up to two D1 queries and one outgoing request,
@@ -11,6 +11,10 @@ import { isTimeZone, nextSend } from './time'
  */
 export const BATCH_SIZE = 20
 const RETRY_AFTER_MS = 5 * 60_000
+/** Refused on this many days in a row, an address is given up. Not at once: a refusal can also mean that our own key is wrong. */
+export const MAX_FAILED_DAYS = 3
+/** Cloudflare’s own answer when a host does not exist or cannot be reached. Never from a push service. */
+const NO_HOST = 530
 
 function parse(body: unknown): ReminderRequest | undefined {
   if (!isObject(body, ['subscription', 'times', 'timeZone', 'quietUntil'])) return
@@ -61,7 +65,8 @@ export async function reminders(request: Request, env: Env, id?: string): Promis
     await env.DB.batch([
       dropOthers,
       env.DB.prepare(
-        'UPDATE reminders SET endpoint = ?, times = ?, time_zone = ?, quiet_until = ?, next_send = ?, retry_slot = NULL, used_at = ? WHERE id = ?',
+        `UPDATE reminders SET endpoint = ?1, times = ?2, time_zone = ?3, quiet_until = ?4, next_send = ?5, retry_slot = NULL, used_at = ?6,
+         failed_days = iif(endpoint = ?1, failed_days, 0) WHERE id = ?7`,
       ).bind(endpoint, times, entry.timeZone, quiet, next, now, id),
     ])
     return json({ ok: true })
@@ -86,13 +91,26 @@ interface Row {
   next_send: number
   /** The slot being retried, if this is a retry. */
   retry_slot: number | null
+  failed_days: number
+  /** The day in `time_zone` that was counted last, so that three times a day are one failed day. */
+  failed_on: string | null
+}
+
+async function countFailure(env: Env, row: Row, now: number): Promise<void> {
+  const day = dayIn(row.time_zone, now)
+  if (day === row.failed_on) return
+  await (row.failed_days + 1 >= MAX_FAILED_DAYS
+    ? env.DB.prepare('DELETE FROM reminders WHERE id = ?').bind(row.id)
+    : env.DB.prepare('UPDATE reminders SET failed_days = failed_days + 1, failed_on = ? WHERE id = ?').bind(day, row.id)
+  ).run()
 }
 
 /** Sends the reminders that are due. A slot is claimed before it is sent, so it is never sent twice. */
 export async function sendDue(env: Env, now: number): Promise<void> {
   const vapid = vapidOf(env)
   if (!vapid) return
-  const { results } = await env.DB.prepare('SELECT * FROM reminders WHERE next_send <= ? ORDER BY next_send LIMIT ?')
+  // Addresses that fail wait behind those that work, so that made-up ones delay nobody.
+  const { results } = await env.DB.prepare('SELECT * FROM reminders WHERE next_send <= ? ORDER BY failed_days, next_send LIMIT ?')
     .bind(now, BATCH_SIZE)
     .all<Row>()
 
@@ -110,16 +128,22 @@ export async function sendDue(env: Env, now: number): Promise<void> {
 
       const { origin } = new URL(row.endpoint)
       if (!tokens.has(origin)) tokens.set(origin, vapidAuthorization(vapid, row.endpoint, now))
+      const authorization = await tokens.get(origin)!
       const response = await fetch(row.endpoint, {
         method: 'POST',
-        headers: { authorization: await tokens.get(origin)!, ttl: String(PUSH_TTL_SECONDS), urgency: 'normal' },
+        headers: { authorization, ttl: String(PUSH_TTL_SECONDS), urgency: 'normal' },
         redirect: 'manual',
         signal: AbortSignal.timeout(10_000),
+      }).catch(async (error) => {
+        await countFailure(env, row, now)
+        throw error
       })
 
-      if (response.status === 404 || response.status === 410) {
+      if (response.ok) {
+        if (row.failed_days) await env.DB.prepare('UPDATE reminders SET failed_days = 0, failed_on = NULL WHERE id = ?').bind(row.id).run()
+      } else if (response.status === 404 || response.status === 410) {
         await env.DB.prepare('DELETE FROM reminders WHERE id = ?').bind(row.id).run()
-      } else if (response.status === 429 || response.status >= 500) {
+      } else if (response.status === 429 || (response.status >= 500 && response.status !== NO_HOST)) {
         const wait = Number(response.headers.get('retry-after')) * 1000 || 0
         const retryAt = now + Math.max(wait, RETRY_AFTER_MS)
         // Give up when the next slot comes first or the reminder would be too old.
@@ -128,6 +152,8 @@ export async function sendDue(env: Env, now: number): Promise<void> {
             .bind(retryAt, slot, row.id, following)
             .run()
         }
+      } else {
+        await countFailure(env, row, now)
       }
       if (!response.ok) console.warn(`push refused with status ${response.status}`)
     }),

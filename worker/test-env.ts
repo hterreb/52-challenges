@@ -8,16 +8,19 @@ export const ORIGIN = 'https://app.example'
 /** What the platform passes with every request and cron run. Sentry sends through it. */
 export const ctx = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} } as unknown as ExecutionContext
 
+const open: RateLimit = { limit: async () => ({ success: true }) }
+export const NO_LIMITS = { RATE_LIMIT: open, WRITE_LIMIT: open, REPORT_LIMIT: open }
+
 export async function testEnv() {
   const proxy = await getPlatformProxy<Env>({ persist: false, remoteBindings: false })
-  const { DB, RATE_LIMIT } = proxy.env
+  const { DB, RATE_LIMIT, WRITE_LIMIT, REPORT_LIMIT } = proxy.env
   const migrations = import.meta.glob<string>('./migrations/*.sql', { query: '?raw', import: 'default', eager: true })
   for (const file of Object.keys(migrations).sort()) {
     for (const statement of migrations[file].split(';')) {
       if (statement.trim()) await DB.prepare(statement).run()
     }
   }
-  return { proxy, DB, platformLimit: RATE_LIMIT }
+  return { proxy, DB, platformLimits: { RATE_LIMIT, WRITE_LIMIT, REPORT_LIMIT } }
 }
 
 interface Options {
