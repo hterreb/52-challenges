@@ -6,7 +6,7 @@ import type {
 import { addDays, daysBetween, localDate, weekDays } from './dates'
 import {
   MAX_ACTIVE, MAX_BOONS, STEADY_WEEKS, WEEK_DAYS,
-  amountFor, corner, coverLimit, live, stage, type Model, type Progress,
+  corner, coverLimit, live, stage, type Model, type Progress,
 } from './model'
 
 /**
@@ -65,7 +65,7 @@ const dayWords = (pips: Pip[], workout: boolean, opensAt?: LocalTime) => {
 export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.thisWeek): CardView {
   const row = m.rowOn(run.id, weekId)
   const good = m.goodWeeks(run.id)
-  const amount = row?.amount ?? amountFor(challenge, run)
+  const amount = row?.amount ?? m.amountOf(challenge, run)
   const needed = amount.activeDays
   const days = weekDays(weekId)
   const p = row && m.progress(row)
@@ -74,7 +74,7 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
 
   const todayOpen = row !== undefined && todayIndex >= 0 && m.isOpen(row, m.today)
   const toFill = todayOpen && !p!.days[todayIndex]
-  const early = challenge.evening && m.time < m.settings.eveningTime
+  const early = challenge.evening && !challenge.morning && m.time < m.settings.eveningTime
   const canCheckIn = toFill && !early
   const opensAt = toFill && early ? m.settings.eveningTime : undefined
   const restLeft = p ? Math.max(0, p.spare) : WEEK_DAYS - needed
@@ -100,6 +100,7 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
     level: row?.level ?? run.level,
     amount,
     cue: run.cue,
+    detail: run.detail,
     corner: mark,
     goodWeeks: good,
     stage: stage(m.stateOf(run), good),
@@ -115,7 +116,7 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
     joined: row !== undefined,
     leaving: run.state !== 'active' && m.stateOf(run) === 'active' ? run.state : undefined,
     nextLevel: run.level,
-    nextAmount: amountFor(challenge, run),
+    nextAmount: m.amountOf(challenge, run),
     lightNow,
     lightCostsBoon: lightNow && lightCostsBoon(m, row!),
     waitsForSafety,
@@ -164,14 +165,20 @@ export function reviewEntries(m: Model, weeks = m.weeksToReview()): ReviewEntry[
       return { row: { ...row, result }, week }
     })
 
-  return [...new Set(closing.map((c) => m.runOf(c.row)))].sort(m.byNewest).map((run) => {
+  const closingRows = closing.map((c) => c.row)
+  const runs = [...new Set(closingRows.map(m.runOf))].sort(m.byNewest)
+  return runs.map((run) => {
     const challenge = m.challengeOf(run.challengeId)!
     const mine = closing.filter((c) => c.row.runId === run.id)
     const rows = mine.map((c) => c.row)
     const weeksShown: ReviewWeek[] = mine.map((c) => ({ ...c.week, pips: cardView(m, run, challenge, c.week.weekId).pips }))
     const latest = rows.at(-1)!
     const before = m.goodWeeks(run.id)
-    const after = before + m.goodWeeks(run.id, rows)
+    const after = m.goodWeeks(run.id, [...m.closedRows, ...closingRows])
+    // Two runs of one challenge can wait in the same review. Only the newest one says what is new.
+    const newest = runs.find((r) => r.challengeId === run.challengeId) === run
+    const smokeFreeWeek =
+      challenge.safety === 'smoking' && challenge.source === 'library' ? m.fourInARow(challenge.id, closingRows) : undefined
     const decide = run.state === 'active'
     return {
       run,
@@ -181,15 +188,11 @@ export function reviewEntries(m: Model, weeks = m.weeksToReview()): ReviewEntry[
         weeks: weeksShown,
         decide,
         goodWeeksAfter: after,
-        becomesSteady: before < STEADY_WEEKS && after >= STEADY_WEEKS,
+        becomesSteady: newest && before < STEADY_WEEKS && after >= STEADY_WEEKS,
         askHabit: decide && after >= run.askHabitAt,
         suggestLight: decide && latest.result === 'short',
-        // Notes come from the library (Part 2 of the spec).
-        weeklyOption:
-          challenge.note === 'One active day a week after week 1' && after >= 1 && latest.amount.activeDays > 1
-            ? { ...latest.amount, activeDays: 1 }
-            : undefined,
-        suggestEightWeeks: challenge.note === 'Suggest eight weeks' && before < 2 && after >= 2,
+        suggestEightWeeks: newest && challenge.eightWeeks === true && before < 2 && after >= 2,
+        smokeFree: rows.some((row) => row.weekId === smokeFreeWeek),
       },
     }
   })
@@ -251,6 +254,12 @@ export function todayView(m: Model): TodayView {
       .filter(m.asksSafety)
       .sort(m.byNewest)
       .map((run) => ({ runId: run.id, challenge: m.challengeOf(run.challengeId)!, kinds: m.safetyKinds(run) })),
+    bringBack: pause
+      ? []
+      : m.runs
+          .filter(m.offeredBack)
+          .sort(m.byNewest)
+          .map(({ id, challengeId }) => ({ runId: id, challengeId, title: m.challengeOf(challengeId)!.title })),
     suggestLightAfterPause: !pause && m.afterPause(WEEK_DAYS).length > 0,
   }
 }
@@ -293,7 +302,7 @@ export function yearView(m: Model, year?: number): YearView {
     details: filled.map((f) => f.detail),
     position: (current % 52) + 1,
     year: shown,
-    challenges: [...m.runs].sort(m.byNewest).map((run) => {
+    challenges: m.runs.filter((r) => !m.replaced(r)).sort(m.byNewest).map((run) => {
       const good = m.goodWeeks(run.id)
       const state = m.stateOf(run)
       return {
@@ -330,7 +339,9 @@ export function suggest(m: Model, skip: string[] = []): Challenge | undefined {
   const since = addDays(localDate(m.now), -12 * 7)
   const first = m.runs.length === 0
   const inUse = new Set(
-    m.runs.filter((r) => r.state !== 'finished' || (r.endedOn ?? m.today) > since).map((r) => r.challengeId),
+    m.runs
+      .filter((r) => !m.replaced(r) && (r.state !== 'finished' || (r.endedOn ?? m.today) > since))
+      .map((r) => r.challengeId),
   )
   const used = (c: Challenge) => m.runs.filter((r) => m.challengeOf(r.challengeId)!.suit === c.suit).length
   const skipped = (c: Challenge) => skip.filter((id) => id === c.id).length

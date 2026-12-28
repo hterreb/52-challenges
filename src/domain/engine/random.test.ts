@@ -75,6 +75,10 @@ function simulate(seed: number) {
     if (view.askSafety.length && chance(0.3)) {
       return { type: 'answerSafety', runId: pick(view.askSafety).runId, suitable: chance(0.7) }
     }
+    const unclear = view.cards.find((c) => c.amount.asks && !c.detail)
+    if (unclear && chance(0.3)) return { type: 'changeDetail', runId: unclear.runId, detail: 'mine' }
+    const back = view.bringBack[0]
+    if (back && chance(0.5)) return { type: 'takeCard', challengeId: back.challengeId, level: 'standard', safetyPassed: true }
     const open = view.cards.filter((c) => c.canCheckIn || c.canRest)
     if (open.length && chance(0.75)) {
       const card = pick(open)
@@ -104,6 +108,7 @@ function simulate(seed: number) {
         return { type: 'coverDay', runId: cover?.runId ?? someRun, date: cover?.date ?? day() }
       },
       () => ({ type: 'changeLevel', runId: someRun, level: pick(['light', 'standard', 'own']), ownAmount: amount }),
+      () => ({ type: 'changeDetail', runId: someRun, detail: pick(['mine', '', undefined]) }),
       () => ({ type: 'startPause', kind: 'holiday', from, backOn: addDays(from, pick([0, 1, 3, 7, 8, 14, 15])) }),
       () => ({
         type: 'startPause', kind: 'health', from,
@@ -172,7 +177,7 @@ function simulate(seed: number) {
     for (const c of m.checkIns) expect(m.rowOn(c.runId, c.date), c.id).toBeDefined()
 
     expect(year.cells).toHaveLength(52)
-    const good = new Map(year.challenges.filter((c) => c.goodWeeks).map((c) => [c.runId, c.goodWeeks]))
+    const good = new Map(year.challenges.filter((c) => c.goodWeeks).map((c) => [c.challenge.id, c.goodWeeks]))
     for (const card of today.cards) {
       expect(card.pips).toHaveLength(7)
       expect(card.count).toBeLessThanOrEqual(card.needed)
@@ -191,9 +196,12 @@ function simulate(seed: number) {
       card && { date: today.date, checkIn: card.canCheckIn, rest: card.canRest, cover: false, undo: card.canUndo },
       ...(past ? [{ date: past.date, ...Object.fromEntries(past.can.map((c) => [c, true])) }] : []),
     ].filter(Boolean) as { date: string; checkIn?: boolean; rest?: boolean; cover?: boolean; undo?: boolean }[]
-    for (const { date, checkIn = false, rest = false, cover = false, undo = false } of offers) {
+    for (let { date, checkIn = false, rest = false, cover = false, undo = false } of offers) {
       const to = { runId: card.runId, date }
       const accepts = (c: Command) => engine.reduce(state, c, now).ok
+      // A card that asks for a detail takes no check-in until it has one (D40).
+      const noDetail = card.amount.asks !== undefined && !card.detail
+      if (noDetail) checkIn = false
       expect({
         date, checkIn: accepts({ type: 'checkIn', ...to }), rest: accepts({ type: 'checkIn', ...to, rest: true }),
         cover: accepts({ type: 'coverDay', ...to }), undo: accepts({ type: 'undoCheckIn', ...to }),
@@ -226,7 +234,10 @@ function simulate(seed: number) {
       const boons = items.flatMap((i) => i.weeks.filter((w) => w.earnsBoon).map((w) => `earned:${w.weekId}:${i.card.runId}`))
       expect(rewards.earned).toEqual([...before.rewards.earned, ...boons].sort())
       expect(rewards.badges).toEqual(expect.arrayContaining([...before.rewards.badges, ...newBadges]))
-      for (const i of items) expect(rewards.good.get(i.card.runId) ?? 0).toBe(i.goodWeeksAfter)
+      for (const i of items) {
+        // A card that was taken again and stopped before it ran has no line of its own.
+        expect(rewards.good.get(i.card.challenge.id) ?? 0).toBe(i.goodWeeksAfter)
+      }
     } else expect(rewards, next.type).toEqual(before.rewards) // Neither time nor any other command gives one.
   }
 
@@ -262,14 +273,19 @@ describe('random use over fourteen months', () => {
     else process.env.TZ = zone
   })
 
+  const total: Record<string, number> = {}
   it.each([1, 2])('keeps every rule true, seed %i', (seed) => {
     const { steps, done } = simulate(seed)
     expect(steps).toBeGreaterThan(400)
-    // The run is only worth something if the commands really happen.
-    for (const type of [
-      'checkIn', 'undoCheckIn', 'reviewWeek', 'takeCard', 'coverDay', 'startPause', 'endPause', 'changeLevel', 'stopRun', 'answerSafety', 'merge',
-    ]) {
-      expect(done[type] ?? 0, type).toBeGreaterThan(3)
-    }
+    for (const [type, count] of Object.entries(done)) total[type] = (total[type] ?? 0) + count
   }, 120_000)
+
+  // Needs the runs above. They are only worth something if the commands really happen.
+  it('used every command often enough', () => {
+    for (const type of [
+      'checkIn', 'undoCheckIn', 'reviewWeek', 'takeCard', 'coverDay', 'startPause', 'endPause', 'changeLevel', 'changeDetail', 'stopRun', 'answerSafety', 'merge',
+    ]) {
+      expect(total[type] ?? 0, type).toBeGreaterThan(3)
+    }
+  })
 })

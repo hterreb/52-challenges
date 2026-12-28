@@ -1,10 +1,13 @@
-import type { Amount, Challenge, DayCount, Suit, Topic } from '../types'
+import type { Amount, Challenge, DayCount, DetailKind, Suit, Topic } from '../types'
 
 const a = (text: string, activeDays: DayCount = 7, target?: number, unit?: string): Amount => ({
   text,
   activeDays,
   ...(target !== undefined && { target, unit }),
 })
+
+/** The card needs a detail for this amount (D40). */
+const asks = (kind: DetailKind, amount: Amount): Amount => ({ ...amount, asks: kind })
 
 type Extra = Partial<Omit<Challenge, 'id' | 'source' | 'suit' | 'name' | 'standard' | 'light'>>
 
@@ -38,15 +41,15 @@ export const library: Challenge[] = [
   c('body', 'work-out', 'Work out', a('30 minutes', 4), a('15 minutes', 4), workout),
   c('body', 'strength', 'Strength', a('10 minutes', 4), a('5 minutes', 4), { ...workout, title: 'Strength training' }),
   c('body', 'morning-stretch', 'Morning stretch', a('10 minutes', 7, 10, 'minutes'), a('3 minutes', 7, 3, 'minutes'), { checkType: 'timer' }),
-  c('body', 'sleep-enough', 'Sleep enough', a('7 hours or more', 7, 7, 'hours'), a('In bed by a set time'), { checkType: 'atLeast' }),
-  c('body', 'same-bedtime', 'Same bedtime', a('Within 30 minutes'), a('Within an hour')),
+  c('body', 'sleep-enough', 'Sleep enough', a('7 hours or more', 7, 7, 'hours'), asks('time', a('In bed by a set time')), { checkType: 'atLeast', morning: true }),
+  c('body', 'same-bedtime', 'Same bedtime', asks('time', a('Within 30 minutes')), asks('time', a('Within an hour')), { morning: true }),
   c('body', 'stairs', 'Take the stairs', a('Every time you can'), a('Once a day')),
   c('body', 'cook-dinner', 'Cook dinner', a('Every evening'), a('Four evenings', 4), { topics: eating }),
   c('body', 'cook-every-meal', 'Cook every meal', a('All meals', 7, 3, 'meals'), a('Two meals a day', 7, 2, 'meals'), { checkType: 'atLeast', topics: eating }),
   c('body', 'vegetables', 'Vegetables', a('At two meals'), a('At one meal'), { title: 'Eat vegetables', topics: eating }),
   c('body', 'mediterranean', 'Mediterranean-style eating', a('Two meals a day'), a('One meal a day'), { topics: eating, food: true }),
   c('body', 'water-with-meals', 'Water with meals', a('Every meal'), a('Two meals'), { topics: eating }),
-  c('body', 'overnight-fast', 'Overnight fast', a('12 hours, such as 7 pm to 7 am'), a('No snacks after dinner'), { topics: ['fasting', 'food'], safety: 'fasting', food: true }),
+  c('body', 'overnight-fast', 'Overnight fast', a('12 hours, such as 7 pm to 7 am'), a('No snacks after dinner'), { topics: ['fasting', 'food'], safety: 'fasting', food: true, morning: true }),
 
   /* Go without */
   c('without', 'alcohol', 'Alcohol', a('None'), a('Four alcohol-free days', 4), { title: 'No alcohol', topics: ['alcohol'], safety: 'alcohol', evening: true }),
@@ -57,20 +60,20 @@ export const library: Challenge[] = [
   c('without', 'takeaway', 'Takeaway', a('None'), a('One this week', 6), { title: 'No takeaway', topics: eating, evening: true }),
   c('without', 'social-media', 'Social media', a('None', 7, 0, 'minutes'), a('30 minutes a day', 7, 30, 'minutes'), { title: 'No social media', checkType: 'atMost', topics: phones, evening: true }),
   // Known in the morning, so it does not wait for the evening.
-  c('without', 'phone-first-hour', 'Phone in the first hour', a('None'), a('None for 20 minutes'), { title: 'Phone-free first hour', topics: phones }),
+  c('without', 'phone-first-hour', 'Phone in the first hour', a('None'), a('None for 20 minutes'), { title: 'Phone-free first hour', topics: phones, morning: true }),
   c('without', 'calls-and-texts', 'Phone beyond calls and texts', a('All day'), a('After 8 pm'), { title: 'Calls and texts only', topics: phones, evening: true }),
   // About last night, so it is known in the morning too.
-  c('without', 'phone-bedroom', 'Phone in the bedroom', a('None'), a('Out of reach of the bed'), { title: 'Phone out of the bedroom', topics: phones }),
+  c('without', 'phone-bedroom', 'Phone in the bedroom', a('None'), a('Out of reach of the bed'), { title: 'Phone out of the bedroom', topics: phones, morning: true }),
   c('without', 'tv', 'TV and streaming', a('None'), a('One episode a day'), { title: 'No TV or streaming', topics: phones, evening: true }),
   c('without', 'games', 'Games and consoles', a('None'), a('One hour a day'), { title: 'No games or consoles', topics: phones, evening: true }),
   // The person sets the amount, so there is no target here.
-  c('without', 'spending', 'Spending over your limit', a('You set the daily amount'), a('Write down what you spend'), { title: 'Stick to a spending limit', checkType: 'atMost', topics: ['money'], evening: true }),
+  c('without', 'spending', 'Spending over your limit', asks('limit', a('You set the daily amount')), a('Write down what you spend'), { title: 'Stick to a spending limit', checkType: 'atMost', topics: ['money'], evening: true }),
   c('without', 'impulse-buys', 'Impulse buys', a('None'), a('Wait 24 hours before buying'), { title: 'No impulse buys', topics: ['money'], evening: true }),
 
   /* Mind */
-  c('mind', 'meditate', 'Meditate', a('13 minutes', 7, 13, 'minutes'), a('5 minutes', 7, 5, 'minutes'), { checkType: 'timer', note: 'Suggest eight weeks' }),
-  c('mind', 'pray', 'Pray', a('At a set time each day'), a('One short prayer'), { topics: ['prayer'] }),
-  c('mind', 'gratitude', 'Gratitude journal', a('Three good things'), a('One good thing'), { checkType: 'write', note: 'One active day a week after week 1' }),
+  c('mind', 'meditate', 'Meditate', a('13 minutes', 7, 13, 'minutes'), a('5 minutes', 7, 5, 'minutes'), { checkType: 'timer', note: 'Suggest eight weeks', eightWeeks: true }),
+  c('mind', 'pray', 'Pray', asks('prayer', a('At a set time each day')), asks('prayer', a('One short prayer')), { topics: ['prayer'] }),
+  c('mind', 'gratitude', 'Gratitude journal', a('Three good things'), a('One good thing'), { checkType: 'write', note: 'One active day a week after week 1', thenDays: 1 }),
   c('mind', 'breathing', 'Breathing break', a('5 minutes', 7, 5, 'minutes'), a('1 minute', 7, 1, 'minutes'), { checkType: 'timer' }),
   c('mind', 'journal', 'Journal', a('One page'), a('Three lines'), { title: 'Write a journal', checkType: 'write' }),
   c('mind', 'read', 'Read', a('20 minutes', 7, 20, 'minutes'), a('Five pages'), { checkType: 'timer' }),

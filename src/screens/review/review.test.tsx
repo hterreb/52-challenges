@@ -232,18 +232,36 @@ describe('weekly review', () => {
     await waitFor(async () => expect((await loadState()).runs[0]!.state).toBe('kept'))
   })
 
-  it('offers gratitude once a week first, after its first good week', async () => {
+  it('says the 28 smoke-free days once they are there (D31)', async () => {
+    const run = await begin('smoking')
+    await goodWeeks([run], 1, 3)
+    await check(run, ...week(4))
+    on(29)
+    await look()
+    await screen.findByRole('dialog', { name: '28 days' })
+    await sees('Four good weeks in a row: 28 days smoke-free.')
+    await sees('The NHS says this makes stopping for good five times more likely.')
+    // The fourth week makes the card steady too.
+    await sees('This one’s steady. You can add a second card.')
+    expect(solid()).toEqual(['Keep going'])
+    await press('Keep going')
+    await waitFor(async () => expect(await reviewed()).toBe(4))
+  })
+
+  it('asks nothing about gratitude after its first good week: it is once a week by itself', async () => {
     const run = await begin('gratitude')
     await check(run, ...week(1))
     on(8)
     await look()
     await choose('Make it lighter or harder')
     await press('Make it lighter or harder')
-    expect(screen.getAllByRole('radio')[0]).toBe(screen.getByRole('radio', { name: 'Once a week' }))
-    await sees(/once a week worked better than three times a week/)
-    fireEvent.click(screen.getByRole('radio', { name: 'Once a week' }))
+    expect(screen.queryByRole('radio', { name: 'Once a week' })).toBeNull()
+    await sees(/Three good things · 1 day a week/)
+    // The days of a card cannot be changed here (D30).
+    fireEvent.click(screen.getByRole('radio', { name: 'Your own' }))
+    expect(screen.queryByText('Active days a week')).toBeNull()
     await press('Keep going with this')
-    await waitFor(async () => expect((await loadState()).runs[0]!.ownAmount).toEqual({ text: 'Three good things', activeDays: 1 }))
+    await waitFor(async () => expect((await loadState()).runs[0]!.ownAmount).toEqual({ text: 'Three good things' }))
   })
 
   it('gives a clear sentence when an own amount is refused', async () => {

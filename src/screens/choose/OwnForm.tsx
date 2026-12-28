@@ -1,6 +1,7 @@
 /** Write your own, or change one. The engine screens the words when it is saved (D8). */
 import { useState, type FormEvent } from 'react'
 import type { Amount, CheckType, Command, DayCount, OwnChallenge, Refusal, Suit } from '../../domain/types'
+import { screenOwn } from '../../domain/safety'
 import { useNav } from '../../nav'
 import { dispatch } from '../../store'
 import { Button, ChoiceGroup, ChoiceRow, Field, NumberStepper, ScalePicker, SUIT_NAMES, SuitIcon } from '../../ui'
@@ -41,10 +42,15 @@ export function OwnForm({ country, old, onSaved }: Props) {
 
   const counted = checkType === 'atLeast' || checkType === 'atMost' || checkType === 'timer'
   const unitWord = checkType === 'timer' ? 'minutes' : unit.trim()
-  const amount = (words: string, n: number): Amount =>
+  const amount = (words: string, n: number, activeDays = days): Amount =>
     counted
-      ? { text: unitWord ? `${n} ${unitWord}` : `${n}`, activeDays: days, target: n, ...(unitWord && { unit: unitWord }) }
-      : { text: words.trim(), activeDays: days }
+      ? { text: unitWord ? `${n} ${unitWord}` : `${n}`, activeDays, target: n, ...(unitWord && { unit: unitWord }) }
+      : { text: words.trim(), activeDays }
+  // A workout card has four active days at most (D30). The words decide whether it is one.
+  const workout =
+    old?.workout === true ||
+    screenOwn({ name: title, title, standard: amount(standard, target), light: amount(light, lightTarget) }).safety === 'workout'
+  const activeDays = (workout ? Math.min(days, 4) : days) as DayCount
   const complete = title.trim() !== '' && (counted ? unitWord !== '' : standard.trim() !== '' && light.trim() !== '')
 
   const send = async (command: Command, done: (id: string) => void) => {
@@ -71,8 +77,8 @@ export function OwnForm({ country, old, onSaved }: Props) {
           suit,
           name: title.trim(),
           title: title.trim(),
-          standard: amount(standard, target),
-          light: amount(light, lightTarget),
+          standard: amount(standard, target, activeDays),
+          light: amount(light, lightTarget, activeDays),
           checkType,
           // The engine adds topics and the safety check from the words.
           topics: [],
@@ -110,7 +116,8 @@ export function OwnForm({ country, old, onSaved }: Props) {
           ))}
         </div>
       </fieldset>
-      <ScalePicker legend="Active days a week" max={7} value={days} onChange={(n) => setDays(n as DayCount)} />
+      <ScalePicker legend="Active days a week" max={workout ? 4 : 7} value={activeDays} onChange={(n) => setDays(n as DayCount)} />
+      {workout && <p className="ui-quiet">A workout card has four active days at most.</p>}
       <ChoiceGroup legend="How do you check in?">
         {CHECK_TYPES.map((t) => (
           <ChoiceRow key={t.value} name="check" label={t.label} hint={t.hint} checked={checkType === t.value} onChange={() => setCheckType(t.value)} />

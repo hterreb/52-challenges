@@ -31,6 +31,8 @@ export const fixtureLibrary: Challenge[] = [
     standard: { text: 'Under 10', activeDays: 7, target: 10 },
   }),
   make('read', { suit: 'mind' }),
+  make('thanks', { suit: 'mind', thenDays: 1 }),
+  make('pray', { suit: 'mind', standard: { text: 'Daily', activeDays: 7, asks: 'prayer' } }),
   make('meditate', { suit: 'mind', checkType: 'atLeast', standard: { text: '13 minutes', activeDays: 7, target: 13 } }),
   make('make', { suit: 'mind', days: 5 }),
   make('outing', { suit: 'people', days: 1 }),

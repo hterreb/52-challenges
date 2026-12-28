@@ -311,7 +311,7 @@ describe('a kept fast or workout (D20)', () => {
 
   const own = (title: string, workout = false) => ({
     suit: 'body' as const, name: 'own', title, checkType: 'tap' as const, topics: [], food: false, workout,
-    evening: false, boonCover: true, standard: { text: 'x', activeDays: 7 as const }, light: { text: 'x', activeDays: 7 as const },
+    evening: false, boonCover: true, standard: { text: 'x', activeDays: 4 as const }, light: { text: 'x', activeDays: 4 as const },
   })
 
   it.each([
@@ -412,7 +412,7 @@ describe('your own challenges (D8)', () => {
     sim.no({ type: 'deleteOwn', id }, 'alreadyRunning')
     sim.ok({ type: 'stopRun', runId: sim.state.runs[0].id })
     sim.ok({ type: 'deleteOwn', id })
-    expect(sim.state.own[0].deleted).toBe(true)
+    expect(sim.state.own[0].removed).toBe(true)
     expect(engine.allChallenges(sim.state).some((c) => c.id === id)).toBe(false)
     expect(sim.year().challenges[0].challenge.title).toBe('Practise guitar')
     sim.no({ type: 'deleteOwn', id }, 'unknownChallenge')

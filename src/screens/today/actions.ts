@@ -19,6 +19,7 @@ const SENTENCES: Partial<Record<Refusal, string>> = {
   restDaysLeft: 'There’s still a day off left for that. It needs no boon.',
   unknownRun: 'That card isn’t running any more.',
   notPaused: 'You’re not paused.',
+  needsDetail: 'Add your limit, time or prayer in the card details first.',
   needsSafetyCheck: 'This needs a safety check first, so it can’t be changed here.',
   fastTooLong: 'A fast can be 12 hours at most.',
   notAllowed: 'That isn’t something this app can set.',

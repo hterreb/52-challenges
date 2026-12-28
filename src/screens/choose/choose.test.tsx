@@ -63,6 +63,20 @@ describe('choosing a card', () => {
     await waitFor(async () => expect((await loadState()).runs[0]?.ownAmount).toMatchObject({ target: 7, text: '7 minutes' }))
   })
 
+  it('takes the detail a card asks for along with it (D40)', async () => {
+    show(<ChooseSheet challengeId="lib:pray" />)
+    fireEvent.change(await screen.findByLabelText('Which prayer'), { target: { value: 'Compline' } })
+    await tap('Take this card')
+    await waitFor(async () => expect((await loadState()).runs[0]?.detail).toBe('Compline'))
+  })
+
+  it('offers no more than four days for an own workout (D30)', async () => {
+    show(<OwnSheet />)
+    fireEvent.change(await screen.findByLabelText('What will you do, or go without?'), { target: { value: 'Gym workout' } })
+    expect(await screen.findByText('A workout card has four active days at most.')).toBeTruthy()
+    expect(screen.queryByRole('radio', { name: '5' })).toBeNull()
+  })
+
   it('swaps to another card', async () => {
     render(<App />)
     await screen.findByRole('button', { name: 'Swap' })

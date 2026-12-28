@@ -1,6 +1,6 @@
 /** Every command, turned into the records it changes. Nothing here reads the clock or changes its input. */
 import type {
-  Amount, AppState, Challenge, Change, Command, Level, Pause, Refusal, Run, RunWeek, Settings, Synced, TableName, Topic,
+  Amount, AppState, Challenge, Change, Command, Level, OwnAmount, Pause, Refusal, Run, RunWeek, Settings, Synced, TableName, Topic,
 } from '../types'
 import type { screenOwn } from '../safety'
 import { addDays, daysBetween, isDate, isTime } from './dates'
@@ -27,9 +27,22 @@ function need(ok: unknown, reason: Refusal = 'invalidInput'): asserts ok {
 
 const filled = (text: unknown): text is string => typeof text === 'string' && text.trim() !== ''
 
+const isOwnAmount = (a: OwnAmount | undefined): a is OwnAmount =>
+  !!a && filled(a.text) && (a.target === undefined || (Number.isFinite(a.target) && a.target >= 0))
+
 const isAmount = (a: Amount | undefined): a is Amount =>
-  !!a && filled(a.text) && Number.isInteger(a.activeDays) && a.activeDays >= 1 && a.activeDays <= WEEK_DAYS &&
-  (a.target === undefined || (Number.isFinite(a.target) && a.target >= 0))
+  isOwnAmount(a) && Number.isInteger(a.activeDays) && a.activeDays >= 1 && a.activeDays <= WEEK_DAYS
+
+/** An own amount as it is stored: the amount only (D30). */
+const ownOnly = ({ text, target, unit }: OwnAmount): OwnAmount => ({ text, target, unit })
+
+/** Nothing typed clears the detail. */
+const detailOf = (detail: unknown) => {
+  need(detail === undefined || (typeof detail === 'string' && detail.length <= 100))
+  return detail?.trim() || undefined
+}
+
+const WORKOUT_DAYS = 4
 
 const topics = (list: unknown): Topic[] => {
   need(Array.isArray(list) && list.every((t) => TOPICS.includes(t)))
@@ -90,12 +103,13 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
   }
 
   /** A person's own amount is free text, so it goes through the same word check (D8). */
-  const checkLevel = (challenge: Challenge, level: Level, ownAmount: Amount | undefined) => {
+  const checkLevel = (challenge: Challenge, level: Level, ownAmount: OwnAmount | undefined) => {
     need(level === 'light' || level === 'standard' || level === 'own')
     if (level !== 'own') return undefined
-    need(isAmount(ownAmount))
-    const { name, title } = challenge
-    const screened = context.screenOwn({ name, title, standard: ownAmount, light: ownAmount })
+    need(isOwnAmount(ownAmount))
+    const { name, title, standard } = challenge
+    const amount: Amount = { ...ownOnly(ownAmount), activeDays: standard.activeDays }
+    const screened = context.screenOwn({ name, title, standard: amount, light: amount })
     need(!screened.refusal, screened.refusal)
     need(!(challenge.safety === 'fasting' && /hour/i.test(ownAmount.unit ?? '') && (ownAmount.target ?? 0) > 12), 'fastTooLong')
     return screened.safety
@@ -153,15 +167,19 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
       need(!(challenge.safety || screened) || command.safetyPassed === true, 'needsSafetyCheck')
       need(command.cue === undefined || isCue(command.cue))
       const startedOn = m.newCardStart()
+      // Taken again: what the person set before, and when the habit question is due, carry on (D37).
+      const before = m.runs.filter((r) => r.challengeId === challenge.id && !m.replaced(r)).at(-1)
+      const askHabitAt = !before ? 10 : before.state === 'kept' ? Math.max(10, m.goodWeeks(before.id) + 2) : before.askHabitAt
       const run: Omit<Run, 'updatedAt'> = {
         id: `run:${startedOn}:${challenge.id}`,
         challengeId: challenge.id,
         level: command.level,
-        ownAmount: command.level === 'own' ? command.ownAmount : undefined,
+        ownAmount: command.level === 'own' ? ownOnly(command.ownAmount!) : undefined,
         cue: command.cue,
+        detail: detailOf(command.detail) ?? before?.detail,
         startedOn,
         state: 'active',
-        askHabitAt: 10,
+        askHabitAt,
       }
       put('runs', run)
       break
@@ -178,7 +196,7 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
       const screened = context.screenOwn(input)
       need(!screened.refusal, screened.refusal)
       const safety = screened.safety ?? input.safety
-      const running = m.runs.filter((r) => r.challengeId === old?.id && m.stateOf(r) !== 'finished')
+      const running = m.runs.filter((r) => r.challengeId === old?.id && !m.replaced(r) && m.stateOf(r) !== 'finished')
       // An edit must not slip a safety check past a card that already runs.
       need(!running.length || !safety || safety === old?.safety, 'needsSafetyCheck')
       const challenge: Challenge = {
@@ -190,6 +208,10 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
         workout: input.workout || safety === 'workout',
         boonCover: input.boonCover && safety !== 'smoking',
       }
+      need(
+        !challenge.workout || Math.max(challenge.standard.activeDays, challenge.light.activeDays) <= WORKOUT_DAYS,
+        'tooManyWorkoutDays',
+      )
       // A running or kept card must not turn into a workout beside a fast (D20).
       const others = [...m.stackOn(today), ...m.keptOnes()].filter((r) => r.challengeId !== old?.id)
       need(!running.length || old?.workout || !challenge.workout || !m.clash(challenge, others), 'fastAndWorkout')
@@ -201,8 +223,10 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
     case 'deleteOwn': {
       const old = m.own.find((c) => c.id === command.id)
       need(old, 'unknownChallenge')
-      need(!m.runs.some((r) => r.challengeId === old.id && m.stateOf(r) !== 'finished'), 'alreadyRunning')
-      put('own', { ...old, deleted: true })
+      const mine = m.runs.filter((r) => r.challengeId === old.id)
+      need(!mine.some((r) => !m.replaced(r) && m.stateOf(r) !== 'finished'), 'alreadyRunning')
+      // Past weeks keep their name and suit, so a card that was ever taken stays on record.
+      put('own', mine.length ? { ...old, removed: true } : { ...old, deleted: true })
       break
     }
 
@@ -218,7 +242,8 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
         put('checkIns', { id, runId: run.id, date, rest: true })
         break
       }
-      need(!challenge.evening || date < today || m.time >= settings.eveningTime, 'tooEarlyInDay')
+      need(!row.amount.asks || run.detail, 'needsDetail')
+      need(!challenge.evening || challenge.morning || date < today || m.time >= settings.eveningTime, 'tooEarlyInDay')
       const { target } = row.amount
       need(value === undefined || (Number.isFinite(value) && value >= 0))
       need(value === undefined || target === undefined || challenge.checkType !== 'atLeast' || value >= target)
@@ -259,7 +284,7 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
       const screened = checkLevel(challenge, command.level, command.ownAmount)
       need(!screened || screened === challenge.safety, 'needsSafetyCheck')
       const { level } = command
-      const next: Run = { ...run, level, ownAmount: level === 'own' ? command.ownAmount : undefined }
+      const next: Run = { ...run, level, ownAmount: level === 'own' ? ownOnly(command.ownAmount!) : undefined }
       fillIn(m.missingRows(run.id))
       put('runs', next)
       // Light starts now, in this week only (D4). Everything else waits for the next one.
@@ -274,6 +299,12 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
       const { run } = findRun(command.runId, 'active', 'kept')
       need(command.cue === undefined || isCue(command.cue))
       put('runs', { ...run, cue: command.cue })
+      break
+    }
+
+    case 'changeDetail': {
+      const { run } = findRun(command.runId, 'active', 'kept')
+      put('runs', { ...run, detail: detailOf(command.detail) })
       break
     }
 
@@ -346,7 +377,7 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
           const screened = checkLevel(challenge, level, ownAmount)
           need(!screened || screened === challenge.safety, 'needsSafetyCheck')
           updated.level = level
-          updated.ownAmount = level === 'own' ? ownAmount : undefined
+          updated.ownAmount = level === 'own' ? ownOnly(ownAmount!) : undefined
           fillIn(missing.filter((row) => inUse || row !== running))
           if (recorded && !inUse) put('runWeeks', { ...running, level, amount: amountFor(challenge, updated), switchedToLight: undefined })
         }

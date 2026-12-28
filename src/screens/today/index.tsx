@@ -8,6 +8,8 @@ import { SECOND_RELEASE } from '../../config'
 import { OutingHint } from '../people'
 import { useActions } from './actions'
 import { CheckInControls } from './CheckInControls'
+import { DetailAsk } from './DetailForm'
+import { DETAIL_LABELS } from '../cards/text'
 import { inWords, longDate, restWord, restWords, weekday } from './format'
 import { KeptChecks } from './KeptChecks'
 import { loadClosed, saveClosed } from './local'
@@ -77,6 +79,9 @@ function TodayActions({ card, today }: {
           ? 'Nothing to check in today.'
           : undefined
 
+  // The question is above, in the place of the news. Check-in follows once it is answered.
+  if (card.joined && card.amount.asks && !card.detail) return details
+
   if (reason) {
     return (
       <div className="ui-stackv">
@@ -90,6 +95,7 @@ function TodayActions({ card, today }: {
 
   return (
     <div className="ui-stackv">
+      {card.detail && card.amount.asks && <p className="ui-quiet td-say">{`${DETAIL_LABELS[card.amount.asks]}: ${card.detail}`}</p>}
       {restLine && <p className="ui-quiet td-say">{restLine}</p>}
       <CheckInControls key={`${today.date}:${card.amount.text}`} card={card} date={today.date} />
       <div className="td-row">
@@ -133,6 +139,8 @@ export function TodayScreen({ today }: { today: TodayView }) {
   const lightClosed = closed.some((id) => id.startsWith('light:') && id.slice(6) > addDays(today.date, -7))
   const heavy = today.suggestLightAfterPause && !today.askSafety.length && !lightClosed && front && front.nextLevel !== 'light'
 
+  const asks = !paused && front?.joined && !front.doneToday && !front.detail ? front.amount.asks : undefined
+
   /** The strip's own check: done in one tap, whatever the type (D35). */
   const stripCheck = async (card: CardView) => {
     if (card.doneToday) return void run({ type: 'undoCheckIn', runId: card.runId, date: today.date }, 'Undone.')
@@ -167,8 +175,8 @@ export function TodayScreen({ today }: { today: TodayView }) {
 
   // A smaller card keeps the check-in on the first screen when something else needs the room.
   const crowded =
-    older.length > 0 || reminders.length > 0 || today.askSafety.length > 0 || missed.length > 0 || today.review !== undefined || !!heavy || today.keptDue.length > 0 ||
-    (front !== undefined && !front.doneToday && (front.challenge.checkType !== 'tap' || front.needed < 7))
+    older.length > 0 || reminders.length > 0 || today.askSafety.length > 0 || missed.length > 0 || today.review !== undefined || !!heavy || today.keptDue.length > 0 || today.bringBack.length > 0 ||
+    (front !== undefined && !front.doneToday && (front.challenge.checkType !== 'tap' || front.needed < 7 || front.amount.asks !== undefined))
 
   return (
     <Screen title={paused ? 'Paused' : weekday(today.date)} right={<BoonBalance balance={today.boons} onClick={() => open('boons')} />}>
@@ -205,13 +213,15 @@ export function TodayScreen({ today }: { today: TodayView }) {
       <div className="td-news">
         {today.askSafety.length ? (
           <SafetyNotice today={today} />
+        ) : asks ? (
+          <DetailAsk key={front.runId} card={front} kind={asks} />
         ) : (
           <OpenDays days={missed} today={today.date} onLeave={() => leave(missed.map(dayId))}>
             {news}
           </OpenDays>
         )}
       </div>
-      {front && !missed.length && !today.review && !today.askSafety.length && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
+      {front && !missed.length && !today.review && !today.askSafety.length && !asks && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
       <div className="ui-grow" />
       {paused ? (
         <Button onClick={() => run({ type: 'endPause' }, 'Good to have you back.')}>Come back early</Button>

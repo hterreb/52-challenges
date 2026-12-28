@@ -83,3 +83,6 @@
 .td-stack .ui-strip {
   padding-block: var(--space-2) var(--space-5);
 }
+.td-detail {
+  margin-top: var(--space-2);
+}

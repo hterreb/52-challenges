@@ -25,7 +25,7 @@ export async function begin(slug = 'walk') {
 }
 
 export async function take(slug: string) {
-  await ok({ type: 'takeCard', challengeId: `lib:${slug}`, level: 'standard' })
+  await ok({ type: 'takeCard', challengeId: `lib:${slug}`, level: 'standard', safetyPassed: true })
   return (await loadState()).runs.find((r) => r.challengeId === `lib:${slug}`)!.id
 }
 

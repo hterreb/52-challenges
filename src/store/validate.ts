@@ -1,5 +1,5 @@
 import type {
-  Amount, AppState, Badge, BadgeKind, BoonEntry, CheckIn, Clearance, Cue, KeptCheck, Outing, OwnChallenge, Pause, Person,
+  Amount, AppState, Badge, BadgeKind, BoonEntry, CheckIn, Clearance, Cue, KeptCheck, Outing, OwnAmount, OwnChallenge, Pause, Person,
   Run, RunWeek, Settings, Synced, TableName, Topic, Week,
 } from '../domain/types'
 import { mondayOf } from '../domain/engine/dates'
@@ -104,7 +104,10 @@ const amount = object<Amount>({
   activeDays: integer<Amount['activeDays']>(1, 7),
   target: optional(quantity),
   unit: optional(short),
+  asks: optional(oneOf('limit', 'time', 'prayer')),
 })
+
+const ownAmount = object<OwnAmount>({ text: short, target: optional(quantity), unit: optional(short) })
 
 const record = { id, updatedAt: instant }
 
@@ -126,13 +129,18 @@ const checks: { [K in Exclude<TableName, 'settings'>]: Check<AppState[K][number]
     evening: bool,
     boonCover: bool,
     note: optional(short),
+    morning: optional(oneOf(true)),
+    thenDays: optional(integer<Amount['activeDays']>(1, 7)),
+    eightWeeks: optional(oneOf(true)),
+    removed: optional(oneOf(true)),
   }),
   runs: object<Run>({
     ...record,
     challengeId: text(500, /^(lib|own):/),
     level,
-    ownAmount: optional(amount),
+    ownAmount: optional(ownAmount),
     cue: optional(object<Cue>({ text: short, time: optional(time) })),
+    detail: optional(short),
     startedOn: monday,
     state: oneOf('active', 'finished', 'kept'),
     endedOn: optional(date),
