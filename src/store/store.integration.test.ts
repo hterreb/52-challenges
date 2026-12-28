@@ -76,7 +76,7 @@ describe('backup', () => {
     const text = await blob.text()
     expect(text).not.toContain('secret-code')
     const json = JSON.parse(text)
-    expect(json).toMatchObject({ app: 'fifty-two', format: 1, createdAt: expect.any(String) })
+    expect(json).toMatchObject({ app: 'fifty-two', format: 2, createdAt: expect.any(String) })
     expect(Object.keys(json.data).sort()).toEqual([...TABLES].sort())
     expect((await loadDevice()).lastBackupAt).toBeGreaterThan(0)
 
@@ -139,6 +139,10 @@ describe('backup', () => {
     ['a week that does not start on a Monday', (d) => (d.weeks[0].id = '2027-01-05')],
     ['a run that does not start on a Monday', (d) => (d.runs[0].startedOn = '2027-01-05')],
     ['a run from a thousand years ago', (d) => (d.runs[0].startedOn = '1027-01-01')],
+    ['a planned week that does not start on a Monday', (d) => (d.plan[0].id = '2027-01-12')],
+    ['an unknown end of a planned week', (d) => (d.plan[0].outcome = 'kept')],
+    ['a saved card filed under another one', (d) => (d.saved[0].id = 'lib:x')],
+    ['a seed that is not a whole number', (d) => (d.settings.planSeed = 0.5)],
     ['a rest day that is not one', (d) => (d.checkIns[0].rest = false)],
     ['a check-in ID that does not fit', (d) => (d.checkIns[0].id = 'r1:2027-01-08')],
     ['a week record of a missing run', (d) => Object.assign(d.runWeeks[0], { runId: 'no', id: '2027-01-04:no' })],
@@ -155,11 +159,12 @@ describe('backup', () => {
 
   it.each([
     ['unreadable', 'not json'],
-    ['unreadable', '{"app":"fifty-two","format":1,"data":'],
+    ['unreadable', '{"app":"fifty-two","format":2,"data":'],
     ['notABackup', 'null'],
     ['notABackup', '[]'],
     ['notABackup', '{"app":"other","format":1}'],
-    ['newerFormat', '{"app":"fifty-two","format":2}'],
+    ['preview', '{"app":"fifty-two","format":1,"data":{"settings":{}}}'],
+    ['newerFormat', '{"app":"fifty-two","format":3}'],
     ['damaged', '{"app":"fifty-two","format":0.5}'],
   ])('refuses as %s: %s', async (reason, content) => {
     await seed()

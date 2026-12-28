@@ -123,6 +123,8 @@ export function TodayScreen({ today }: { today: TodayView }) {
   }
 
   const paused = today.pause?.pause
+  // The question after a pause comes first, because the card waits for it. The one for a planned card has time.
+  const asksAgain = today.askSafety.some((a) => !a.startsOn)
   const front = today.cards.find((c) => c.runId === picked) ?? today.cards[0]
   // Newest first, so the oldest lies at the top of the pile.
   const older = today.cards.filter((c) => c !== front).reverse()
@@ -137,7 +139,7 @@ export function TodayScreen({ today }: { today: TodayView }) {
   // The suggestion lasts seven days, so “Keep it as it is” holds for as long, over a Monday too.
   const lightId = `light:${today.date}`
   const lightClosed = closed.some((id) => id.startsWith('light:') && id.slice(6) > addDays(today.date, -7))
-  const heavy = today.suggestLightAfterPause && !today.askSafety.length && !lightClosed && front && front.nextLevel !== 'light'
+  const heavy = today.suggestLightAfterPause && !asksAgain && !lightClosed && front && front.nextLevel !== 'light'
 
   const asks = !paused && front?.joined && !front.doneToday && !front.detail ? front.amount.asks : undefined
 
@@ -148,8 +150,9 @@ export function TodayScreen({ today }: { today: TodayView }) {
     if (!outcome.ok) toast(outcome.message)
   }
 
-  // One piece of news at a time, after the safety question and the open days: the review, the light version, a kept habit.
-  let news = <KeptChecks today={today} />
+  // One piece of news at a time, after the safety question and the open days: the review, the light version, the
+  // question for a planned card, a kept habit.
+  let news = today.askSafety.length ? <SafetyNotice today={today} /> : <KeptChecks today={today} />
   if (today.review) {
     news = <ReviewEntry today={today} />
   } else if (heavy) {
@@ -214,7 +217,7 @@ export function TodayScreen({ today }: { today: TodayView }) {
         </div>
       )}
       <div className="td-news">
-        {today.askSafety.length ? (
+        {asksAgain ? (
           <SafetyNotice today={today} />
         ) : asks ? (
           <DetailAsk key={front.runId} card={front} kind={asks} />
@@ -236,11 +239,6 @@ export function TodayScreen({ today }: { today: TodayView }) {
             {front.challenge.safety === 'smoking' && <p className="ui-quiet td-say">{safetyChecks.smoking.limits[0]}</p>}
           </>
         )
-      )}
-      {!paused && today.canAddCard && (
-        <Button variant="outline" onClick={() => open('choose')}>
-          Add a card
-        </Button>
       )}
       {!paused && today.goodWeeksToAdd !== undefined && (
         <p className="ui-quiet td-say">

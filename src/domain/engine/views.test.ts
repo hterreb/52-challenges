@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays } from './dates'
-import { at, day, engine, fixtureLibrary, START, Sim } from './fixtures'
+import { at, day, engine, START, Sim } from './fixtures'
 
 describe('badges', () => {
   it('first full week, then one for each suit, in any weeks', () => {
@@ -108,80 +107,6 @@ describe('the year view', () => {
     expect(states(sim, 3)).toEqual(['empty', 'now', 'open'])
     expect(sim.year(1).cells.every((c) => c.state === 'empty')).toBe(true)
     expect(sim.year(9).cells.every((c) => c.state === 'open')).toBe(true)
-  })
-})
-
-describe('suggestions', () => {
-  const next = (sim: Sim, skip?: string[]) => engine.suggest(sim.state, sim.now, skip)
-
-  const all = (sim: Sim) => {
-    const skip: string[] = []
-    for (let i = 0; i < fixtureLibrary.length; i++) {
-      const c = next(sim, skip)
-      if (!c || skip.includes(c.id)) break
-      skip.push(c.id)
-    }
-    return skip
-  }
-
-  it('never offers a safety check first, however often you swap', () => {
-    const sim = new Sim()
-    const offered = all(sim)
-    expect(offered.length).toBe(fixtureLibrary.filter((c) => !c.safety).length)
-    for (const id of offered) expect(fixtureLibrary.find((c) => c.id === id)!.safety).toBeUndefined()
-  })
-
-  it('offers checked cards from the second card on', () => {
-    const sim = new Sim()
-    sim.ok({ type: 'stopRun', runId: sim.take('walk') })
-    expect(all(sim)).toContain('lib:alcohol')
-  })
-
-  it('starts again from the top when everything was swapped away', () => {
-    const sim = new Sim()
-    const offered = all(sim)
-    expect(next(sim, offered)!.id).toBe(offered[0])
-    expect(next(sim, [...offered, offered[0]])!.id).toBe(offered[1])
-  })
-
-  it('gives the same order in one week and a new one later', () => {
-    const sim = new Sim()
-    const walk = sim.take('walk')
-    for (let i = 0; i < 4; i++) sim.fullWeek(walk)
-    const first = all(sim)
-    expect(all(sim)).toEqual(first)
-    sim.fullWeek(walk)
-    expect(all(sim)).not.toEqual(first)
-  })
-
-  it('offers the least used suit first', () => {
-    const sim = new Sim()
-    for (const id of ['walk', 'meat', 'read']) {
-      sim.ok({ type: 'stopRun', runId: sim.take(id) })
-      sim.day(8)
-    }
-    expect(next(sim)!.suit).toBe('people')
-  })
-
-  it('skips hidden topics, hidden cards, and cards from the last 12 weeks', () => {
-    const sim = new Sim()
-    sim.ok({ type: 'stopRun', runId: sim.take('walk') })
-    sim.ok({ type: 'hideChallenge', challengeId: 'lib:read' })
-    sim.ok({ type: 'updateSettings', patch: { hiddenTopics: ['food'] } })
-    const offered = all(sim)
-    for (const id of ['lib:walk', 'lib:read', 'lib:veg', 'lib:meat', 'lib:fast']) expect(offered).not.toContain(id)
-    expect(offered).toContain('lib:stretch')
-    sim.on(addDays(START, 83))
-    expect(all(sim)).not.toContain('lib:walk')
-    sim.on(addDays(START, 84))
-    expect(all(sim)).toContain('lib:walk')
-  })
-
-  it('offers nothing when no card can be added', () => {
-    const sim = new Sim()
-    sim.take('walk')
-    expect(next(sim)).toBeUndefined()
-    expect(next(new Sim(false))).toBeUndefined()
   })
 })
 

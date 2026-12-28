@@ -17,9 +17,16 @@ function write(key: string, value: unknown) {
   }
 }
 
+// The preview named its keys “today:…”. What it kept here goes, like the rest of its data (D53).
+try {
+  for (const key of Object.keys(localStorage)) if (key.startsWith('today:')) localStorage.removeItem(key)
+} catch {
+  // Without access to it, nothing was ever stored there.
+}
+
 /* ---------- questions that were closed ('Leave it', 'Keep it as it is') ---------- */
 
-const CLOSED = 'today:closed'
+const CLOSED = 'closed'
 
 export const loadClosed = () => read<string[]>(CLOSED) ?? []
 
@@ -38,7 +45,7 @@ export interface TimerState {
   since?: number
 }
 
-const timerKey = (runId: string) => `today:timer:${runId}`
+const timerKey = (runId: string) => `timer:${runId}`
 
 export const loadTimer = (runId: string) => read<TimerState>(timerKey(runId))
 

@@ -1,10 +1,11 @@
 /** The rules of the app, as pure functions. `now` is always passed in. */
-import type { AppState, Challenge, Change, Engine, Synced } from '../types'
+import type { AppState, Challenge, Change, Engine, ReviewDecision, Synced } from '../types'
 import { library } from '../library'
 import { screenOwn } from '../safety'
 import { read } from './model'
-import { reduce } from './reduce'
-import { boonsView, suggest, todayView, yearView } from './views'
+import { openPlan } from './plan'
+import { answerReview, catchUp, reduce, type Context } from './reduce'
+import { boonsView, pausedCards, todayView, yearView } from './views'
 
 export { holidayCost } from './model'
 
@@ -27,7 +28,12 @@ function apply(state: AppState, changes: Change[]): AppState {
 }
 
 export function createEngine({ library, screenOwn }: EngineParts): Engine {
-  const model = (state: AppState, now: Date) => read(state, library, screenOwn, now)
+  const context = (now: Date): Context => ({
+    screenOwn,
+    apply,
+    read: (state) => read(state, library, screenOwn, now),
+  })
+  const model = (state: AppState, now: Date) => catchUp(context(now), state).m
   return {
     initialState: () => ({
       // updatedAt 0: a fresh install never overwrites real settings in a merge.
@@ -35,18 +41,24 @@ export function createEngine({ library, screenOwn }: EngineParts): Engine {
         id: 'settings', updatedAt: 0, adult: false, country: 'other',
         hiddenTopics: [], hiddenChallenges: [], eveningTime: '18:00',
       },
-      own: [], runs: [], weeks: [], runWeeks: [], checkIns: [], boons: [],
+      own: [], plan: [], saved: [], runs: [], weeks: [], runWeeks: [], checkIns: [], boons: [],
       pauses: [], badges: [], keptChecks: [], clearances: [], people: [], outings: [],
     }),
-    reduce: (state, command, now) =>
-      reduce({ screenOwn, apply, read: (s) => model(s, now) }, state, command, now),
+    reduce: (state, command, now) => reduce(context(now), state, command, now),
     apply,
+    catchUp: (state, now) => model(state, now).state,
     todayView: (state, now) => todayView(model(state, now)),
     yearView: (state, now, year) => yearView(model(state, now), year),
     boonsView: (state, now) => boonsView(model(state, now)),
-    suggest: (state, now, skip) => suggest(model(state, now), skip),
+    nextWeek: (state, now, decisions: ReviewDecision[] = []) => {
+      const m = model(state, now)
+      if (!m.settings.startOn) return undefined
+      const answered = answerReview(context(now), m, decisions, now)
+      return answered ? openPlan(answered).next(true) : todayView(m).next
+    },
+    pausedCards: (state, now, from, backOn) => pausedCards(model(state, now), from, backOn),
     blocked: (state, challengeId, now) => model(state, now).blocked(challengeId),
-    allChallenges: (state) => model(state, new Date(0)).all,
+    allChallenges: (state) => read(state, library, screenOwn, new Date(0)).all,
   }
 }
 

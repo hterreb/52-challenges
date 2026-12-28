@@ -1,7 +1,7 @@
-/** The safety check of a running card, asked again after a pause (D32). The answer is kept nowhere. */
+/** The safety check of a planned card (D24), or of a running one after a pause (D32). The answer is kept nowhere. */
 import { useState } from 'react'
 import { safetyChecks } from '../../domain/safety'
-import type { SafetyAsk, TodayView } from '../../domain/types'
+import type { Command, SafetyAsk, TodayView } from '../../domain/types'
 import { useNav } from '../../nav'
 import { leaveUncounted } from '../../net'
 import { useAppState, useToday } from '../../store'
@@ -11,22 +11,26 @@ import '../choose/choose.css'
 import { send } from './actions'
 import './today.css'
 
+/** 'Next week: No alcohol' */
+const plannedFor = ({ challenge, startsOn }: SafetyAsk, today?: TodayView) =>
+  `${today && startsOn! <= today.date ? 'This' : 'Next'} week: ${challenge.title}`
+
 /** One open question at a time. Renders nothing when there is none. */
 export function SafetyNotice({ today }: { today: TodayView }) {
   const { open } = useNav()
-  const ask = today.askSafety?.[0]
+  const ask = today.askSafety[0]
   if (!ask) return null
   return (
     <div className="td-kept">
       <Notice
-        title="Before you carry on"
+        title={ask.startsOn ? plannedFor(ask, today) : 'Before you carry on'}
         actions={
           <Button variant="outline" onClick={() => open('safety', ask.runId)}>
             Answer the safety question
           </Button>
         }
       >
-        {`${ask.challenge.title}: you’ve had a pause, so we ask again.`}
+        {ask.startsOn ? 'There’s a short question before it starts.' : `${ask.challenge.title}: you’ve had a pause, so we ask again.`}
       </Notice>
     </div>
   )
@@ -41,49 +45,72 @@ export function SafetySheet({ runId }: { runId: string }) {
   if (open && !ask) setAsk(open)
 
   return (
-    <Sheet title="Welcome back" onClose={close}>
-      {ask ? <Questions ask={ask} /> : today && <p>There’s nothing to answer for this card.</p>}
+    <Sheet title={ask?.startsOn ? 'Before you start' : 'Welcome back'} onClose={close}>
+      {ask ? <Questions ask={ask} onDone={close} /> : today && <p>There’s nothing to answer for this card.</p>}
     </Sheet>
   )
 }
 
-function Questions({ ask }: { ask: SafetyAsk }) {
-  const { close, toast } = useNav()
-  const country = useAppState()?.settings.country ?? 'other'
+/** `onDone` says what became of the card: 'away' means that it was put away or swapped. */
+export function Questions({ ask, onDone }: { ask: SafetyAsk; onDone: (result: 'passed' | 'later' | 'away') => void }) {
+  const { toast } = useNav()
+  const today = useToday()
+  const state = useAppState()
   const [step, setStep] = useState(0)
   const [advice, setAdvice] = useState(false)
   const [busy, setBusy] = useState(false)
-  const kind = ask.kinds[step]!
+  // The support and the emergency number depend on the country, so nothing shows before it is known.
+  if (!state) return null
+  const { country } = state.settings
+  const { challenge, startsOn, kinds } = ask
+  const kind = kinds[step]!
   const { blocks } = safetyChecks[kind]
 
-  const answer = async (suitable: boolean) => {
+  const run = async (command: Command) => {
     setBusy(true)
-    // Before the save, so that the hide is never counted (D44).
-    if (!suitable) leaveUncounted(ask.challenge.id)
-    const outcome = await send({ type: 'answerSafety', runId: ask.runId, suitable })
+    const outcome = await send(command)
     setBusy(false)
     if (!outcome.ok) toast(outcome.message)
     return outcome.ok
   }
+  const answer = (suitable: boolean) => {
+    // Before the save, so that the hide is never counted (D44).
+    if (!suitable) leaveUncounted(challenge.id)
+    return run({ type: 'answerSafety', runId: ask.runId, suitable })
+  }
   const pass = async () => {
     setAdvice(false)
-    if (step + 1 < ask.kinds.length) setStep(step + 1)
-    else if (await answer(true)) close()
+    if (step + 1 < kinds.length) setStep(step + 1)
+    else if (await answer(true)) onDone('passed')
   }
   const stop = async () => {
-    if (await answer(false)) close()
+    // Advice alone hides nothing: the week gets another card.
+    if (await (startsOn ? run({ type: 'swapWeek', week: startsOn }) : answer(false))) onDone('away')
   }
 
-  const shared = { kind, country, busy, problem: null, running: true, onPass: pass }
-  // A blocking check has stopped the card already, so there is only the way out.
-  if (advice) return <SafetyAdvice key="advice" {...shared} onOther={blocks ? close : stop} />
+  const shared = { kind, country, busy, problem: null, running: !startsOn, onPass: pass }
+  // A blocking check has put the card away already, so there is only the way out.
+  if (advice) return <SafetyAdvice key="advice" {...shared} onOther={blocks ? () => onDone('away') : stop} />
+  // The workout check only advises, so its card starts without an answer too.
+  const waits = kinds.some((k) => k !== 'workout')
   return (
     <SafetyQuestion
       key={kind}
       {...shared}
-      suit={ask.challenge.suit}
+      suit={challenge.suit}
       onOther={stop}
-      again={{ title: ask.challenge.title, onLater: close }}
+      about={{
+        // An own amount can bring a check that the title does not explain (D8).
+        heading: !startsOn
+          ? `Before ${challenge.title} carries on`
+          : `${plannedFor(ask, today)}${kind === challenge.safety ? '' : `. ${safetyChecks[kind].title}`}`,
+        note: !startsOn
+          ? 'Much can change during a pause, so we ask again. Your answer isn’t saved.'
+          : waits
+            ? 'Without an answer by Monday, another card takes the week and this one waits for later.'
+            : undefined,
+        onLater: () => onDone('later'),
+      }}
       onSome={() => {
         setAdvice(true)
         if (blocks) void answer(false)

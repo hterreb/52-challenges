@@ -1,13 +1,14 @@
 /** View models: everything a screen needs to know, worked out from the model. */
 import type {
-  BoonsView, CardView, Challenge, DayAction, LocalTime, Pip, ReviewItem, ReviewView, ReviewWeek, Run, RunWeek, TodayView, YearCell,
-  YearDetail, YearView,
+  BoonsView, CardView, Challenge, DayAction, LocalDate, LocalTime, Pip, PlannedCard, ReviewItem, ReviewView, ReviewWeek, Run,
+  RunWeek, TodayView, YearCell, YearDetail, YearView,
 } from '../types'
-import { addDays, daysBetween, localDate, weekDays } from './dates'
+import { addDays, daysBetween, weekDays } from './dates'
 import {
   MAX_ACTIVE, MAX_BOONS, STEADY_WEEKS, WEEK_DAYS,
-  corner, coverLimit, live, stage, type Model, type Progress,
+  corner, coverLimit, inStack, live, stage, type Model, type Progress,
 } from './model'
+import { openPlan, runIdOf } from './plan'
 
 /**
  * A boon covers an active day only (D3, D50). While a day off is left, that can fill the day instead. A boon is never
@@ -64,7 +65,7 @@ const dayWords = (pips: Pip[], workout: boolean, opensAt?: LocalTime) => {
 /** A card in one week, the current one unless told otherwise. */
 export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.thisWeek): CardView {
   const row = m.rowOn(run.id, weekId)
-  const good = m.goodWeeks(run.id)
+  const good = m.goodWeeks(run)
   const amount = row?.amount ?? m.amountOf(challenge, run)
   const needed = amount.activeDays
   const days = weekDays(weekId)
@@ -113,6 +114,7 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
     canCheckIn,
     canRest: toFill && restLeft > 0,
     canUndo: todayOpen && todayCheckIn !== undefined,
+    canSwap: m.canSwap(run),
     joined: row !== undefined,
     leaving: run.state !== 'active' && m.stateOf(run) === 'active' ? run.state : undefined,
     nextLevel: run.level,
@@ -135,6 +137,14 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
       `${waitsForSafety ? ' Waits for the safety question.' : ''}${row ? '' : ' Starts next week.'}`,
   }
 }
+
+/** The planned card, drawn as it will start. */
+const waitingCard = (m: Model, { week, challenge, level, cue, detail, amount }: PlannedCard): CardView => ({
+  ...cardView(m, {
+    id: runIdOf(week, challenge.id), challengeId: challenge.id, level, cue, detail, startedOn: week, state: 'active', askHabitAt: 0, updatedAt: 0,
+  }, challenge),
+  amount,
+})
 
 /** Cards of the stack, newest first. */
 export function cards(m: Model): CardView[] {
@@ -173,8 +183,8 @@ export function reviewEntries(m: Model, weeks = m.weeksToReview()): ReviewEntry[
     const rows = mine.map((c) => c.row)
     const weeksShown: ReviewWeek[] = mine.map((c) => ({ ...c.week, pips: cardView(m, run, challenge, c.week.weekId).pips }))
     const latest = rows.at(-1)!
-    const before = m.goodWeeks(run.id)
-    const after = m.goodWeeks(run.id, [...m.closedRows, ...closingRows])
+    const before = m.goodWeeks(run)
+    const after = m.goodWeeks(run, [...m.closedRows, ...closingRows])
     // Two runs of one challenge can wait in the same review. Only the newest one says what is new.
     const newest = runs.find((r) => r.challengeId === run.challengeId) === run
     const smokeFreeWeek =
@@ -205,30 +215,28 @@ function reviewView(m: Model): ReviewView | undefined {
   return { weeks, items: entries.map((e) => e.item), newBadges: m.newBadges(entries.flatMap((e) => e.rows)) }
 }
 
-/** The first Monday. A sync can bring in weeks from before this phone was set up. */
-const firstWeek = (m: Model) => {
-  const start = m.settings.startOn ?? m.thisWeek
-  return m.rows.length && m.rows[0].weekId < start ? m.rows[0].weekId : start
-}
 /** Weeks since the first one, from 0. Negative before it. */
-const weekNumber = (m: Model) => daysBetween(firstWeek(m), m.thisWeek) / WEEK_DAYS
+const weekNumber = (m: Model) => daysBetween(m.firstWeek, m.thisWeek) / WEEK_DAYS
 
 export function todayView(m: Model): TodayView {
   const { today, thisWeek, settings } = m
   const pause = m.pauseOn(today)
   const stack = m.stackOn(today)
   const set = settings.adult && settings.startOn !== undefined
+  const plan = openPlan(m)
+  const next = set ? plan.next(!m.closed.has(addDays(plan.openMonday(), -WEEK_DAYS))) : undefined
+  // With no card in the stack, the planned one waits for its Monday.
+  const waiting = !stack.length && next?.what === 'starts' ? next : undefined
   const mode: TodayView['mode'] = !set
     ? 'setup'
     : pause
       ? 'paused'
-      : stack.some((run) => run.startedOn <= today)
+      : stack.length
         ? 'running'
-        : stack.length
+        : next!.what !== 'nothing'
           ? 'waiting'
           : 'choose'
-  const newCardStartsOn = m.newCardStart()
-  const room = m.stackOn(newCardStartsOn).length < MAX_ACTIVE
+  const room = m.stackOn(m.nextMonday).length < MAX_ACTIVE
   const toAdd = m.goodWeeksToAdd()
 
   return {
@@ -236,13 +244,14 @@ export function todayView(m: Model): TodayView {
     date: today,
     weekIndex: set ? Math.max(0, weekNumber(m) + 1) : 0,
     dayOfWeek: daysBetween(thisWeek, today) + 1,
-    startsOn: mode === 'waiting' ? stack.map((run) => run.startedOn).sort()[0] : undefined,
-    cards: cards(m),
+    startsOn: mode === 'waiting' ? waiting?.week : undefined,
+    cards: waiting && !pause ? [waitingCard(m, waiting.card!)] : cards(m),
     boons: m.balance,
     pause: pause && { pause, day: daysBetween(pause.from, today) + 1 },
     review: reviewView(m),
-    newCardStartsOn,
-    canAddCard: set && room && toAdd === 0,
+    newCardStartsOn: m.nextMonday,
+    next,
+    madeRoom: plan.madeRoom(),
     goodWeeksToAdd: room && toAdd > 0 ? toAdd : undefined,
     keptDue: pause
       ? []
@@ -250,10 +259,15 @@ export function todayView(m: Model): TodayView {
           .filter(m.keptDue)
           .sort(m.byNewest)
           .map((run) => ({ runId: run.id, title: m.challengeOf(run.challengeId)!.title })),
-    askSafety: [...m.runs]
-      .filter(m.asksSafety)
-      .sort(m.byNewest)
-      .map((run) => ({ runId: run.id, challenge: m.challengeOf(run.challengeId)!, kinds: m.safetyKinds(run) })),
+    askSafety: [
+      ...[...m.runs]
+        .filter(m.asksSafety)
+        .sort(m.byNewest)
+        .map((run) => ({ runId: run.id, challenge: m.challengeOf(run.challengeId)!, kinds: m.safetyKinds(run) })),
+      ...(set ? plan.asking() : []).map((w) => ({
+        runId: runIdOf(w.id, w.challengeId), challenge: m.challengeOf(w.challengeId)!, startsOn: w.id, kinds: m.safetyKinds(w),
+      })),
+    ],
     bringBack: pause
       ? []
       : m.runs
@@ -265,7 +279,7 @@ export function todayView(m: Model): TodayView {
 }
 
 export function yearView(m: Model, year?: number): YearView {
-  const first = firstWeek(m)
+  const first = m.firstWeek
   // One cell for each calendar week, whatever happened in it (D22).
   const current = Math.max(0, weekNumber(m))
   const shown = year !== undefined && Number.isInteger(year) && year >= 1 ? year : Math.floor(current / 52) + 1
@@ -297,13 +311,18 @@ export function yearView(m: Model, year?: number): YearView {
       }
     })
 
+  const plan = openPlan(m)
+  const ran = new Set(m.rows.map((rw) => rw.runId))
   return {
     cells: mondays.map((_, i): YearCell => filled[i]?.cell ?? { state: 'open' }),
     details: filled.map((f) => f.detail),
+    coming: plan.coming().filter((w) => mondays.includes(w.id)).map(plan.view),
+    saved: plan.savedCards(),
     position: (current % 52) + 1,
     year: shown,
-    challenges: m.runs.filter((r) => !m.replaced(r)).sort(m.byNewest).map((run) => {
-      const good = m.goodWeeks(run.id)
+    // A card that was swapped away in its first week never ran.
+    challenges: m.runs.filter((r) => !m.replaced(r) && (inStack(r, m.today) || ran.has(r.id))).sort(m.byNewest).map((run) => {
+      const good = m.goodWeeks(run)
       const state = m.stateOf(run)
       return {
         runId: run.id, challenge: m.challengeOf(run.challengeId)!, corner: corner(state, good), stage: stage(state, good), goodWeeks: good, state,
@@ -328,32 +347,10 @@ export function boonsView(m: Model): BoonsView {
   }
 }
 
-/** FNV-1a: a fixed shuffle without Math.random. */
-function hash(text: string) {
-  let h = 2166136261
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619)
-  return h >>> 0
-}
-
-export function suggest(m: Model, skip: string[] = []): Challenge | undefined {
-  const since = addDays(localDate(m.now), -12 * 7)
-  const first = m.runs.length === 0
-  const inUse = new Set(
-    m.runs
-      .filter((r) => !m.replaced(r) && (r.state !== 'finished' || (r.endedOn ?? m.today) > since))
-      .map((r) => r.challengeId),
-  )
-  const used = (c: Challenge) => m.runs.filter((r) => m.challengeOf(r.challengeId)!.suit === c.suit).length
-  const skipped = (c: Challenge) => skip.filter((id) => id === c.id).length
-  const order = (c: Challenge) => hash(`${m.thisWeek}:${c.id}`)
-
-  return m.all
-    .filter(
-      (c) =>
-        !inUse.has(c.id) &&
-        !(first && c.safety) &&
-        !c.topics.some((t) => m.settings.hiddenTopics.includes(t)) &&
-        m.blocked(c.id) === undefined,
-    )
-    .sort((a, b) => skipped(a) - skipped(b) || used(a) - used(b) || order(a) - order(b))[0]
+/** The planned cards whose whole week lies in a pause like this one (D28). */
+export function pausedCards(m: Model, from: LocalDate, backOn?: LocalDate): PlannedCard[] {
+  const plan = openPlan(m)
+  return plan.coming()
+    .filter((w) => w.id >= from && (backOn === undefined || addDays(w.id, WEEK_DAYS) <= backOn))
+    .map(plan.view)
 }

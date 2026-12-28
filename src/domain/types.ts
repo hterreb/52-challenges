@@ -86,6 +86,8 @@ export interface Settings extends Synced {
   adult: boolean
   /** The first Monday (D22). */
   startOn?: LocalDate
+  /** Random cards are picked with it, so that every device picks the same ones. Set in set-up. */
+  planSeed?: number
   /** ISO country code, or 'other' (D11). */
   country: string
   hiddenTopics: Topic[]
@@ -104,8 +106,8 @@ export interface Cue {
   time?: LocalTime
 }
 
-/** id is `run:${startedOn}:${challengeId}`, so that two devices make the same record. */
-export interface Run extends Synced {
+/** A challenge with everything the person set for it. */
+export interface CardSetup {
   challengeId: string
   level: Level
   /** Set when level is 'own'. */
@@ -113,6 +115,33 @@ export interface Run extends Synced {
   cue?: Cue
   /** A limit, a time or a prayer (D40). Private: never in a reminder, a usage count or a notification. */
   detail?: string
+}
+
+/** One week of the year plan (D23). id is its Monday. */
+export interface PlanWeek extends Synced, CardSetup {
+  /** The person chose this card, so it comes back if it has to make room (D54). No view shows it (D23). */
+  chosen?: true
+  /** The safety check is passed for this start. Which check it was and what was answered is never stored (D24). */
+  cleared?: true
+  /** It had to make room before, and the app said so (D55). */
+  moved?: true
+  /** Its safety check had no answer for one week (D55). */
+  unanswered?: true
+  /** It starts beside the running cards, because the person added it (D26). */
+  joins?: true
+  /** Cards that were swapped away in this week, so that they do not come straight back. */
+  skipped?: string[]
+  /** Set once the week is decided. Before that, the card is still to come. */
+  outcome?: 'started' | 'madeRoom'
+  /** The card that had to make room in this week, for the one time the app says so. */
+  gaveWay?: string
+}
+
+/** A planned card that had to make room (D25). id is the challenge. */
+export interface SavedCard extends Synced, CardSetup {}
+
+/** id is `run:${startedOn}:${challengeId}`, so that two devices make the same record. */
+export interface Run extends Synced, CardSetup {
   /** A Monday. */
   startedOn: LocalDate
   /** What it is, or what it becomes on `endedOn`. */
@@ -225,6 +254,8 @@ export interface Outing extends Synced {
 export interface AppState {
   settings: Settings
   own: OwnChallenge[]
+  plan: PlanWeek[]
+  saved: SavedCard[]
   runs: Run[]
   weeks: Week[]
   runWeeks: RunWeek[]
@@ -286,9 +317,20 @@ export interface DeviceSettings {
 /* ---------- Commands ---------- */
 
 export type Command =
-  | { type: 'completeSetup'; hiddenTopics: Topic[]; country: string }
-  /** `safetyPassed` must be true for a challenge with a safety check. The answer itself is never stored. */
-  | { type: 'takeCard'; challengeId: string; level: Level; ownAmount?: OwnAmount; cue?: Cue; detail?: string; safetyPassed?: boolean }
+  /** Plans all 52 weeks at once (D23). `seed` is for tests: without it, the time of set-up is the seed. */
+  | { type: 'completeSetup'; hiddenTopics: Topic[]; country: string; seed?: number }
+  /**
+   * Chooses a card for a week that has not started. `week` is its Monday. Without `level`, the card comes as it was
+   * saved for later, or else as the standard version, and the other fields do not count. A safety check is asked in
+   * the week before, see `TodayView.askSafety`.
+   */
+  | ({ type: 'planCard'; week: LocalDate; level?: Level } & Omit<CardSetup, 'level'>)
+  /** Another random card for a week to come, or for this week until its card has a check-in. */
+  | { type: 'swapWeek'; week: LocalDate }
+  /** Two weeks to come exchange their cards. */
+  | { type: 'exchangeWeeks'; weeks: [LocalDate, LocalDate] }
+  /** A kept habit from `TodayView.bringBack` gets its card back next Monday (D34). */
+  | { type: 'bringBack'; runId: string }
   | { type: 'hideChallenge'; challengeId: string }
   | { type: 'unhideChallenge'; challengeId: string }
   | { type: 'saveOwn'; challenge: Omit<Challenge, 'id' | 'source'>; id?: string }
@@ -303,10 +345,14 @@ export type Command =
   /**
    * Closes the weeks of the review (D48). `weeks` is what the person saw, from `ReviewView.weeks`, so that a week
    * that ended in the meantime is not closed unseen. One decision for each item with `decide`.
+   * `add` is the challenge the person adds, from `Engine.nextWeek` with the same decisions. Without it: “Not yet” (D26).
    */
-  | { type: 'reviewWeek'; weeks: LocalDate[]; decisions: ReviewDecision[] }
+  | { type: 'reviewWeek'; weeks: LocalDate[]; decisions: ReviewDecision[]; add?: string }
   | { type: 'keptCheck'; runId: string; stillDoing: boolean }
-  /** The safety check asked again after a pause (D32). Not suitable: the card stops and its challenge is hidden. */
+  /**
+   * The answer to a question from `TodayView.askSafety`: for a planned card (D24), or again after a pause (D32).
+   * Not suitable: the challenge is hidden, and a running card stops.
+   */
   | { type: 'answerSafety'; runId: string; suitable: boolean }
   | { type: 'startPause'; kind: 'holiday' | 'health'; from: LocalDate; backOn?: LocalDate }
   | { type: 'endPause' }
@@ -327,8 +373,8 @@ export interface ReviewDecision {
 }
 
 export type Refusal =
-  | 'notSetUp' | 'unknownChallenge' | 'unknownRun' | 'needsSafetyCheck' | 'alreadyRunning'
-  | 'stackFull' | 'newestNotSteady' | 'oneFoodAtATime' | 'fastAndWorkout'
+  | 'notSetUp' | 'unknownChallenge' | 'unknownRun' | 'needsSafetyCheck' | 'alreadyRunning' | 'fastAndWorkout'
+  | 'weekStarted' | 'noOtherCard'
   | 'dayNotOpen' | 'tooEarlyInDay' | 'alreadyDone' | 'noRestDays'
   | 'noBoons' | 'coverLimit' | 'cannotCover' | 'restDaysLeft'
   | 'paused' | 'notPaused' | 'pauseTooLong' | 'invalidDates'
@@ -338,6 +384,47 @@ export type Refusal =
 export type ReduceResult = { ok: true; changes: Change[] } | { ok: false; reason: Refusal }
 
 /* ---------- View models ---------- */
+
+/** A card of the plan that has not started. */
+export interface PlannedCard {
+  /** The Monday it is planned for. */
+  week: LocalDate
+  challenge: Challenge
+  level: Level
+  amount: Amount
+  cue?: Cue
+  /** If `amount.asks` is set and this is missing, the app asks before the first check-in (D40). */
+  detail?: string
+  /** It has a safety check without an answer. It is asked from the Monday before on, in `TodayView.askSafety`. */
+  needsCheck: boolean
+  /** A pause covers its whole week, so it will have to make room (D28). */
+  paused: boolean
+  /** False in its own week: then it can only be swapped (D23). */
+  canChange: boolean
+}
+
+/** A planned card that has to make room, and where it goes: to the Monday of a later week, or to “saved for later”. */
+export interface MakesRoom {
+  challenge: Challenge
+  to: LocalDate | 'saved'
+}
+
+/** What the next open Monday brings, and why. */
+export interface NextWeek {
+  /** The Monday. This week’s own while its card still waits for the answer to the review. */
+  week: LocalDate
+  /**
+   * starts: no other card runs. joins: the person added it. offer: a slot is open, so the review asks “Add” or
+   * “Not yet” (D26). makesRoom: another card goes on. paused: a pause covers the whole week. nothing: no card is left.
+   */
+  what: 'starts' | 'joins' | 'offer' | 'makesRoom' | 'paused' | 'nothing'
+  /** The card that starts, joins or is offered. */
+  card?: PlannedCard
+  /** The planned card that cannot start. With an offer: what happens to it after “Not yet”, or if it is not `card`. */
+  makesRoom?: MakesRoom
+  /** The app has said before that this card moves on, so it does not say it again (D55). */
+  toldBefore?: true
+}
 
 /** 'missed': a past day that nothing fills yet. It can still be filled while its week is open (D47). */
 export type Pip = 'done' | 'rest' | 'covered' | 'paused' | 'missed' | 'today' | 'open'
@@ -372,6 +459,8 @@ export interface CardView {
   canRest: boolean
   /** Today's check-in can be taken back. */
   canUndo: boolean
+  /** Its first week, and nothing is checked in yet: `swapWeek` brings another card (D23). */
+  canSwap: boolean
   /** False while a card waits for the next week. */
   joined: boolean
   /** This is its last week: what it becomes on the next Monday (D52). */
@@ -443,17 +532,20 @@ export interface PauseView {
   day: number
 }
 
-/** A safety check that has to be answered again (D32). */
+/** A safety check that is open: before a planned card starts (D24), or again after a pause (D32). */
 export interface SafetyAsk {
+  /** For a planned card, the ID its run will have. */
   runId: string
   challenge: Challenge
+  /** Set for a planned card: the Monday it starts, if it is cleared. */
+  startsOn?: LocalDate
   /** The checks to show, one after the other. An own amount can bring one of its own (D8). */
   kinds: SafetyKind[]
 }
 
 export interface TodayView {
   /**
-   * setup: not set up yet. choose: no card. waiting: the cards start on a later Monday.
+   * setup: not set up yet. choose: no card runs and none is left to plan. waiting: the next card starts on a later Monday.
    * running and paused speak for themselves. A review never hides any of these: see `review`.
    */
   mode: 'setup' | 'choose' | 'waiting' | 'running' | 'paused'
@@ -470,17 +562,19 @@ export interface TodayView {
   pause?: PauseView
   /** Set while a week that is over waits for its answer. The current week goes on beside it. */
   review?: ReviewView
-  /** The Monday a card taken now would start. */
+  /** The first Monday a card can be chosen for. */
   newCardStartsOn: LocalDate
-  /** A slot is open on that Monday. */
-  canAddCard: boolean
+  /** What the next Monday brings if every running card goes on. `Engine.nextWeek` answers it for other decisions. */
+  next?: NextWeek
+  /** The planned card that had to make room this week. Not set again when the same card moves on (D55). */
+  madeRoom?: MakesRoom
   /** Good weeks still needed on the newest card before another can join. */
   goodWeeksToAdd?: number
   /** Kept habits whose weekly check is due, with or without a running week (D21). */
   keptDue: { runId: string; title: string }[]
-  /** Open safety questions, newest card first. */
+  /** Open safety questions: running cards first, then planned ones. */
   askSafety: SafetyAsk[]
-  /** Kept habits with two “no” answers in a row, offered back while a slot is free. Take the card to bring it back (D34). */
+  /** Kept habits with two “no” answers in a row, offered back while next week has a free slot. See `bringBack` (D34). */
   bringBack: { runId: string; challengeId: string; title: string }[]
   /** The first seven days after a pause suggest the light version. */
   suggestLightAfterPause: boolean
@@ -508,6 +602,10 @@ export interface YearView {
   cells: YearCell[]
   /** One for each week up to the current one, at the same index as in `cells`. */
   details: YearDetail[]
+  /** The cards to come in the shown year, oldest first (D23). */
+  coming: PlannedCard[]
+  /** “Saved for later”. Hidden cards are left out. */
+  saved: { challenge: Challenge; level: Level; amount: Amount; cue?: Cue; detail?: string }[]
   /** Position in the year, 1 to 52. */
   position: number
   /** Which year this is, from 1. */
@@ -534,9 +632,13 @@ export interface Engine {
   todayView(state: AppState, now: Date): TodayView
   yearView(state: AppState, now: Date, year?: number): YearView
   boonsView(state: AppState, now: Date): BoonsView
-  /** The next card to offer, or undefined if everything is hidden or in use. `skip` holds the cards swapped away. */
-  suggest(state: AppState, now: Date, skip?: string[]): Challenge | undefined
-  /** Why a challenge cannot be taken now, or undefined if it can. */
+  /** The state with what time has done to the plan since the last command. The next command writes the same records. */
+  catchUp(state: AppState, now: Date): AppState
+  /** What the next Monday brings if the open review is answered like this. A card without a decision goes on. */
+  nextWeek(state: AppState, now: Date, decisions?: ReviewDecision[]): NextWeek | undefined
+  /** The planned cards that a pause would keep from starting, to show before it is saved (D28). */
+  pausedCards(state: AppState, now: Date, from: LocalDate, backOn?: LocalDate): PlannedCard[]
+  /** Why a challenge cannot be planned, or undefined if it can. */
   blocked(state: AppState, challengeId: string, now: Date): Refusal | undefined
   /** Library and own challenges, hidden ones included. */
   allChallenges(state: AppState): Challenge[]

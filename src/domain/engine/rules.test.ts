@@ -8,7 +8,7 @@ import { createEngine } from './index'
 const amount = (activeDays: 1 | 4 | 5 | 7) => ({ text: 'some', activeDays })
 const own = (patch: Partial<Omit<Challenge, 'id' | 'source'>> = {}) => ({
   suit: 'body' as const, name: 'Mine', title: 'Mine', standard: amount(7), light: amount(7), checkType: 'tap' as const,
-  topics: [], food: false, workout: false, evening: false, boonCover: true, ...patch,
+  topics: ['social' as const], food: false, workout: false, evening: false, boonCover: true, ...patch,
 })
 
 /** Lives `n` full weeks from the current Monday and answers each review. */
@@ -20,11 +20,13 @@ describe('your own number (D30)', () => {
   it('changes the amount and keeps the days of the card', () => {
     const sim = new Sim()
     sim.ok({
-      type: 'takeCard', challengeId: 'lib:gym', level: 'own', safetyPassed: true,
+      type: 'planCard', week: day(8), challengeId: 'lib:gym', level: 'own',
       // Days that are sent along are dropped.
       ownAmount: { text: '50 minutes', activeDays: 1 } as { text: string },
     })
-    const id = sim.runId('gym')
+    const [{ runId: id }] = sim.view().askSafety
+    sim.ok({ type: 'answerSafety', runId: id, suitable: true })
+    sim.day(8).ok({ type: 'changeCue', runId: id })
     expect(sim.card(id).amount).toEqual({ text: '50 minutes', activeDays: 4 })
     expect(sim.state.runs[0].ownAmount).not.toHaveProperty('activeDays')
     sim.ok({ type: 'changeLevel', runId: id, level: 'own', ownAmount: { text: '5 minutes' } })
@@ -151,11 +153,12 @@ describe('a kept habit (D34)', () => {
     const { sim, id } = kept()
     answer(sim, id, 78, false)
     answer(sim, id, 85, false)
-    sim.day(86)
-    const back = sim.take('walk')
-    expect(back).not.toBe(id)
+    sim.day(86).ok({ type: 'bringBack', runId: id })
+    expect(sim.view().bringBack).toEqual([])
+    sim.no({ type: 'bringBack', runId: id }, 'alreadyDone')
+    const back = `run:${day(92)}:lib:walk`
+    sim.day(92).ok({ type: 'changeCue', runId: back })
     expect(sim.state.runs.at(-1)).toMatchObject({ startedOn: day(92), askHabitAt: 12 })
-    sim.day(92)
     expect(sim.card(back)).toMatchObject({ goodWeeks: 10, corner: 10, stage: 'steady' })
     expect(sim.view().bringBack).toEqual([])
     expect(sim.view().keptDue).toEqual([])
@@ -175,7 +178,7 @@ describe('a finished card that is taken again (D37)', () => {
     const second = sim.take('walk')
     expect(sim.card(second)).toMatchObject({ goodWeeks: 4, corner: 5, stage: 'steady' })
     // Steady from the start, so the next card has a slot.
-    expect(sim.view().canAddCard).toBe(true)
+    expect(sim.asked('read')).toBe('offer')
     sim.live(second)
     sim.day(43)
     const review = sim.view().review!
@@ -250,8 +253,7 @@ describe('card details (D40)', () => {
 
   it('takes the detail with the card, and keeps it when the card is taken again', () => {
     const sim = new Sim()
-    sim.ok({ type: 'takeCard', challengeId: 'lib:pray', level: 'standard', detail: 'Compline' })
-    const first = sim.runId('pray')
+    const first = sim.take('pray', { detail: 'Compline' })
     sim.ok({ type: 'checkIn', runId: first, date: day(1) })
     sim.ok({ type: 'stopRun', runId: first })
     sim.day(8)
@@ -290,7 +292,7 @@ describe('one tap (D35)', () => {
     const sim = new Sim()
     const standard = { text: '10', activeDays: 7 as const, target: 10, unit: 'minutes' }
     sim.ok({ type: 'saveOwn', challenge: own({ checkType, standard, light: standard }) })
-    sim.ok({ type: 'takeCard', challengeId: sim.state.own[0].id, level: 'standard' })
+    sim.take(sim.state.own[0].id)
     sim.ok({ type: 'checkIn', runId: sim.state.runs[0].id, date: day(1) })
   })
 })
@@ -300,8 +302,7 @@ describe('deleting an own card', () => {
     const sim = new Sim()
     sim.ok({ type: 'saveOwn', challenge: own({ suit: 'mind' }) })
     const challengeId = sim.state.own[0].id
-    sim.ok({ type: 'takeCard', challengeId, level: 'standard' })
-    const id = sim.state.runs[0].id
+    const id = sim.take(challengeId)
     sim.live(id)
     sim.day(8).review({ [id]: { next: 'finish' } })
     sim.day(15)
@@ -311,7 +312,7 @@ describe('deleting an own card', () => {
     expect(sim.year()).toMatchObject({ cells, details, badges })
     expect(sim.year().challenges).toMatchObject([{ goodWeeks: 1, challenge: { title: 'Mine', suit: 'mind' } }])
     expect(engine.allChallenges(sim.state).map((c) => c.id)).not.toContain(challengeId)
-    sim.no({ type: 'takeCard', challengeId, level: 'standard' }, 'unknownChallenge')
+    sim.no({ type: 'planCard', week: sim.view().newCardStartsOn, challengeId }, 'unknownChallenge')
     sim.no({ type: 'saveOwn', id: challengeId, challenge: own() }, 'unknownChallenge')
   })
 

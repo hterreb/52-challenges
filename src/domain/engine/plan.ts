@@ -1,0 +1,356 @@
+/**
+ * The year plan: one card for each week (D23 to D26, D49, D54, D55).
+ * `settle` works out what time did to the plan since the last command. Reading uses its result without writing it, and
+ * the next command writes it down. It never depends on when or how often the app was opened.
+ */
+import type {
+  CardSetup, Challenge, Change, LocalDate, MakesRoom, NextWeek, PlannedCard, PlanWeek, Run, SavedCard, Synced,
+} from '../types'
+import { addDays, dayStart, daysBetween, later, weekDays } from './dates'
+import { WEEK_DAYS, inStack, live, type Model } from './model'
+
+const YEAR = 52
+
+export const runIdOf = (monday: LocalDate, challengeId: string) => `run:${monday}:${challengeId}`
+
+/** FNV-1a: a fixed shuffle without Math.random. */
+function hash(text: string) {
+  let h = 2166136261
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619)
+  return h >>> 0
+}
+
+export const setupOf = ({ challengeId, level, ownAmount, cue, detail }: CardSetup): CardSetup => ({
+  challengeId, level, ownAmount, cue, detail,
+})
+
+/** A copy of the plan to work on. `at` is the time its changes get, unless a record is newer. */
+export function openPlan(m: Model, at = 0) {
+  const { thisWeek, settings } = m
+  let weeks = new Map(live(m.state.plan).map((w) => [w.id, w]))
+  let saved = new Map(live(m.state.saved).map((s) => [s.id, s]))
+  /** Cards that started and are not written down yet. */
+  const started: Run[] = []
+
+  const put = (id: LocalDate, week: Omit<PlanWeek, 'id' | 'updatedAt'>) => weeks.set(id, { ...week, id, updatedAt: at })
+  const clear = (id: LocalDate) => weeks.delete(id)
+  /** Weeks that are not decided yet, in date order. */
+  const coming = () => [...weeks.values()].filter((w) => !w.outcome).sort((a, b) => a.id.localeCompare(b.id))
+
+  /* ---------- Which cards ---------- */
+
+  const byId = new Map(m.all.filter((c) => !settings.hiddenChallenges.includes(c.id)).map((c) => [c.id, c]))
+  const isRunning = (id: string) => [...m.runs, ...started].some((r) => r.challengeId === id && r.state === 'active')
+  /** The card as it was saved for later, or else its standard version. */
+  const savedSetup = (challengeId: string): CardSetup => setupOf(saved.get(challengeId) ?? { challengeId, level: 'standard' })
+
+  /** Not hidden, not on a hidden topic, and no habit already. */
+  const habits = new Set(m.runs.filter((r) => r.state === 'kept' && !m.replaced(r)).map((r) => r.challengeId))
+  const wanted = [...byId.values()].filter((c) => !c.topics.some((t) => settings.hiddenTopics.includes(t)) && !habits.has(c.id))
+  /** What chance may pick (D24): it has no safety check either, and does not clash with a habit. */
+  const lucky = new Set(wanted.filter((c) => m.fits(c, [])))
+  const isLucky = (card: CardSetup) => lucky.has(byId.get(card.challengeId)!) && !m.safetyKinds(card).length
+
+  /** False for a card that is hidden, gone, or, if chance picked it, not allowed any more. Its week is filled again. */
+  const usable = (w: PlanWeek) =>
+    // A card that had to make room and then started after all has no second turn.
+    byId.has(w.challengeId) && !(w.moved && isRunning(w.challengeId)) && (w.chosen || isLucky(w))
+  const isUnanswered = (w: PlanWeek) => !w.cleared && m.safetyKinds(w).length > 0
+  /** The workout check only advises, so it keeps no card from starting (D24). */
+  const mustAnswer = (w: PlanWeek) => !w.cleared && m.safetyKinds(w).some((kind) => kind !== 'workout')
+  const ready = (w: PlanWeek, others: Run[]) => m.fits(byId.get(w.challengeId)!, others) && !mustAnswer(w)
+
+  const ran = new Set(m.rows.map((rw) => rw.runId))
+  const ranBefore = m.runs.filter((r) => ran.has(r.id))
+  /** How often each card has run or is planned. */
+  const uses = () => {
+    const count = new Map<string, number>()
+    for (const { challengeId } of [...ranBefore, ...started, ...coming()]) count.set(challengeId, (count.get(challengeId) ?? 0) + 1)
+    return (id: string) => count.get(id) ?? 0
+  }
+
+  /**
+   * A random card for a week (D24): suits even over any four weeks, saved cards first, none twice while others are left.
+   * `holes`: how many weeks are being filled, this one included. A card may only come again early, to keep the suits
+   * even, while there is room for all the others too.
+   */
+  const pick = (week: LocalDate, { not = [], beside = [], holes = 1 }: { not?: string[]; beside?: Run[]; holes?: number } = {}) => {
+    const count = uses()
+    const rank = (c: Challenge) => (saved.has(c.id) ? -1 : count(c.id))
+    const pool = [...lucky].filter((c) => !not.includes(c.id) && isLucky(savedSetup(c.id)) && m.fits(c, beside))
+    const least = Math.min(...pool.map(rank))
+    const most = holes > pool.filter((c) => rank(c) === least).length ? least + 1 : least
+    const near = [-3, -2, -1, 1, 2, 3].map((n) => weeks.get(addDays(week, n * WEEK_DAYS))?.challengeId)
+    const suits = near.map((id) => id && m.challengeOf(id)?.suit)
+    const crowd = (c: Challenge) => suits.filter((suit) => suit === c.suit).length
+    const order = (c: Challenge) => hash(`${settings.planSeed}:${week}:${c.id}`)
+    const [best] = pool
+      .filter((c) => rank(c) <= most)
+      .sort((a, b) => crowd(a) - crowd(b) || rank(a) - rank(b) || order(a) - order(b))
+    return best && savedSetup(best.id)
+  }
+
+  /* ---------- Filling the year ---------- */
+
+  /** The Monday after the last planned week. The next 52 are planned as soon as next week belongs to them (D49). */
+  const endFrom = (monday: LocalDate) => {
+    const next = daysBetween(m.firstWeek, monday) / WEEK_DAYS + 1
+    return addDays(m.firstWeek, (Math.floor(next / YEAR) + 1) * YEAR * WEEK_DAYS)
+  }
+
+  const save = (w: PlanWeek) => {
+    if (isRunning(w.challengeId) || coming().some((x) => x.id !== w.id && x.challengeId === w.challengeId)) return
+    saved.set(w.challengeId, { ...setupOf(w), id: w.challengeId, updatedAt: at })
+  }
+
+  /** Fills every open week from this Monday on. The plan of a week that has nothing wrong stays as it is. */
+  const tidy = (from: LocalDate) => {
+    const skipped = new Map(coming().map((w) => [w.id, w.skipped]))
+    for (const w of coming().filter((x) => !usable(x))) {
+      clear(w.id)
+      // Chance may not pick it any more, but the person did not remove it.
+      if (wanted.some((c) => c.id === w.challengeId)) save(w)
+    }
+    const holes: LocalDate[] = []
+    for (let id = from; id < endFrom(from); id = addDays(id, WEEK_DAYS)) if (!weeks.has(id)) holes.push(id)
+    holes.forEach((id, i) => {
+      const not = skipped.get(id)
+      const card = pick(id, { not, holes: holes.length - i })
+      if (card) put(id, { ...card, skipped: not })
+      if (card) saved.delete(card.challengeId)
+    })
+
+    // A card that waits in the plan or runs does not wait in the list too.
+    for (const id of saved.keys()) {
+      if (isRunning(id) || coming().some((w) => w.challengeId === id) || !m.all.some((c) => c.id === id)) saved.delete(id)
+    }
+
+    // No card comes twice while others are left, also after the person moved cards around. The latest weeks change first.
+    const again = () => {
+      const count = uses()
+      const left = Math.min(...[...lucky].filter((c) => !saved.has(c.id) && isLucky(savedSetup(c.id))).map((c) => count(c.id)))
+      for (const w of coming().reverse()) {
+        if (w.id < from || w.chosen || w.joins || count(w.challengeId) < left + 2) continue
+        const card = pick(w.id, { not: [w.challengeId, ...(w.skipped ?? [])] })
+        if (!card || (!saved.has(card.challengeId) && count(card.challengeId) > count(w.challengeId) - 2)) continue
+        put(w.id, { ...card, skipped: w.skipped })
+        return saved.delete(card.challengeId) || true
+      }
+    }
+    while (again());
+  }
+
+  /* ---------- Monday ---------- */
+
+  /** Where a card waits that had to make room in this week. */
+  const placeOf = (id: string, monday: LocalDate): MakesRoom['to'] | undefined =>
+    coming().find((w) => w.id > monday && w.challengeId === id)?.id ?? (saved.has(id) ? 'saved' : undefined)
+
+  /**
+   * The card of this week cannot start. One the person chose goes to the next random week (D54). If that happens again,
+   * it stays ahead of the cards that wait behind it. A card that never had to make room keeps its own week.
+   * Any other card is saved for later (D25). So is one whose check had no answer twice (D55).
+   */
+  const makeRoom = (w: PlanWeek, asked = true) => {
+    const silent = asked && mustAnswer(w)
+    // Beside a habit it can never run (D20), and one that runs already has its turn. There is no point in moving those.
+    const canMove = m.fits(byId.get(w.challengeId)!, []) && !isRunning(w.challengeId) && !(silent && w.unanswered)
+    const after = coming().filter((x) => x.id > w.id)
+    const target = w.chosen && canMove ? after.find((x) => !x.chosen) : undefined
+    if (!target) return save(w)
+    const waiting = w.moved ? after.filter((x) => x.moved && x.id < target.id) : []
+    const mondays = [...waiting, target].map((x) => x.id)
+    for (const [i, x] of [{ ...w, unanswered: silent || w.unanswered || undefined }, ...waiting].entries()) {
+      put(mondays[i], { ...setupOf(x), chosen: true, moved: true, unanswered: x.unanswered })
+    }
+    save(target)
+  }
+
+  /** The runs that take up this week. A card that left before the week was used does not. */
+  const runsIn = (monday: LocalDate) => [
+    ...m.runs.filter((r) => r.startedOn <= monday && m.rowOn(r.id, monday)),
+    ...started.filter((r) => r.startedOn <= monday),
+  ]
+  const isPaused = (monday: LocalDate) => weekDays(monday).every(m.pauseOn)
+
+  /** The review of the week before can still end every running card, because none is checked in this week (D52). */
+  const isWaiting = (monday: LocalDate, others: Run[]) =>
+    !m.closed.has(addDays(monday, -WEEK_DAYS)) &&
+    others.some((r) => r.state === 'active' && r.startedOn < monday) &&
+    !others.some((r) => m.isUsed(m.rowOn(r.id, monday)))
+
+  const start = (card: CardSetup, monday: LocalDate) => {
+    const { challengeId } = card
+    // Taken again: what the person set before, and when the habit question is due, carry on (D37).
+    const before = m.runs.filter((r) => r.challengeId === challengeId && !m.replaced(r)).at(-1)
+    const askHabitAt = !before ? 10 : before.state === 'kept' ? Math.max(10, m.goodWeeks(before) + 2) : before.askHabitAt
+    started.push({
+      id: runIdOf(monday, challengeId), ...setupOf(card), detail: card.detail ?? before?.detail,
+      startedOn: monday, state: 'active', askHabitAt, updatedAt: at,
+    })
+    saved.delete(challengeId)
+  }
+
+  /** The planned card starts, or another one if it cannot. */
+  const begin = (w: PlanWeek, others: Run[]) => {
+    if (usable(w) && ready(w, others)) {
+      put(w.id, { ...w, outcome: 'started', gaveWay: undefined })
+      return start(w, w.id)
+    }
+    const gaveWay = usable(w) && !w.outcome ? giveWay(w) : w.gaveWay
+    const card = pick(w.id, { not: [w.challengeId, ...(w.skipped ?? [])] })
+    if (!card) return put(w.id, { ...w, outcome: 'madeRoom', gaveWay })
+    put(w.id, { ...card, skipped: w.skipped, outcome: 'started', gaveWay })
+    start(card, w.id)
+  }
+
+  /** Makes room, and returns the card if the app has to say so: once for a card that moves on, and when it is saved. */
+  const giveWay = (w: PlanWeek, asked = true) => {
+    makeRoom(w, asked)
+    const to = placeOf(w.challengeId, w.id)
+    return to === 'saved' || (to && !w.moved) ? w.challengeId : undefined
+  }
+
+  /** Decides one week, if that is possible yet. */
+  const decide = (monday: LocalDate) => {
+    const w = weeks.get(monday)
+    if (!w) return
+    const others = runsIn(monday)
+    const over = monday < thisWeek
+    if (w.outcome && (over || others.length)) return
+    const paused = isPaused(monday)
+    if (paused) {
+      // The pause can still end before the week does, and then the card starts (D28).
+      if (!over) return
+    } else {
+      if (!others.length || (w.joins && ready(w, others))) return begin(w, others)
+      if (!over && isWaiting(monday, others)) return
+    }
+    // The question of a paused week was not open, so it does not count as unanswered.
+    const gaveWay = giveWay(w, !paused)
+    put(monday, { ...w, outcome: 'madeRoom', gaveWay })
+  }
+
+  /** The person adds this card in a week, beside the running ones. Another card that was planned there makes room. */
+  const join = (monday: LocalDate, card: CardSetup) => {
+    const w = weeks.get(monday)
+    if (w?.challengeId === card.challengeId) return put(monday, { ...w, joins: true })
+    const gaveWay = w && giveWay(w)
+    put(monday, { ...setupOf(card), chosen: true, joins: true, skipped: w?.skipped, gaveWay })
+    saved.delete(card.challengeId)
+  }
+
+  const settle = () => {
+    const { adult, startOn } = settings
+    if (!adult || !startOn) return
+    const first = coming()[0]?.id ?? thisWeek
+    for (let monday = first < thisWeek ? first : thisWeek; monday <= thisWeek; monday = addDays(monday, WEEK_DAYS)) {
+      at = dayStart(monday)
+      tidy(later(startOn, monday))
+      if (monday < startOn) continue
+      decide(monday)
+      tidy(monday)
+    }
+  }
+
+  /* ---------- Looking ahead ---------- */
+
+  /** The first Monday that is not decided. This week’s own while its card waits, or once the review leaves it free. */
+  const openMonday = () => {
+    const w = weeks.get(thisWeek)
+    return w && (!w.outcome || (!runsIn(thisWeek).length && usable(w) && ready(w, []))) ? thisWeek : m.nextMonday
+  }
+  const runsOn = (monday: LocalDate) =>
+    monday > thisWeek ? m.stackOn(monday) : runsIn(monday).filter((r) => inStack(r, m.today))
+
+  /** Where the card of this week would go, without moving it. */
+  const wouldGo = (w: PlanWeek): Pick<NextWeek, 'makesRoom' | 'toldBefore'> => {
+    const before = [weeks, saved] as const
+    ;[weeks, saved] = [new Map(weeks), new Map(saved)]
+    makeRoom(w, !isPaused(w.id))
+    const to = placeOf(w.challengeId, w.id)
+    ;[weeks, saved] = before
+    if (!to) return {}
+    return { makesRoom: { challenge: byId.get(w.challengeId)!, to }, ...(w.moved && to !== 'saved' && { toldBefore: true }) }
+  }
+
+  const view = (w: PlanWeek): PlannedCard => {
+    const challenge = byId.get(w.challengeId)!
+    return {
+      week: w.id, challenge, level: w.level, amount: m.amountOf(challenge, w), cue: w.cue, detail: w.detail,
+      needsCheck: isUnanswered(w), paused: isPaused(w.id), canChange: w.id > thisWeek,
+    }
+  }
+
+  /** What the open Monday brings. `asking`: the review can still add the card, so an open slot is an offer. */
+  const next = (asking: boolean): NextWeek => {
+    const week = openMonday()
+    const w = weeks.get(week)
+    if (!w || !usable(w)) return { week, what: 'nothing' }
+    if (isPaused(week)) return { week, what: 'paused', ...wouldGo(w) }
+    const others = runsOn(week)
+    if (!others.length) return { week, what: 'starts', card: view(w) }
+    const fits = m.fits(byId.get(w.challengeId)!, others)
+    if (w.joins && fits) return { week, what: 'joins', card: view(w) }
+    if (!asking || !m.slotOpen(others)) return { week, what: 'makesRoom', ...wouldGo(w) }
+    if (fits) return { week, what: 'offer', card: view(w), ...wouldGo(w) }
+    const other = pick(week, { not: [w.challengeId, ...(w.skipped ?? [])], beside: others })
+    if (!other) return { week, what: 'makesRoom', ...wouldGo(w) }
+    return { week, what: 'offer', card: view({ ...other, id: week, updatedAt: 0 }), ...wouldGo(w) }
+  }
+
+  /** The planned cards whose safety check can be answered now: from the Monday before they start (D24). */
+  const asking = () =>
+    coming().filter((w) => (w.id === thisWeek || w.id === m.nextMonday) && isUnanswered(w) && !isPaused(w.id))
+
+  /** The card that had to make room this week, if the app says so. */
+  const madeRoom = (): MakesRoom | undefined => {
+    const challenge = byId.get(weeks.get(thisWeek)?.gaveWay ?? '')
+    const to = challenge && placeOf(challenge.id, thisWeek)
+    return to ? { challenge: challenge!, to } : undefined
+  }
+
+  const savedCards = () =>
+    [...saved.values()]
+      .filter((s) => byId.has(s.challengeId))
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((s) => {
+        const { challengeId, ...card } = setupOf(s)
+        const challenge = byId.get(challengeId)!
+        return { challenge, ...card, amount: m.amountOf(challenge, s) }
+      })
+
+  /* ---------- What to write ---------- */
+
+  const changes = (): Change[] => {
+    const diff = <T extends Synced>(table: Change['table'], before: T[], after: Map<string, T>): Change[] => {
+      const old = new Map(before.map((r) => [r.id, r]))
+      const newer = (r: T) => ({ ...r, updatedAt: Math.max(r.updatedAt, (old.get(r.id)?.updatedAt ?? -1) + 1) })
+      return [
+        ...[...after.values()].filter((r) => r !== old.get(r.id)).map((r) => ({ table, record: newer(r) })),
+        ...live(before)
+          .filter((r) => !after.has(r.id))
+          .map((r) => ({ table, record: { ...newer({ ...r, updatedAt: at }), deleted: true as const } })),
+      ]
+    }
+    return [
+      ...diff('plan', m.state.plan, weeks),
+      ...diff<SavedCard>('saved', m.state.saved, saved),
+      ...diff('runs', m.state.runs, new Map([...live(m.state.runs), ...started].map((r) => [r.id, r]))),
+    ]
+  }
+
+  return {
+    week: (monday: LocalDate) => weeks.get(monday),
+    covers: (monday: LocalDate) => monday >= settings.startOn! && monday < endFrom(later(settings.startOn!, thisWeek)),
+    put, clear, coming, savedSetup, pick, join, mustAnswer, settle, changes,
+    openMonday, runsOn, next, asking, madeRoom, view, savedCards,
+  }
+}
+
+/** What time did to the plan: random cards for open weeks, planned cards that started, and those that had to make room. */
+export function settle(m: Model): Change[] {
+  const plan = openPlan(m)
+  plan.settle()
+  return plan.changes()
+}

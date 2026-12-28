@@ -67,7 +67,7 @@ describe('the safety check after a pause (D32)', () => {
     expect(sim.view()).toMatchObject({ mode: 'choose', cards: [], askSafety: [], newCardStartsOn: day(8) })
     expect(sim.state.settings.hiddenChallenges).toEqual(['lib:fast'])
     expect(sim.state.clearances).toEqual([])
-    sim.refuse('fast', 'notAllowed')
+    expect(sim.asked('fast')).toBe('notAllowed')
     // The week stays in the year (D29).
     expect(sim.year().details[0].cards).toMatchObject([{ runId: run, count: 1 }])
   })
@@ -82,7 +82,7 @@ describe('the safety check after a pause (D32)', () => {
   it('asks for a check that only an own amount brought in (D8)', () => {
     const sim = new Sim()
     const ownAmount = { text: 'no beer', activeDays: 7 } as const
-    sim.ok({ type: 'takeCard', challengeId: 'lib:walk', level: 'own', ownAmount, safetyPassed: true })
+    sim.take('walk', { level: 'own', ownAmount })
     sim.day(2).ok(health(2, 4))
     expect(sim.day(4).view().askSafety).toMatchObject([{ kinds: ['alcohol'] }])
   })

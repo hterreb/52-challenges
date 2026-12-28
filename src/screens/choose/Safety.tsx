@@ -29,17 +29,17 @@ interface CheckProps {
   onOther: () => void
   /** The card already runs and is asked again after a pause (D32). */
   running?: boolean
-  /** Asked again: the heading that names the card, and a way to answer later. */
-  again?: { title: string; onLater: () => void }
+  /** The heading that names the card, what the answer decides, and a way to answer later. */
+  about: { heading: string; note?: string; onLater: () => void }
 }
 
-export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onSome, onOther, running, again }: CheckProps) {
+export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onSome, onOther, running, about }: CheckProps) {
   const check = safetyChecks[kind]
   return (
     <Step>
       <div className={`ch-check-head ui-suit-${suit}`}>
         <SuitIcon suit={suit} />
-        <h3>{again ? `Before ${again.title} carries on` : check.title}</h3>
+        <h3>{about.heading}</h3>
       </div>
       <p>{check.intro}</p>
       {check.items.length > 0 && (
@@ -49,11 +49,8 @@ export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onS
           ))}
         </ul>
       )}
-      {again ? (
-        <p className="ui-quiet">Much can change during a pause, so we ask again. Your answer isn’t saved.</p>
-      ) : (
-        check.footnote && <p className="ui-quiet">{check.footnote}</p>
-      )}
+      {!running && check.footnote && <p className="ui-quiet">{check.footnote}</p>}
+      {about.note && <p className="ui-quiet">{about.note}</p>}
       {check.limits.map((limit) => (
         <p key={limit} className="ui-quiet">
           {limit}
@@ -83,23 +80,22 @@ export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onS
             </Button>
           </>
         )}
-        {again && (
-          <Button variant="quiet" onClick={again.onLater}>
-            Ask me later
-          </Button>
-        )}
+        <Button variant="quiet" onClick={about.onLater}>
+          Ask me later
+        </Button>
       </div>
     </Step>
   )
 }
 
-export function SafetyAdvice({ kind, country, busy, problem, onPass, onOther, running }: Omit<CheckProps, 'suit' | 'onSome'>) {
+export function SafetyAdvice({ kind, country, busy, problem, onPass, onOther, running }: Omit<CheckProps, 'suit' | 'onSome' | 'about'>) {
   const { open } = useNav()
   const check = safetyChecks[kind]
   const advice = check.advice!
   const number = emergencyNumber(country)
   return (
     <Step>
+      <h3>{advice.title}</h3>
       <p>{advice.body}</p>
       {advice.emergency && (
         <div className="ch-box">

@@ -3,12 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../App'
 import { NavProvider } from '../../nav'
 import { KeptChecks } from '.'
-import type { Command, TodayView } from '../../domain/types'
+import type { CardSetup, Command, TodayView } from '../../domain/types'
 import { engine } from '../../domain/engine'
+import { localDate } from '../../domain/engine/dates'
 import { countUsage } from '../../net/usage'
 import { reminderTimes } from '../../net/reminders'
 import { reminderText } from '../../pwa/reminder'
-import { dispatch, eraseEverything, loadState } from '../../store'
+import { dispatch, eraseEverything, loadState, now } from '../../store'
+import { setUpOnSunday, startCard } from '../../test/plan'
 
 const reminders = vi.hoisted(() => vi.fn())
 const uncounted = vi.hoisted(() => vi.fn())
@@ -25,9 +27,10 @@ async function ok(command: Command) {
   const result = await dispatch(command)
   expect(result, JSON.stringify(command)).toMatchObject({ ok: true })
 }
-async function take(challengeId: string, extra: Partial<Extract<Command, { type: 'takeCard' }>> = {}) {
-  await ok({ type: 'takeCard', challengeId, level: 'standard', safetyPassed: true, ...extra })
-  return (await loadState()).runs.find((r) => r.challengeId === challengeId)!.id
+async function take(challengeId: string, card?: Partial<CardSetup>) {
+  // Set-up was on the Sunday before.
+  if (localDate(now()) < date(1)) at(1)
+  return startCard(challengeId, card)
 }
 const checkIns = async () => (await loadState()).checkIns.filter((c) => !c.deleted)
 
@@ -37,12 +40,10 @@ const none = (name: string | RegExp) => expect(screen.queryByRole('button', { na
 const says = (text: string | RegExp) => screen.findByText(text)
 
 beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ['Date'] })
-  at(1)
   localStorage.clear()
   reminders.mockClear()
   await eraseEverything()
-  await ok({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
+  await setUpOnSunday()
 })
 afterEach(() => vi.useRealTimers())
 
@@ -470,11 +471,6 @@ describe('the stack', () => {
   it('puts the newest card in front and brings a strip forward with its own controls', async () => {
     const walk = await take('lib:walk')
     const next = await goodWeeks(walk, 4)
-    const first = render(<App />)
-    await press('Add a card')
-    expect(await screen.findByRole('dialog', { name: 'Add a card' })).toBeTruthy()
-    first.unmount()
-
     await take('lib:journal')
     at(next)
     render(<App />)
@@ -489,8 +485,10 @@ describe('the stack', () => {
 
   it('asks about a kept habit once a week', async () => {
     const walk = await take('lib:walk')
+    await ok({ type: 'planCard', week: date(71), challengeId: 'lib:journal' })
     const next = await goodWeeks(walk, 10)
-    const journal = await take('lib:journal')
+    // Walk is kept, so the planned card has started (D25).
+    const journal = `run:${date(71)}:lib:journal`
     // Nothing is open, so no other news stands in the way.
     for (let d = next; d < next + 7; d++) {
       at(d)
@@ -529,7 +527,7 @@ describe('card details (D40)', () => {
     at(2)
     const today = engine.todayView(after, new Date())
     expect(
-      JSON.stringify([reminderText(today, true), reminderTimes(after, today.date), countUsage(before, after)]),
+      JSON.stringify([reminderText(today, true), reminderTimes(after, now()), countUsage(before, after)]),
     ).not.toContain('Compline')
   })
 })
@@ -622,6 +620,25 @@ describe('card details', () => {
     await act(() => vi.waitFor(async () => expect((await loadState()).runs[0]!.cue).toEqual({ text: 'After lunch', time: '13:00' })))
   })
 
+  it('swaps the card of this week, until its first check-in (D23)', async () => {
+    const walk = await take('lib:walk')
+    const first = render(<App />)
+    await press('Card details')
+    await press('Swap for another card')
+    await says('Here’s another card.')
+    const [run] = (await loadState()).runs.filter((r) => r.state === 'active')
+    expect(run!.id).not.toBe(walk)
+    expect(run!.startedOn).toBe(date(1))
+    first.unmount()
+
+    at(1, '23:00')
+    await ok({ type: 'checkIn', runId: run!.id, date: date(1) })
+    render(<App />)
+    await press('Card details')
+    await button('Stop this card')
+    none('Swap for another card')
+  })
+
   it('stops a card only after asking', async () => {
     await take('lib:walk')
     render(<App />)
@@ -659,12 +676,16 @@ describe('the safety question after a pause', () => {
   })
 
   it('stops and hides a card that is not suitable, and keeps the advice on screen', async () => {
-    await afterPause('lib:overnight-fast')
+    const fast = await afterPause('lib:overnight-fast')
     await press('Answer the safety question')
     await press('Yes, or I’m not sure')
+    await screen.findByRole('heading', { name: 'This one isn’t for you' })
     await says('Please don’t fast. A doctor can tell you what is safe for you.')
     await vi.waitFor(async () => expect((await loadState()).settings.hiddenChallenges).toEqual(['lib:overnight-fast']))
-    expect((await loadState()).runs[0]!.state).toBe('finished')
+    const { runs } = await loadState()
+    expect(runs.find((r) => r.id === fast)!.state).toBe('finished')
+    // Nothing was checked in, so another card takes the week (D52).
+    expect(runs.filter((r) => r.state === 'active')).toHaveLength(1)
     expect(uncounted).toHaveBeenCalledWith('lib:overnight-fast')
     await says('Please don’t fast. A doctor can tell you what is safe for you.')
     await press('Back to today')

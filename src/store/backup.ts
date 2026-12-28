@@ -7,10 +7,12 @@ import { parseState } from './validate'
 /** Written into the file. It stays when the name changes. */
 const APP_ID = 'fifty-two'
 /** Raise it when the data changes in a way that an older app cannot read. */
-const FORMAT = 1
+const FORMAT = 2
+/** The preview from before the Monday weeks (D53). */
+const PREVIEW_FORMAT = 1
 export const MAX_BACKUP_BYTES = 50 * 1024 * 1024
 
-export type BackupProblem = 'tooLarge' | 'unreadable' | 'notABackup' | 'newerFormat' | 'damaged'
+export type BackupProblem = 'tooLarge' | 'unreadable' | 'notABackup' | 'preview' | 'newerFormat' | 'damaged'
 export type RestoreResult = { ok: true } | { ok: false; reason: BackupProblem }
 
 export async function createBackup(): Promise<{ filename: string; blob: Blob }> {
@@ -40,6 +42,7 @@ export async function readBackup(file: Blob): Promise<BackupContents> {
   }
   const { app, format, data, createdAt } = (parsed ?? {}) as Record<string, unknown>
   if (app !== APP_ID || typeof format !== 'number') return refuse('notABackup')
+  if (format === PREVIEW_FORMAT) return refuse('preview')
   if (format > FORMAT) return refuse('newerFormat')
   const state = format === FORMAT ? parseState(data) : undefined
   if (!state) return refuse('damaged')

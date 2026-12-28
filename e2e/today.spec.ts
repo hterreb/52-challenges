@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { engine } from '../src/domain/engine'
-import type { AppState, Command } from '../src/domain/types'
+import type { AppState } from '../src/domain/types'
+import { withCard } from '../src/test/withCard'
 
 test.skip(({ isMobile }) => !isMobile, 'The phone layout.')
 
@@ -9,17 +10,12 @@ const at = (day: number, time = '20:00') => `2027-01-${String(3 + day).padStart(
 
 /** A set-up person with these cards, built by the real rules. Monday 4 January 2027 is day 1. */
 function stateWith(challenges: string[]): AppState {
-  const now = new Date(at(1, '08:00'))
-  let state = engine.initialState(now)
-  const run = (command: Command) => {
-    const result = engine.reduce(state, command, now)
-    if (!result.ok) throw new Error(result.reason)
-    state = engine.apply(state, result.changes)
-  }
-  run({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
-  for (const challengeId of challenges) {
-    run({ type: 'takeCard', challengeId, level: 'standard', safetyPassed: true, cue: { text: 'After lunch' } })
-  }
+  const sunday = new Date(at(0))
+  let state = engine.initialState(sunday)
+  const result = engine.reduce(state, { type: 'completeSetup', hiddenTopics: [], country: 'GB', seed: 1 }, sunday)
+  if (!result.ok) throw new Error(result.reason)
+  state = engine.apply(state, result.changes)
+  for (const id of challenges) state = withCard(state, id, new Date(at(1, '08:00')), { cue: { text: 'After lunch' } }).state
   return state
 }
 

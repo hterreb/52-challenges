@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import type { CardView, Level, LocalDate, OwnAmount } from '../../domain/types'
 import { safetyChecks } from '../../domain/safety'
+import { mondayOf } from '../../domain/engine/dates'
 import { useNav } from '../../nav'
+import { countSwap } from '../../net'
 import { useToday } from '../../store'
 import { Button, Card, ChoiceGroup, ChoiceRow, Field, Notice, NumberStepper, Sheet } from '../../ui'
 import { detailKind } from '../cards/text'
@@ -119,6 +121,12 @@ export function RunSheet({ runId }: { runId?: string }) {
   const [stopping, setStopping] = useState(false)
   const card = today?.cards.find((c) => c.runId === runId)
 
+  /** Until the first check-in, its week can still get another card (D23). */
+  const swap = async () => {
+    if (!(await run({ type: 'swapWeek', week: mondayOf(today!.date) }, 'Here’s another card.'))) return
+    void countSwap(card!.challenge.id).catch(() => {})
+    close()
+  }
   const stop = async () => {
     if (!(await run({ type: 'stopRun', runId: runId! }))) return
     saveTimer(runId!, undefined)
@@ -133,6 +141,11 @@ export function RunSheet({ runId }: { runId?: string }) {
         <>
           <Card card={card} />
           {card.leaving && <p>This is its last week.</p>}
+          {card.canSwap && (
+            <Button variant="outline" onClick={swap}>
+              Swap for another card
+            </Button>
+          )}
           {card.canUndo && (
             <Button variant="outline" onClick={() => run({ type: 'undoCheckIn', runId: card.runId, date: today.date }, 'Undone.')}>
               Undo today’s check-in

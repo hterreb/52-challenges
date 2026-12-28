@@ -1,6 +1,6 @@
 import type {
   Amount, AppState, Badge, BadgeKind, BoonEntry, CheckIn, Clearance, Cue, KeptCheck, Outing, OwnAmount, OwnChallenge, Pause, Person,
-  Run, RunWeek, Settings, Synced, TableName, Topic, Week,
+  PlanWeek, Run, RunWeek, SavedCard, Settings, Synced, TableName, Topic, Week,
 } from '../domain/types'
 import { mondayOf } from '../domain/engine/dates'
 import { TABLES } from './db'
@@ -111,6 +111,16 @@ const ownAmount = object<OwnAmount>({ text: short, target: optional(quantity), u
 
 const record = { id, updatedAt: instant }
 
+const yes = optional(oneOf(true))
+const challengeId = text(500, /^(lib|own):/)
+const cardSetup = {
+  challengeId,
+  level,
+  ownAmount: optional(ownAmount),
+  cue: optional(object<Cue>({ text: short, time: optional(time) })),
+  detail: optional(short),
+}
+
 const checks: { [K in Exclude<TableName, 'settings'>]: Check<AppState[K][number]> } = {
   own: object<OwnChallenge>({
     ...record,
@@ -129,18 +139,29 @@ const checks: { [K in Exclude<TableName, 'settings'>]: Check<AppState[K][number]
     evening: bool,
     boonCover: bool,
     note: optional(short),
-    morning: optional(oneOf(true)),
+    morning: yes,
     thenDays: optional(integer<Amount['activeDays']>(1, 7)),
-    eightWeeks: optional(oneOf(true)),
-    removed: optional(oneOf(true)),
+    eightWeeks: yes,
+    removed: yes,
   }),
+  // A planned card whose challenge is gone is left out by the engine, so these need no check of their references.
+  plan: object<PlanWeek>({
+    ...record,
+    ...cardSetup,
+    id: monday,
+    chosen: yes,
+    cleared: yes,
+    moved: yes,
+    unanswered: yes,
+    joins: yes,
+    skipped: optional(list(challengeId)),
+    outcome: optional(oneOf('started', 'madeRoom')),
+    gaveWay: optional(challengeId),
+  }),
+  saved: object<SavedCard>({ ...record, ...cardSetup }),
   runs: object<Run>({
     ...record,
-    challengeId: text(500, /^(lib|own):/),
-    level,
-    ownAmount: optional(ownAmount),
-    cue: optional(object<Cue>({ text: short, time: optional(time) })),
-    detail: optional(short),
+    ...cardSetup,
     startedOn: monday,
     state: oneOf('active', 'finished', 'kept'),
     endedOn: optional(date),
@@ -160,7 +181,7 @@ const checks: { [K in Exclude<TableName, 'settings'>]: Check<AppState[K][number]
     ...record,
     runId: id,
     date,
-    rest: optional(oneOf(true)),
+    rest: yes,
     value: optional(quantity),
     text: optional(long),
     person: optional(short),
@@ -186,6 +207,7 @@ const settings = object<Settings>({
   updatedAt: instant,
   adult: bool,
   startOn: optional(monday),
+  planSeed: optional(integer(Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)),
   country: text(5, /^([A-Za-z]{2}|other)$/),
   hiddenTopics: list(topic),
   hiddenChallenges: list(id),
@@ -227,6 +249,7 @@ function checkReferences(state: AppState) {
   const pauses = ids(state.pauses)
   const live = <T extends Synced>(rows: T[]) => rows.filter((row) => !row.deleted)
 
+  for (const card of live(state.saved)) ensure(card.id === card.challengeId, 'saved card')
   for (const run of live(state.runs)) ensure(!run.challengeId.startsWith('own:') || own.has(run.challengeId), 'challenge')
   for (const row of live(state.runWeeks)) {
     ensure(runs.has(row.runId) && row.id === `${row.weekId}:${row.runId}`, 'run week')

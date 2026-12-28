@@ -22,17 +22,18 @@ const FIFTH = 4 * 7 + 1
 describe('the stack', () => {
   it('opens a slot after four good weeks', () => {
     const { sim, walk } = walking(3)
-    sim.refuse('read', 'newestNotSteady')
-    expect(sim.view()).toMatchObject({ canAddCard: false, goodWeeksToAdd: 1 })
+    expect(sim.asked('read')).toBe('makesRoom')
+    expect(sim.view().goodWeeksToAdd).toBe(1)
     const [item] = live(sim, walk)
     expect(item).toMatchObject({ becomesSteady: true, goodWeeksAfter: 4 })
     sim.review()
     expect(sim.badges).toContain('steady')
     expect(sim.card(walk).stage).toBe('steady')
-    expect(sim.view()).toMatchObject({ canAddCard: true, goodWeeksToAdd: undefined })
+    expect(sim.asked('read')).toBe('offer')
+    expect(sim.view().goodWeeksToAdd).toBeUndefined()
     sim.take('read')
     expect(sim.view().cards.map((c) => c.challenge.id)).toEqual(['lib:read', 'lib:walk'])
-    sim.refuse('stretch', 'newestNotSteady')
+    expect(sim.asked('stretch')).toBe('makesRoom')
   })
 
   it('holds three active challenges at most; kept ones do not count', () => {
@@ -41,64 +42,52 @@ describe('the stack', () => {
     for (let i = 0; i < 4; i++) sim.fullWeek(walk, read)
     const stretch = sim.take('stretch')
     sim.fullWeek(walk, read, stretch)
-    sim.refuse('friend', 'stackFull')
-    expect(sim.view()).toMatchObject({ canAddCard: false, goodWeeksToAdd: undefined })
+    expect(sim.asked('friend')).toBe('makesRoom')
+    expect(sim.view().goodWeeksToAdd).toBeUndefined()
     // The review of this week is walk's tenth good week.
     live(sim, walk, read, stretch)
     sim.review({ [walk]: { next: 'keep', habitScore: 4 } })
     for (let i = 0; i < 2; i++) sim.fullWeek(read, stretch)
     expect(sim.card(stretch).goodWeeks).toBe(4)
+    expect(sim.asked('friend')).toBe('offer')
     sim.take('friend')
     expect(sim.view().cards).toHaveLength(3)
   })
 
-  it('does not take a running or a hidden challenge', () => {
+  it('plans no running and no hidden challenge', () => {
     const { sim } = walking(4)
-    sim.refuse('walk', 'alreadyRunning')
+    expect(sim.asked('walk')).toBe('alreadyRunning')
     sim.ok({ type: 'hideChallenge', challengeId: 'lib:read' })
-    sim.refuse('read', 'notAllowed')
+    expect(sim.asked('read')).toBe('notAllowed')
     expect(engine.blocked(sim.state, 'lib:read', sim.now)).toBe('notAllowed')
     sim.ok({ type: 'unhideChallenge', challengeId: 'lib:read' })
     expect(engine.blocked(sim.state, 'lib:read', sim.now)).toBeUndefined()
-    sim.refuse('nothing', 'unknownChallenge')
+    expect(sim.asked('nothing')).toBe('unknownChallenge')
     sim.no({ type: 'hideChallenge', challengeId: 'lib:nothing' }, 'unknownChallenge')
   })
 
   it.each([
-    ['one food challenge at a time (D17)', 'veg', 'meat', 'oneFoodAtATime'],
-    ['no workout beside the fast', 'fast', 'gym', 'fastAndWorkout'],
-    ['no fast beside a workout', 'gym', 'fast', 'fastAndWorkout'],
-  ] as const)('%s', (_name, first, second, reason) => {
+    ['one food challenge at a time (D17)', 'veg', 'meat'],
+    ['no workout beside the fast', 'fast', 'gym'],
+    ['no fast beside a workout', 'gym', 'fast'],
+  ])('%s', (_name, first, second) => {
     const sim = new Sim()
     const runId = sim.take(first)
     for (let i = 0; i < 4; i++) sim.fullWeek(runId)
-    sim.refuse(second, reason)
-    expect(engine.blocked(sim.state, `lib:${second}`, sim.now)).toBe(reason)
+    expect(sim.asked('read')).toBe('offer')
+    expect(sim.asked(second)).toBe('makesRoom')
+    // It can still be planned: the first card may be over by then.
+    expect(engine.blocked(sim.state, `lib:${second}`, sim.now)).toBeUndefined()
   })
 
-  it.each(['alcohol', 'smoke', 'fast', 'gym'])('needs the safety check for %s', (id) => {
-    const sim = new Sim()
-    sim.no({ type: 'takeCard', challengeId: `lib:${id}`, level: 'standard' }, 'needsSafetyCheck')
-    sim.no({ type: 'takeCard', challengeId: `lib:${id}`, level: 'standard', safetyPassed: false }, 'needsSafetyCheck')
-  })
-
-  it.each([
-    [1, FIFTH],
-    [2, FIFTH + 7],
-    [7, FIFTH + 7],
-  ])('starts a card on a Monday only: taken on day %i of a week (D22)', (n, startedOn) => {
+  it.each([1, 2, 7])('starts a card on a Monday only: planned on day %i of a week (D22)', (n) => {
     const { sim } = walking(4)
     sim.day(FIFTH + n - 1)
-    expect(sim.view().newCardStartsOn).toBe(day(startedOn))
-    const read = sim.take('read')
-    expect(sim.state.runs.at(-1)!.startedOn).toBe(day(startedOn))
-    const joins = n === 1
-    expect(sim.card(read)).toMatchObject({ joined: joins, canCheckIn: joins })
-    if (!joins) {
-      expect(sim.card(read).label).toContain('Starts next week.')
-      sim.no({ type: 'checkIn', runId: read, date: localDate(sim.now) }, 'dayNotOpen')
-      expect(sim.day(startedOn).card(read)).toMatchObject({ joined: true, canCheckIn: true })
-    }
+    const { newCardStartsOn } = sim.view()
+    expect(newCardStartsOn).toBe(day(FIFTH + 7))
+    sim.ok({ type: 'planCard', week: newCardStartsOn, challengeId: 'lib:read' })
+    expect(sim.view().cards.map((c) => c.challenge.id)).toEqual(['lib:walk'])
+    expect(sim.state.runs).toHaveLength(1)
   })
 
   it('leaves a waiting card out of the week that runs before it', () => {
@@ -121,7 +110,7 @@ describe('stopping (D29)', () => {
     expect(sim.view()).toMatchObject({ mode: 'choose', cards: [], newCardStartsOn: day(15) })
     sim.no(stop(walk), 'unknownRun')
     const read = sim.take('read')
-    expect(sim.view()).toMatchObject({ mode: 'waiting', startsOn: day(15) })
+    expect(sim.view()).toMatchObject({ mode: 'waiting', startsOn: day(15), cards: [{ runId: read, joined: false }] })
     expect(sim.day(15).view().review!.items.map((i) => [i.card.runId, i.decide, i.weeks[0].result])).toEqual([[walk, false, 'short']])
     sim.review()
     expect(sim.result(walk, 8)).toBe('short')
@@ -146,15 +135,6 @@ describe('stopping (D29)', () => {
     expect(sim.view().newCardStartsOn).toBe(day(8))
     sim.day(8).review()
     expect(sim.result(walk, 1)).toBe('short')
-  })
-
-  it('leaves no week behind for a card that had not started', () => {
-    const sim = new Sim({ today: day(3) })
-    sim.ok(stop(sim.take('walk')))
-    expect(sim.view()).toMatchObject({ mode: 'choose', newCardStartsOn: day(8) })
-    const again = sim.take('walk')
-    expect(sim.day(8).view().cards.map((c) => c.runId)).toEqual([again])
-    expect(sim.day(16).view().review!.weeks).toEqual([day(8)])
   })
 
   it('leaves the days up to the stop open until the review', () => {
@@ -293,24 +273,24 @@ describe('a kept fast or workout (D20)', () => {
     ['gym', 'fast'],
   ])('a kept %s blocks %s until a check says it is no longer done', (kept, other) => {
     const { sim, runId, after } = keeping(kept)
-    sim.refuse(other, 'fastAndWorkout')
+    expect(sim.asked(other)).toBe('fastAndWorkout')
     after(7).ok(answer(runId, true))
-    sim.refuse(other, 'fastAndWorkout')
+    expect(sim.asked(other)).toBe('fastAndWorkout')
     after(14).ok(answer(runId, false))
-    sim.take(other)
+    expect(sim.asked(other)).toBe('starts')
   })
 
   it('goes by the latest check, and a stopped habit blocks nothing', () => {
     const { sim, runId, after } = keeping('fast')
     after(7).ok(answer(runId, false))
     after(14).ok(answer(runId, true))
-    sim.refuse('gym', 'fastAndWorkout')
+    expect(sim.asked('gym')).toBe('fastAndWorkout')
     sim.ok({ type: 'stopRun', runId })
-    sim.take('gym')
+    expect(sim.asked('gym')).toBe('starts')
   })
 
   const own = (title: string, workout = false) => ({
-    suit: 'body' as const, name: 'own', title, checkType: 'tap' as const, topics: [], food: false, workout,
+    suit: 'body' as const, name: 'own', title, checkType: 'tap' as const, topics: ['social' as const], food: false, workout,
     evening: false, boonCover: true, standard: { text: 'x', activeDays: 4 as const }, light: { text: 'x', activeDays: 4 as const },
   })
 
@@ -320,24 +300,21 @@ describe('a kept fast or workout (D20)', () => {
   ])('holds for an %s', (_name, kept, challenge) => {
     const { sim } = keeping(kept)
     sim.ok({ type: 'saveOwn', challenge })
-    sim.no(
-      { type: 'takeCard', challengeId: sim.state.own[0].id, level: 'standard', safetyPassed: true },
-      'fastAndWorkout',
-    )
+    sim.no({ type: 'planCard', week: sim.view().newCardStartsOn, challengeId: sim.state.own[0].id }, 'fastAndWorkout')
   })
 
   it('does not let an edit turn a running card into a workout beside a kept fast', () => {
     const { sim } = keeping('fast')
     sim.ok({ type: 'saveOwn', challenge: own('Lift') })
     const id = sim.state.own[0].id
-    sim.ok({ type: 'takeCard', challengeId: id, level: 'standard' })
+    sim.take(id)
     sim.no({ type: 'saveOwn', id, challenge: own('Lift', true) }, 'fastAndWorkout')
   })
 })
 
 describe('your own challenges (D8)', () => {
   const challenge = {
-    suit: 'mind' as const, name: 'Guitar', title: 'Practise guitar', checkType: 'tap' as const, topics: [],
+    suit: 'mind' as const, name: 'Guitar', title: 'Practise guitar', checkType: 'tap' as const, topics: ['social' as const],
     standard: { text: '15 minutes', activeDays: 5 as const }, light: { text: '5 minutes', activeDays: 3 as const },
     food: false, workout: false, evening: false, boonCover: true,
   }
@@ -351,7 +328,7 @@ describe('your own challenges (D8)', () => {
     expect(own.id).toMatch(/^own:/)
     expect(sim.badges).toEqual([])
     expect(engine.allChallenges(sim.state).at(-1)!.id).toBe(own.id)
-    sim.ok({ type: 'takeCard', challengeId: own.id, level: 'light' })
+    sim.take(own.id, { level: 'light' })
     expect(sim.view().cards[0]).toMatchObject({ needed: 3 })
     // The badge comes with the next review (D48).
     expect(sim.day(8).view().review!.newBadges).toEqual(['firstOwn'])
@@ -372,20 +349,20 @@ describe('your own challenges (D8)', () => {
     new Sim().no(save(patch), reason as 'invalidInput')
   })
 
-  it('stores the safety kind, so that taking the card needs the check', () => {
+  it('stores the safety kind, so that the check is asked before the card starts', () => {
     const sim = new Sim()
     sim.ok(save({ title: 'No cigar' }))
     const own = sim.state.own[0]
-    expect(own).toMatchObject({ safety: 'smoking', boonCover: false, topics: ['smoking'] })
-    sim.no({ type: 'takeCard', challengeId: own.id, level: 'standard' }, 'needsSafetyCheck')
-    sim.ok({ type: 'takeCard', challengeId: own.id, level: 'standard', safetyPassed: true })
+    expect(own).toMatchObject({ safety: 'smoking', boonCover: false, topics: ['social', 'smoking'] })
+    sim.ok({ type: 'planCard', week: day(8), challengeId: own.id })
+    expect(sim.view().askSafety).toMatchObject([{ kinds: ['smoking'], startsOn: day(8) }])
   })
 
   it('does not change the running week, and cannot add a safety check to a running card', () => {
     const sim = new Sim()
     sim.ok(save())
     const id = sim.state.own[0].id
-    sim.ok({ type: 'takeCard', challengeId: id, level: 'standard' })
+    sim.take(id)
     sim.ok(save({ standard: { text: '1 hour', activeDays: 2 } }, id))
     expect(sim.view().cards[0]).toMatchObject({ needed: 5, amount: { text: '15 minutes' } })
     sim.no(save({ title: 'No beer' }, id), 'needsSafetyCheck')
@@ -399,16 +376,17 @@ describe('your own challenges (D8)', () => {
     const sim = new Sim({ today: day(3) })
     sim.ok(save())
     const id = sim.state.own[0].id
-    sim.ok({ type: 'takeCard', challengeId: id, level: 'standard' })
+    sim.take(id)
     sim.ok(save({ standard: { text: '1 hour', activeDays: 2 } }, id))
     expect(sim.view().cards[0].needed).toBe(2)
+    expect(sim.day(8).view().cards[0].needed).toBe(2)
   })
 
   it('deletes only when not running, and finished runs keep their name', () => {
     const sim = new Sim()
     sim.ok(save())
     const id = sim.state.own[0].id
-    sim.ok({ type: 'takeCard', challengeId: id, level: 'standard' })
+    sim.take(id)
     sim.no({ type: 'deleteOwn', id }, 'alreadyRunning')
     sim.ok({ type: 'stopRun', runId: sim.state.runs[0].id })
     sim.ok({ type: 'deleteOwn', id })

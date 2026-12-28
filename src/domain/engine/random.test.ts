@@ -4,8 +4,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mergeStates } from '../../store/merge'
-import type { AppState, Command } from '../types'
-import { addDays, daysBetween, localDate } from './dates'
+import type { AppState, Command, ReviewDecision } from '../types'
+import { addDays, daysBetween, localDate, mondayOf } from './dates'
 import { at, engine, fixtureLibrary, fixtureScreen, START } from './fixtures'
 import { live, read } from './model'
 
@@ -59,17 +59,20 @@ function simulate(seed: number) {
     const someRun = active.length && chance(0.9) ? pick(active) : runId
     const day = () => addDays(today, pick([0, 0, 0, -1, -2, -5, -9, 1]))
     const amount = { text: 'some', activeDays: pick([1, 2, 3, 4, 7] as const) }
-    if (view.mode === 'setup') return { type: 'completeSetup', hiddenTopics: [], country: 'GB' }
+    if (view.mode === 'setup') return { type: 'completeSetup', hiddenTopics: [], country: 'GB', seed }
+    const { coming } = engine.yearView(state, now)
+    const monday = () => (chance(0.1) ? mondayOf(today) : pick(chance(0.7) ? coming.slice(0, 5) : coming)?.week ?? START)
     if (view.review && chance(0.15)) {
+      const decisions: ReviewDecision[] = view.review.items.filter((i) => i.decide).map((i) => ({
+        runId: i.card.runId,
+        next: i.askHabit && chance(0.6) ? 'keep' : chance(0.6) ? 'keepGoing' : 'finish',
+        habitScore: i.askHabit ? pick([1, 3, 4, 5] as const) : undefined,
+        level: chance(0.15) ? pick(['light', 'standard'] as const) : undefined,
+      }))
+      const { what, card } = engine.nextWeek(state, now, decisions)!
       return {
-        type: 'reviewWeek',
-        weeks: chance(0.95) ? view.review.weeks : view.review.weeks.slice(1),
-        decisions: view.review.items.filter((i) => i.decide).map((i) => ({
-          runId: i.card.runId,
-          next: i.askHabit && chance(0.6) ? 'keep' : chance(0.9) ? 'keepGoing' : 'finish',
-          habitScore: i.askHabit ? pick([1, 3, 4, 5] as const) : undefined,
-          level: chance(0.15) ? pick(['light', 'standard'] as const) : undefined,
-        })),
+        type: 'reviewWeek', weeks: chance(0.95) ? view.review.weeks : view.review.weeks.slice(1), decisions,
+        add: what === 'offer' && chance(0.6) ? card!.challenge.id : undefined,
       }
     }
     if (view.askSafety.length && chance(0.3)) {
@@ -78,7 +81,7 @@ function simulate(seed: number) {
     const unclear = view.cards.find((c) => c.amount.asks && !c.detail)
     if (unclear && chance(0.3)) return { type: 'changeDetail', runId: unclear.runId, detail: 'mine' }
     const back = view.bringBack[0]
-    if (back && chance(0.5)) return { type: 'takeCard', challengeId: back.challengeId, level: 'standard', safetyPassed: true }
+    if (back && chance(0.5)) return { type: 'bringBack', runId: back.runId }
     const open = view.cards.filter((c) => c.canCheckIn || c.canRest)
     if (open.length && chance(0.75)) {
       const card = pick(open)
@@ -90,13 +93,6 @@ function simulate(seed: number) {
       const cover = pick(engine.boonsView(state, now).coverable)
       if (cover && chance(0.5)) return { type: 'coverDay', runId: cover.runId, date: cover.date }
       return { type: 'checkIn', runId, date, rest: can === 'rest' }
-    }
-    if ((view.mode === 'choose' || view.canAddCard) && chance(0.4)) {
-      const challenge = chance(0.7) ? engine.suggest(state, now) : pick(engine.allChallenges(state))
-      return {
-        type: 'takeCard', challengeId: challenge?.id ?? 'lib:none',
-        level: pick(['light', 'standard']), safetyPassed: chance(0.9),
-      }
     }
     const from = addDays(today, pick([-1, 0, 0, 1, 3, 9]))
     const others: (() => Command)[] = [
@@ -132,6 +128,18 @@ function simulate(seed: number) {
         },
       }),
       () => ({ type: 'deleteOwn', id: pick(live(state.own))?.id ?? 'own:none' }),
+      () => ({
+        type: 'updateSettings',
+        patch: { hiddenTopics: chance(0.7) ? [] : [pick(['food', 'money', 'smoking'] as const)] },
+      }),
+      () => ({
+        type: 'planCard', week: monday(), challengeId: pick(engine.allChallenges(state)).id,
+        level: pick([undefined, 'light', 'standard', 'own']), ownAmount: amount,
+      }),
+      () => ({ type: 'planCard', week: monday(), challengeId: pick(live(state.saved))?.challengeId ?? 'lib:fast' }),
+      () => ({ type: 'swapWeek', week: monday() }),
+      () => ({ type: 'swapWeek', week: mondayOf(today) }),
+      () => ({ type: 'exchangeWeeks', weeks: [monday(), monday()] }),
     ]
     return pick(others)()
   }
@@ -176,6 +184,12 @@ function simulate(seed: number) {
     // No check-in is ever left out.
     for (const c of m.checkIns) expect(m.rowOn(c.runId, c.date), c.id).toBeDefined()
 
+    // What time did to the plan is worked out once, and then nothing is left to do.
+    const settled = engine.catchUp(state, now)
+    expect(engine.catchUp(settled, now)).toBe(settled)
+    expect(today.mode === 'setup' || live(settled.plan).length > 0).toBe(true)
+    planIsWhole(settled, now)
+
     expect(year.cells).toHaveLength(52)
     const good = new Map(year.challenges.filter((c) => c.goodWeeks).map((c) => [c.challenge.id, c.goodWeeks]))
     for (const card of today.cards) {
@@ -210,6 +224,50 @@ function simulate(seed: number) {
     return { earned: earned.map((b) => b.id).sort(), badges: live(state.badges).map((b) => b.id).sort(), good }
   }
 
+  /** Every week to come has a card, and chance picked none with a check, hidden, or on a hidden topic (D24). */
+  function planIsWhole(s: AppState, now: Date) {
+    const { hiddenTopics, hiddenChallenges, startOn } = s.settings
+    if (!startOn) return
+    const thisWeek = mondayOf(localDate(now))
+    const m = read(s, fixtureLibrary, fixtureScreen, now)
+    const open = live(s.plan).filter((w) => !w.outcome).sort((a, b) => a.id.localeCompare(b.id))
+    const weeks = new Set(live(s.plan).map((w) => w.id))
+    const [first, last] = [addDays(thisWeek, 7), open.at(-1)?.id ?? thisWeek]
+    if (weeks.size > 1) {
+      for (let id = first < startOn ? startOn : first; id <= last; id = addDays(id, 7)) expect(weeks.has(id), id).toBe(true)
+      // The next year is planned as soon as next week belongs to it (D49).
+      expect((daysBetween(m.firstWeek, last) / 7 + 1) % 52).toBe(0)
+      expect(last > thisWeek).toBe(true)
+    }
+    for (const w of open) {
+      const c = m.challengeOf(w.challengeId)!
+      expect(hiddenChallenges, w.id).not.toContain(c.id)
+      if (w.chosen) continue
+      expect(m.safetyKinds(w), w.id).toEqual([])
+      expect(c.topics.some((t) => hiddenTopics.includes(t)), w.id).toBe(false)
+    }
+    for (const { id } of live(s.saved)) expect(open.map((w) => w.challengeId), 'saved and planned').not.toContain(id)
+  }
+
+  /** A card leaves the plan and the list only if it ran, was hidden, or the person put something else in its place. */
+  function nothingLost(before: AppState, after: AppState, command: Command) {
+    const { hiddenChallenges, hiddenTopics } = after.settings
+    const waits = (s: AppState) => [...live(s.plan).filter((w) => !w.outcome), ...live(s.saved)]
+    const waiting = new Set(waits(after).map((w) => w.challengeId))
+    const replaced = 'week' in command ? before.plan.find((w) => w.id === command.week)?.challengeId : undefined
+    const old = new Set(before.runs.map((r) => r.id))
+    const all = engine.allChallenges(after)
+    for (const w of waits(before)) {
+      const { challengeId: id } = w
+      const c = all.find((x) => x.id === id)
+      if (waiting.has(id) || id === replaced || !c || hiddenChallenges.includes(id)) continue
+      if (c.topics.some((t) => hiddenTopics.includes(t))) continue
+      const chosen = 'chosen' in w && w.chosen
+      const ran = after.runs.some((r) => r.challengeId === id && (r.state !== 'finished' || !old.has(r.id) || !chosen))
+      expect(ran, `${command.type} loses ${id}`).toBe(true)
+    }
+  }
+
   let steps = 0
   function step() {
     hour += pick([1, 2, 3, 5, 9])
@@ -220,13 +278,25 @@ function simulate(seed: number) {
     const now = at(date, `${hour}:30`)
     const next = command(now)
     const before = { closed: live(state.weeks), rewards, review: next.type === 'reviewWeek' && engine.todayView(state, now).review }
+    const said = next.type === 'reviewWeek' ? engine.nextWeek(state, now, next.decisions) : undefined
     const result = engine.reduce(state, next, now) // state is frozen: a write to it would throw
     if (result.ok) {
+      nothingLost(state, engine.apply(state, result.changes), next)
       state = freeze(shuffle(engine.apply(state, result.changes)))
       done[next.type] = (done[next.type] ?? 0) + 1
     }
     rewards = invariants(now)
     steps++
+    // What the review says about Monday is what happens.
+    if (result.ok && said && next.type === 'reviewWeek') {
+      const runs = engine.todayView(state, now).cards.filter((c) => c.joined).map((c) => c.challenge.id)
+      const now_ = said.week <= date
+      if (now_ && said.what === 'starts' && !said.card!.needsCheck) expect(runs).toEqual([said.card!.challenge.id])
+      if (now_ && next.add) expect(runs).toContain(next.add)
+      if (!now_ && (said.what === 'starts' || next.add)) {
+        expect(engine.todayView(state, now).next).toMatchObject({ week: said.week, card: { challenge: { id: said.card!.challenge.id } } })
+      }
+    }
     if (result.ok && before.review) {
       // The review gives what it showed, for weeks that were still open.
       const { weeks, items, newBadges } = before.review
@@ -283,7 +353,8 @@ describe('random use over fourteen months', () => {
   // Needs the runs above. They are only worth something if the commands really happen.
   it('used every command often enough', () => {
     for (const type of [
-      'checkIn', 'undoCheckIn', 'reviewWeek', 'takeCard', 'coverDay', 'startPause', 'endPause', 'changeLevel', 'changeDetail', 'stopRun', 'answerSafety', 'merge',
+      'checkIn', 'undoCheckIn', 'reviewWeek', 'coverDay', 'startPause', 'endPause', 'changeLevel', 'changeDetail', 'stopRun', 'answerSafety', 'merge',
+      'planCard', 'swapWeek', 'exchangeWeeks',
     ]) {
       expect(total[type] ?? 0, type).toBeGreaterThan(3)
     }

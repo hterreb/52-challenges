@@ -49,6 +49,7 @@ These are the numbers to build from. The reasons are in Part 3.
 - Every week runs from Monday 00:00 to Sunday. All running challenges share it, and a new one always starts on a Monday, the first one too. **[D22]**
 - The weekly review opens when Sunday is over, or on Sunday once every challenge has reached its goal. The next week starts on Monday in any case. Without an answer, the cards carry on unchanged. **[D27]**
 - A week closes when you answer its review. Boons, good weeks and badges are given then, not before. **[D48]**
+- You can answer a review late, when the next week already runs. If a card has no check-in yet in that week, the answer applies to it: a finished card leaves at once and the week’s planned card starts, and a new amount counts from this Monday. If it has a check-in, the answer applies from the next Monday. **[D52]**
 - You can stop a challenge on any day. That week counts as short, and the next card starts on Monday. **[D29]**
 - Every challenge needs seven check-ins a week, one for each day. **[D50]**
 - Each challenge has a set number of active days: seven for most, four for workouts, as few as one for planning an outing. The other days are rest days or days off, and you check them in too. A workout week is four workouts and three rest days. **[D50]**
@@ -106,7 +107,9 @@ After a pause, safety checks are asked again before the card continues **[D32]**
 - Your year is 52 calendar weeks from your first Monday. Every week has one place, including repeats and pauses, so extending never puts you “behind”. **[D22]**
 - The year is planned in set-up. Weeks you leave open get a random card. The Year view shows every coming card, and you can swap or move it before it starts. In its own week you can swap it until the first check-in. After week 52 the next year is planned the same way. **[D23, D49]**
 - A random card never has a safety check, a hidden topic, or a food or fasting clash. The suits stay even, saved cards come first, and no card comes twice while others are left. **[D24]**
-- If you planned a card with a safety check yourself, the app asks the check before its Monday. **[D24]**
+- If you planned a card with a safety check yourself, the app asks the check before its Monday. **[D24]** Without an answer for two weeks, the card is saved for later and the app stops asking. **[D55]**
+- If a card you chose has to make room, it moves to the next week that was filled at random. If no such week is left, it is saved for later. The app says so only the first time. **[D54, D55]**
+- The version that was online on 28 December 2026 was a preview. The first version with these rules clears the preview’s data on the phone and starts with set-up. It doesn’t load backup files of the preview, and says so. **[D53]**
 
 ### Badges
 

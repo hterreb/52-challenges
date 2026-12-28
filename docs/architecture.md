@@ -29,7 +29,7 @@ screen <- view model        <- engine.todayView(state, now) ...   <- state   <- 
 | Folder | Holds | Rule |
 | --- | --- | --- |
 | `src/domain/types.ts` | Shared contract | Change it only for a real gap. Say so in your report |
-| `src/domain/engine/` | Rules, view models, suggestions, badges | Pure functions, tested |
+| `src/domain/engine/` | Rules, view models, the year plan, badges | Pure functions, tested |
 | `src/domain/library/` | The 52 challenges | Data only |
 | `src/domain/safety/` | Safety checks, word detection, support contacts | Data and pure functions |
 | `src/store/` | Dexie, `dispatch`, hooks, backup, merge | Exports from `src/store/index.ts` |

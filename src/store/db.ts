@@ -6,7 +6,7 @@ import { now } from './clock'
 /* No React in this file: the service worker imports it too. */
 
 const tableNames: Record<TableName, true> = {
-  settings: true, own: true, runs: true, weeks: true, runWeeks: true, checkIns: true,
+  settings: true, own: true, plan: true, saved: true, runs: true, weeks: true, runWeeks: true, checkIns: true,
   boons: true, pauses: true, badges: true, keptChecks: true, clearances: true, people: true, outings: true,
 }
 
@@ -14,7 +14,10 @@ const tableNames: Record<TableName, true> = {
 export const TABLES = Object.keys(tableNames) as TableName[]
 
 export const db = new Dexie('fifty-two')
-db.version(2).stores(Object.fromEntries([...TABLES, 'device'].map((name) => [name, 'id'])))
+// Data from before the year plan does not fit the new rules: version 1 is the preview (D53), version 2 was never released.
+db.version(3)
+  .stores(Object.fromEntries([...TABLES, 'device'].map((name) => [name, 'id'])))
+  .upgrade((tx) => Promise.all([...TABLES, 'device'].map((name) => tx.table(name).clear())))
 
 /** Everything, tombstones included. For backup and sync. */
 export function loadStored(): Promise<AppState> {
@@ -46,12 +49,18 @@ export async function writeChanges(changes: Change[]): Promise<void> {
   }
 }
 
-export async function loadState(): Promise<AppState> {
+/** The live records, as the last command left them. */
+export async function loadRecords(): Promise<AppState> {
   const state = await loadStored()
   for (const name of TABLES) {
     if (name !== 'settings') (state[name] as Synced[]) = state[name].filter((record) => !record.deleted)
   }
   return state
+}
+
+/** The live records, with what time has done to the plan since the last command. */
+export async function loadState(): Promise<AppState> {
+  return engine.catchUp(await loadRecords(), now())
 }
 
 export async function loadDevice(): Promise<DeviceSettings> {

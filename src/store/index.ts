@@ -83,7 +83,7 @@ export async function dispatch(command: Command): Promise<ReduceResult> {
   let before: AppState | undefined
   const result = await save(() =>
     store.db.transaction('rw', store.TABLES, async () => {
-      before = await store.loadState()
+      before = await store.loadRecords()
       const result = engine.reduce(before, command, now())
       if (result.ok) await store.writeChanges(result.changes)
       return result

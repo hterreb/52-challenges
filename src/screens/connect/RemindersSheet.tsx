@@ -24,7 +24,8 @@ export function RemindersSheet({ offer }: { offer?: boolean }) {
   const { close, open, toast } = useNav()
   const device = useDevice()
   const state = useAppState()
-  const today = localDate(useNow())
+  const at = useNow()
+  const today = localDate(at)
   const [offering, setOffering] = useState(offer)
   const [message, setMessage] = useState<string>()
 
@@ -69,7 +70,7 @@ export function RemindersSheet({ offer }: { offer?: boolean }) {
 
   const challenges = engine.allChallenges(state)
   const running = state.runs.filter((run) => inStack(run, today))
-  const times = reminderTimes(state, today)
+  const times = reminderTimes(state, at)
   const paused = isPaused(state, today)
   const blocked = support !== 'supported' ? CANNOT[support] : undefined
 
