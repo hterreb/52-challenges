@@ -35,9 +35,8 @@ async function fillOpenDays(page: Page) {
 async function fillOnSunday(page: Page, week: number) {
   await visit(page, at(week, 7))
   await checkInAll(page)
+  // The review shows without opening the app again.
   await fillOpenDays(page)
-  // “Yesterday is filled in” holds the place of the news until the app is opened again.
-  await visit(page, at(week, 7, '21:00'))
 }
 
 async function closeWeek(page: Page) {
