@@ -88,16 +88,16 @@ describe('weekly review', () => {
   })
 
   it('counts a paused week that reached its goal, and says why it earns no boon (D28)', async () => {
-    const run = await begin('eat-with-someone')
-    await check(run, 1, 2, 3)
-    await ok({ type: 'startPause', kind: 'health', from: day(5), backOn: day(8) })
+    const run = await begin('eat-with-someone', { level: 'light' })
+    await check(run, 1, 2, 3, 4, 5)
+    await ok({ type: 'startPause', kind: 'health', from: day(7), backOn: day(8) })
     on(8)
     await look()
-    // Thursday was not paused, so it can still be a day off.
+    // Saturday was not paused, so it can still be a day off.
     await sees('Fill it in and the week counts.')
     await press('Yes, a day off')
     await screen.findByRole('dialog', { name: 'Week covered' })
-    await sees('3 active days and 4 days off. It counts. A week with a paused day earns no boon.')
+    await sees('5 active days and 2 days off. It counts. A week with a paused day earns no boon.')
     await press('Keep going')
     await sees('Week closed.')
     expect(await balance()).toBe(1)

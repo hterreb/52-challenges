@@ -10,13 +10,13 @@ describe('set-up', () => {
   it('starts empty and asks for set-up', () => {
     const sim = new Sim(false)
     expect(sim.view()).toMatchObject({ mode: 'setup', weekIndex: 0, next: undefined })
-    expect(sim.state.settings).toMatchObject({ adult: false, eveningTime: '18:00', updatedAt: 0 })
+    expect(sim.state.settings).toMatchObject({ adult: false, eveningTime: '20:00', updatedAt: 0 })
     expect(sim.asked('walk')).toBe('notSetUp')
   })
 
-  it('gives one boon on day one, once', () => {
-    const sim = new Sim()
-    expect(sim.boons).toBe(1)
+  it('starts without a boon (D62), and happens once', () => {
+    const sim = new Sim({ boons: 0 })
+    expect(sim.boons).toBe(0)
     expect(sim.view().mode).toBe('choose')
     sim.no({ type: 'completeSetup', hiddenTopics: [], country: 'GB' }, 'notAllowed')
   })
@@ -193,8 +193,8 @@ describe('check-in', () => {
   })
 
   it.each([
-    ['17:59', undefined, 'tooEarlyInDay'],
-    ['18:00', undefined, undefined],
+    ['19:59', undefined, 'tooEarlyInDay'],
+    ['20:00', undefined, undefined],
     ['08:00', '07:00', undefined],
     ['20:00', '21:00', 'tooEarlyInDay'],
   ] as const)('opens a go-without card at the evening time: %s with %s', (time, evening, reason) => {
@@ -203,7 +203,7 @@ describe('check-in', () => {
     if (evening) sim.ok({ type: 'updateSettings', patch: { eveningTime: evening } })
     sim.day(1, time)
     expect(sim.card(meat)).toMatchObject(
-      reason ? { canCheckIn: false, opensAt: evening ?? '18:00' } : { canCheckIn: true, opensAt: undefined },
+      reason ? { canCheckIn: false, opensAt: evening ?? '20:00' } : { canCheckIn: true, opensAt: undefined },
     )
     if (reason) sim.no(DONE(meat, 1), reason)
     else sim.ok(DONE(meat, 1))
@@ -275,7 +275,7 @@ describe('rest days (D50)', () => {
     const sim = new Sim()
     const alcohol = sim.take('alcohol', { level: 'light' })
     sim.day(1, '07:00')
-    expect(sim.card(alcohol)).toMatchObject({ canCheckIn: false, canRest: true, opensAt: '18:00' })
+    expect(sim.card(alcohol)).toMatchObject({ canCheckIn: false, canRest: true, opensAt: '20:00' })
     sim.ok(REST(alcohol, 1))
   })
 

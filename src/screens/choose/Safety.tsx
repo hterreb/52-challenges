@@ -19,8 +19,8 @@ interface CheckProps {
   onOther: () => void
   /** The card already runs and is asked again after a pause (D32). */
   running?: boolean
-  /** The heading that names the card, what the answer decides, and a way to answer later. */
-  about: { heading: string; note?: string; onLater: () => void }
+  /** The heading that names the card, what the answer decides, and a way to answer later, if there is one. */
+  about: { heading: string; note?: string; onLater?: () => void }
 }
 
 export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onSome, onOther, running, about }: CheckProps) {
@@ -70,9 +70,11 @@ export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onS
             </Button>
           </>
         )}
-        <Button variant="quiet" onClick={about.onLater}>
-          Ask me later
-        </Button>
+        {about.onLater && (
+          <Button variant="quiet" onClick={about.onLater}>
+            Ask me later
+          </Button>
+        )}
       </div>
     </Step>
   )

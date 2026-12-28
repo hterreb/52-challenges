@@ -1,6 +1,6 @@
 /** Small made-up challenges and a driver for the engine tests. Not the real library. */
 import { expect } from 'vitest'
-import type { AppState, CardSetup, CardView, Challenge, Command, DayCount, PlanWeek, Refusal, ReviewDecision } from '../types'
+import type { AppState, BoonEntry, CardSetup, CardView, Challenge, Command, DayCount, PlanWeek, Refusal, ReviewDecision } from '../types'
 import { addDays, localDate, mondayOf, weekDays } from './dates'
 import { createEngine } from './index'
 
@@ -72,6 +72,9 @@ export const at = (date: string, time = '20:00') => {
   return new Date(y, m - 1, d, h, min)
 }
 
+/** What set-up gave until D62. */
+export const firstBoon = (date: string): BoonEntry => ({ id: 'start', kind: 'start', amount: 1, date, updatedAt: 0 })
+
 export class Sim {
   state: AppState = engine.initialState(at(START))
   now = at(START)
@@ -79,13 +82,14 @@ export class Sim {
 
   /**
    * All made-up cards have the topic “social”. It is hidden, so only planned cards start. With `random`, chance fills
-   * the year from the big library.
+   * the year from the big library. There is one boon to spend, as on a phone that was set up before D62.
    */
-  constructor(setup: { today?: string; random?: boolean } | false = {}) {
+  constructor(setup: { today?: string; random?: boolean; boons?: 0 | 1 } | false = {}) {
     if (!setup) return
     if (setup.random) this.engine = bigEngine
     this.on(setup.today ?? START)
     this.ok({ type: 'completeSetup', hiddenTopics: setup.random ? [] : ['social'], country: 'GB', seed: 1 })
+    if (setup.boons !== 0) this.state = engine.apply(this.state, [{ table: 'boons', record: firstBoon(localDate(this.now)) }])
   }
 
   on(date: string, time = '20:00') {

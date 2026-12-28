@@ -167,6 +167,7 @@ const checks: { [K in Exclude<TableName, 'settings'>]: Check<AppState[K][number]
     endedOn: optional(date),
     askHabitAt: integer(0, 1e6),
     asksFirst: yes,
+    takesOver: optional(id),
   }),
   weeks: object<Week>({ ...record, id: monday, reviewedOn: date }),
   runWeeks: object<RunWeek>({
@@ -189,7 +190,7 @@ const checks: { [K in Exclude<TableName, 'settings'>]: Check<AppState[K][number]
   }),
   boons: object<BoonEntry>({
     ...record,
-    kind: oneOf('start', 'earned', 'cover', 'pause', 'adjust'),
+    kind: oneOf('start', 'earned', 'cover', 'pause', 'swap', 'adjust'),
     amount: integer(-1000, 1000),
     date,
     runId: optional(id),

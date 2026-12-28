@@ -34,6 +34,8 @@ export function refusalSentence(reason: Refusal): string {
       return 'This card isn’t there any more.'
     case 'alreadyRunning':
       return 'This card is running. Finish it first.'
+    case 'noBoons':
+      return 'You have no boons right now. A full week earns one.'
     case 'weekStarted':
       return 'That week has started, so its card stays.'
     case 'oneFoodCard':

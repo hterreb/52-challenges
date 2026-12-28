@@ -6,10 +6,14 @@ import { db, loadRecords, replaceStored, TABLES } from '../store/db'
 import { MONDAY, setClock } from './clock'
 import { withCard } from './withCard'
 
-/** Set up on the Sunday before `MONDAY`, so that nothing runs yet. `startCard` goes on to Monday. */
+/**
+ * Set up on the Sunday before `MONDAY`, so that nothing runs yet. `startCard` goes on to Monday. There is one boon to
+ * spend, as on a phone that was set up before D62.
+ */
 export async function setUpOnSunday(hiddenTopics: Topic[] = []) {
   setClock('2027-01-03')
   expect(await dispatch({ type: 'completeSetup', hiddenTopics, country: 'GB', seed: 1 })).toMatchObject({ ok: true })
+  await db.table('boons').put({ id: 'start', kind: 'start', amount: 1, date: '2027-01-03', updatedAt: 0 })
 }
 
 /** This card starts this Monday, beside those that run already. Returns the run ID. */

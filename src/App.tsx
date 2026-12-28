@@ -5,7 +5,7 @@ import { NavProvider, useNav, type OpenSheet } from './nav'
 import { isTodayOpen, onReminderTap, setIconBadge, useUpdate } from './pwa'
 import { BoonsSheet } from './screens/boons'
 import { CardSheet, CardsScreen } from './screens/cards'
-import { ChooseScreen, ChooseSheet, OwnSheet, WaitingScreen, WeekSheet } from './screens/choose'
+import { ChooseScreen, ChooseSheet, OwnSheet, SwapSheet, WaitingScreen, WeekSheet } from './screens/choose'
 import { RemindersSheet, SyncSheet, UsageSheet } from './screens/connect'
 import { OutingsSheet, PeopleSheet } from './screens/people'
 import { ReviewSheet } from './screens/review'
@@ -86,6 +86,8 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <PlanSheet />
     case 'saved':
       return <SavedSheet />
+    case 'swap':
+      return <SwapSheet runId={param!} />
   }
 }
 

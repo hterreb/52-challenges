@@ -20,6 +20,7 @@ export function preview(challenge: Challenge, amount: Amount, cue?: Cue): CardVi
     canRest: false,
     canUndo: false,
     canSwap: false,
+    canSwapForBoon: false,
     restLeft: 7 - amount.activeDays,
     pastDays: [],
     showSafetyReminder: false,

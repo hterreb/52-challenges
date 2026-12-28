@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { engine, holidayCost } from '../../domain/engine'
 import { addDays, isDate } from '../../domain/engine/dates'
-import type { AppState, BoonsView, Command, LocalDate, Pause, Refusal } from '../../domain/types'
+import type { AppState, BoonsView, Command, LocalDate, Pause, ReduceResult, Refusal } from '../../domain/types'
 import { useNav } from '../../nav'
 import { dispatch, useAppState, useNow } from '../../store'
 import { BoonRow, Button, ChoiceGroup, ChoiceRow, Field, Sheet } from '../../ui'
@@ -84,14 +84,15 @@ function CurrentPause({ pause, today, solid, back }: { pause: Pause; today: Loca
   )
 }
 
-type Choice = { id: string; kind: 'cover'; runId: string; date: LocalDate } | { id: 'holiday' | 'health'; kind: 'holiday' | 'health' }
+type Choice = { id: string; kind: 'cover'; runId: string; date: LocalDate } | { id: string; kind: 'swap'; runId: string } | { id: 'holiday' | 'health'; kind: 'holiday' | 'health' }
 
 function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; at: Date; today: LocalDate }) {
-  const { close, toast } = useNav()
+  const { close, replace, toast } = useNav()
   const covers: Choice[] = view.coverable.map((c) => ({ id: `${c.runId}:${c.date}`, kind: 'cover', runId: c.runId, date: c.date }))
   // One pause at a time: end or cancel it to plan another.
   const pauses: Choice[] = view.pause ? [] : [{ id: 'holiday', kind: 'holiday' }, { id: 'health', kind: 'health' }]
-  const choices = [...covers, ...pauses]
+  const swaps: Choice[] = view.swappable.map((c) => ({ id: `swap:${c.runId}`, kind: 'swap', runId: c.runId }))
+  const choices = [...covers, ...pauses, ...swaps]
 
   const [picked, setPicked] = useState<string>()
   const [from, setFrom] = useState(today)
@@ -104,15 +105,20 @@ function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; a
   if (!choice) return null
 
   const backOn = choice.kind === 'holiday' ? holidayBack : healthBack || undefined
-  const command: Command =
+  const isPause = choice.kind === 'holiday' || choice.kind === 'health'
+  const command: Command | undefined =
     choice.kind === 'cover'
       ? { type: 'coverDay', runId: choice.runId, date: choice.date }
-      : { type: 'startPause', kind: choice.kind, from, backOn }
+      : choice.kind === 'swap'
+        ? undefined
+        : { type: 'startPause', kind: choice.kind, from, backOn }
 
-  // The engine's own answer, before anything is saved.
-  const preview = engine.reduce(state, command, at)
+  // The engine's own answer, before anything is saved. The new card of a swap is chosen on its own sheet.
+  const preview: ReduceResult = command
+    ? engine.reduce(state, command, at)
+    : view.balance > 0 ? { ok: true, changes: [] } : { ok: false, reason: 'noBoons' }
   const dated = isDate(from) && backOn !== undefined && isDate(backOn) && backOn > from
-  const price = choice.kind === 'cover' ? 1 : choice.kind === 'holiday' && dated ? holidayCost(from, backOn) : 0
+  const price = !isPause ? 1 : choice.kind === 'holiday' && dated ? holidayCost(from, backOn) : 0
   const paid = preview.ok
     ? -preview.changes.reduce((sum, c) => sum + (c.table === 'boons' ? (c.record as { amount?: number }).amount ?? 0 : 0), 0)
     : price
@@ -129,15 +135,18 @@ function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; a
   const label =
     choice.kind === 'cover'
       ? 'Cover for 1 boon'
-      : choice.kind === 'health'
+      : choice.kind === 'swap'
+        ? 'Choose the new card'
+        : choice.kind === 'health'
         ? 'Pause for free'
         : paid > 0
           ? `Pause for ${boonWord(paid)}`
           : 'Pause'
 
   const confirm = async () => {
+    if (choice.kind === 'swap') return replace('swap', choice.runId)
     setBusy(true)
-    const failed = await send(command)
+    const failed = await send(command!)
     setBusy(false)
     setProblem(failed)
     if (failed) return
@@ -169,8 +178,9 @@ function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; a
         )}
         {pauses.length > 0 && row(pauses[0]!, 'Holiday pause', 'Up to 14 days, from any day', '1 per 7 days')}
         {pauses.length > 0 && row(pauses[1]!, 'Health pause', 'For illness or a hard time', 'Free')}
+        {view.swappable.map((c, i) => row(swaps[i]!, `Swap “${c.title}”`, 'Another card takes the rest of this week', '1 boon'))}
       </ChoiceGroup>
-      {choice.kind !== 'cover' && (
+      {isPause && (
         <>
           <div className="bn-dates">
             <Field label="From" type="date" min={today} value={from} onChange={(e) => setFrom(e.target.value)} />

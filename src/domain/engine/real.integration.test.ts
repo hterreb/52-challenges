@@ -7,7 +7,7 @@ import { localDate } from './dates'
 import { library } from '../library'
 
 /** Day 1 is Monday 4 January 2027. */
-const at = (day: number, hour = 19) => new Date(2027, 0, 3 + day, hour)
+const at = (day: number, hour = 20) => new Date(2027, 0, 3 + day, hour)
 const dateOf = (day: number) => localDate(at(day))
 
 /** Runs commands on the real engine with the real library. */
@@ -45,7 +45,7 @@ it('every library challenge can be run for a full week and earns a boon', () => 
     }
     const { weeks } = engine.todayView(game.state, at(8)).review!
     game.run({ type: 'reviewWeek', weeks, decisions: [{ runId, next: 'keepGoing' }] }, at(8))
-    expect(engine.boonsView(game.state, at(8)).balance, challenge.id).toBe(2)
+    expect(engine.boonsView(game.state, at(8)).balance, challenge.id).toBe(1)
   }
 })
 

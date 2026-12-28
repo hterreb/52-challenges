@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { App } from '../../App'
 import { NavProvider } from '../../nav'
+import { safetyChecks } from '../../domain/safety'
 import { eraseEverything, loadState } from '../../store'
 import { begin, check, day, goodWeeks, ok, on, week } from '../review/seed'
 import { BoonsSheet } from '.'
@@ -17,6 +19,68 @@ const pick = async (name: string | RegExp) => fireEvent.click(await screen.findB
 const set = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const balance = async () => (await loadState()).boons.reduce((sum, b) => sum + b.amount, 0)
 const pauses = async () => (await loadState()).pauses.filter((p) => !p.deleted)
+
+describe('swapping a card for a boon (D62)', () => {
+  const sees = (text: string | RegExp) => screen.findByText(text)
+  const open = async () => {
+    render(<App />)
+    await press(/boons?\. Open boons/)
+    await pick(/^Swap “Go for a walk”/)
+    await press('Choose the new card')
+    await sees(/The week still counts, but it earns no boon/)
+  }
+
+  it('brings the new card for the rest of the week and keeps the days', async () => {
+    await check(await begin(), 1, 2)
+    on(3)
+    await open()
+    await press(/^Morning stretch/)
+    await press('Swap for 1 boon')
+    await sees('Swapped. Your days so far stay.')
+    expect(await balance()).toBe(0)
+    const { runs } = await loadState()
+    expect(runs.find((r) => r.state === 'active')).toMatchObject({ challengeId: 'lib:morning-stretch', takesOver: 'run:2027-01-04:lib:walk' })
+  })
+
+  it('asks the safety question before the boon is spent, and puts the card away if it does not fit', async () => {
+    await check(await begin(), 1, 2)
+    on(3)
+    await open()
+    await press(/^No alcohol/)
+    await press('Swap for 1 boon')
+    await screen.findByRole('dialog', { name: 'Before you swap' })
+    expect(await balance()).toBe(1)
+    await press(safetyChecks.alcohol.answers!.some)
+    await screen.findByRole('dialog', { name: safetyChecks.alcohol.advice!.title })
+    await waitFor(async () => expect((await loadState()).settings.hiddenChallenges).toEqual(['lib:alcohol']))
+    expect(await balance()).toBe(1)
+    await press('Choose another card')
+    await sees(/The week still counts, but it earns no boon/)
+    expect(screen.queryByRole('button', { name: /^No alcohol/ })).toBeNull()
+  })
+
+  it('swaps after the safety question was passed', async () => {
+    await check(await begin(), 1, 2)
+    on(3)
+    await open()
+    await press(/^No alcohol/)
+    await press('Swap for 1 boon')
+    await press(safetyChecks.alcohol.answers!.none)
+    await sees('Swapped. Your days so far stay.')
+    expect((await loadState()).runs.find((r) => r.state === 'active')).toMatchObject({ challengeId: 'lib:alcohol' })
+  })
+
+  it('says so when there is no boon', async () => {
+    const run = await begin()
+    await check(run, 2)
+    on(3)
+    await ok({ type: 'coverDay', runId: run, date: day(1) })
+    show()
+    await pick(/^Swap “Go for a walk”/)
+    await sees('That needs 1 boon and you hold none. You earn one for every full week.')
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Choose the new card' }).disabled).toBe(true)
+  })
+})
 
 describe('boons sheet', () => {
   it('covers any missed day, not only yesterday', async () => {

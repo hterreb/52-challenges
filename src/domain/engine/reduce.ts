@@ -1,6 +1,6 @@
 /** Every command, turned into the records it changes. Nothing here reads the clock or changes its input. */
 import type {
-  Amount, AppState, Challenge, Change, Command, Level, OwnAmount, Pause, PlanWeek, Refusal, ReviewDecision, Run, RunWeek, Settings, Synced, TableName, Topic,
+  Amount, AppState, CardSetup, Challenge, Change, Command, Level, OwnAmount, Pause, PlanWeek, Refusal, ReviewDecision, Run, RunWeek, Settings, Synced, TableName, Topic,
 } from '../types'
 import type { screenOwn } from '../safety'
 import { addDays, daysBetween, isDate, isTime, mondayOf } from './dates'
@@ -172,6 +172,25 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
     return run
   }
 
+  /** The card as the command sets it up. Without a level, as it was saved, or else the standard version. */
+  const cardOf = (command: { level?: Level } & Omit<CardSetup, 'level'>): CardSetup => {
+    const { challengeId, level, ownAmount, cue } = command
+    const reason = m.blocked(challengeId)
+    need(!reason, reason)
+    if (level === undefined) return plan.savedSetup(challengeId)
+    checkLevel(m.challengeOf(challengeId)!, level, ownAmount)
+    need(cue === undefined || isCue(cue))
+    return { challengeId, level, ownAmount: level === 'own' ? ownOnly(ownAmount!) : undefined, cue, detail: detailOf(command.detail) }
+  }
+
+  /** The challenge can have the place of this run beside the other cards of this week. */
+  const needPlace = (challengeId: string, run: Run) => {
+    const challenge = m.challengeOf(challengeId)!
+    const others = plan.runsOn(thisWeek).filter((r) => r !== run)
+    need(!m.clash(challenge, others), 'fastAndWorkout')
+    need(m.fits(challenge, others), challenge.food ? 'oneFoodCard' : 'alreadyRunning')
+  }
+
   for (const run of m.overruled) put('runs', run)
 
   switch (command.type) {
@@ -182,9 +201,6 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
         adult: true, startOn: today === thisWeek ? today : addDays(thisWeek, WEEK_DAYS), country: command.country,
         hiddenTopics: topics(command.hiddenTopics), planSeed: command.seed ?? updatedAt,
       })
-      if (!m.boons.some((b) => b.id === 'start')) {
-        put('boons', { id: 'start', kind: 'start', amount: 1, date: today })
-      }
       break
     }
 
@@ -219,26 +235,31 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
 
     case 'planCard': {
       setUp()
-      const { week, challengeId, level, ownAmount, cue } = command
+      const { week } = command
       const own = week === thisWeek ? plan.week(week) : undefined
       if (!own) needOpenWeek(week)
       const run = own && changeable(own)
-      const reason = m.blocked(challengeId)
-      need(!reason, reason)
-      let card = plan.savedSetup(challengeId)
-      if (level !== undefined) {
-        checkLevel(m.challengeOf(challengeId)!, level, ownAmount)
-        need(cue === undefined || isCue(cue))
-        card = { challengeId, level, ownAmount: level === 'own' ? ownOnly(ownAmount!) : undefined, cue, detail: detailOf(command.detail) }
-      }
+      const card = cardOf(command)
       if (own && run) {
-        const challenge = m.challengeOf(challengeId)!
-        const others = plan.runsOn(week).filter((r) => r !== run)
-        need(!m.clash(challenge, others), 'fastAndWorkout')
-        need(m.fits(challenge, others), challenge.food ? 'oneFoodCard' : 'alreadyRunning')
+        needPlace(card.challengeId, run)
         leaveWeek(run)
         plan.take(own, card)
       } else plan.put(week, { ...card, chosen: true, joins: plan.week(week)?.joins })
+      break
+    }
+
+    case 'swapCard': {
+      setUp()
+      const { run } = findRun(command.runId, 'active')
+      need(!m.pauseOn(today), 'paused')
+      need(m.canSwapForBoon(run), 'weekStarted')
+      const card = cardOf(command)
+      needPlace(card.challengeId, run)
+      need(m.balance > 0, 'noBoons')
+      need(command.cleared === true || !m.safetyKinds(card).length, 'needsSafetyCheck')
+      stop(run)
+      plan.takeOver(run, card)
+      put('boons', { id: `swap:${thisWeek}`, kind: 'swap', amount: -1, date: today, runId: runIdOf(thisWeek, card.challengeId) })
       break
     }
 

@@ -116,7 +116,7 @@ function Journal({ card, today }: { card: CardView; today: LocalDate }) {
 
 /** Everything about one running card. */
 export function RunSheet({ runId }: { runId?: string }) {
-  const { close, toast } = useNav()
+  const { close, replace, toast } = useNav()
   const { run } = useActions()
   const today = useToday()
   const [stopping, setStopping] = useState(false)
@@ -145,6 +145,11 @@ export function RunSheet({ runId }: { runId?: string }) {
           {card.canSwap && (
             <Button variant="outline" onClick={swap}>
               Swap for another card
+            </Button>
+          )}
+          {card.canSwapForBoon && (
+            <Button variant="outline" onClick={() => replace('swap', card.runId)}>
+              Swap for 1 boon
             </Button>
           )}
           {card.canUndo && (

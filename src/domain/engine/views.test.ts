@@ -134,7 +134,7 @@ describe('card labels for screen readers', () => {
     const sim = new Sim()
     const alcohol = sim.take('alcohol')
     expect(sim.day(1, '09:00').card(alcohol).label).toBe(
-      'Week 1. No alcohol. Every day. Monday today, opens at 18:00, Tuesday to come, Wednesday to come, Thursday to come, ' +
+      'Week 1. No alcohol. Every day. Monday today, opens at 20:00, Tuesday to come, Wednesday to come, Thursday to come, ' +
         'Friday to come, Saturday to come, Sunday to come.',
     )
   })

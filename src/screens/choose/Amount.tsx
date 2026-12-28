@@ -1,7 +1,7 @@
 /** How much, after what, and the detail a card asks for. Ends with “Put it in week N”. */
 import { useId, useState } from 'react'
 import { engine } from '../../domain/engine'
-import type { Amount, Challenge, Cue, Level, OwnAmount, Refusal } from '../../domain/types'
+import type { Amount, CardSetup, Challenge, Cue, Level, OwnAmount, Refusal } from '../../domain/types'
 import { dispatch, loadState, now } from '../../store'
 import { Button, ChoiceGroup, ChoiceRow, Field, NumberStepper } from '../../ui'
 import { amountText, DETAIL_LABELS } from '../cards/text'
@@ -18,10 +18,12 @@ interface Props {
   initialCue?: CueDraft
   onBack: () => void
   /** Saved. `needsCheck`: its safety question is still to come (D24). */
-  onDone: (needsCheck: boolean) => void
+  onDone?: (needsCheck: boolean) => void
+  /** Takes the card for a swap in this week (D62), instead of planning it. */
+  onSwap?: (card: CardSetup) => Promise<Refusal | 'notSaved' | undefined | void>
 }
 
-export function AmountStep({ plan, week, challenge, initialCue, onBack, onDone }: Props) {
+export function AmountStep({ plan, week, challenge, initialCue, onBack, onDone, onSwap }: Props) {
   const radios = useId()
   // What is set already: in this week, or since it was saved for later.
   const set: { level: Level; amount: Amount; cue?: Cue; detail?: string } | undefined =
@@ -55,20 +57,20 @@ export function AmountStep({ plan, week, challenge, initialCue, onBack, onDone }
     setBusy(true)
     setProblem(undefined)
     try {
-      const result = await dispatch({
-        type: 'planCard',
-        week,
+      const card: CardSetup = {
         challengeId: challenge.id,
         level,
         ...(level === 'own' && { ownAmount }),
         cue: (cued && cue && toCue(cue)) || set?.cue,
         ...(amount.asks && detail.trim() && { detail: detail.trim() }),
-      })
+      }
+      if (onSwap) return setProblem((await onSwap(card)) || undefined)
+      const result = await dispatch({ type: 'planCard', week, ...card })
       if (!result.ok) return setProblem(result.reason)
       const after = await loadState()
-      const card = engine.yearView(after, now()).coming.find((w) => w.week === week)
+      const planned = engine.yearView(after, now()).coming.find((w) => w.week === week)
       const asksNow = engine.todayView(after, now()).askSafety.some((a) => a.startsOn === week)
-      onDone(card ? card.needsCheck : asksNow || challenge.safety !== undefined)
+      onDone?.(planned ? planned.needsCheck : asksNow || challenge.safety !== undefined)
     } catch {
       setProblem('notSaved')
     } finally {
@@ -113,14 +115,14 @@ export function AmountStep({ plan, week, challenge, initialCue, onBack, onDone }
         />
       )}
       <div className="ui-grow" />
-      {challenge.safety && (
+      {challenge.safety && !onSwap && (
         <p className="ui-quiet">{`There’s a short safety check before ${week === plan.thisMonday ? 'your first check-in' : 'its Monday'}.`}</p>
       )}
       {note && <p>{note}</p>}
       {missing && <p className="ui-quiet">Type your amount first.</p>}
       {problem && <Refused reason={problem} country={plan.state.settings.country} />}
       <Button disabled={busy || missing || note !== undefined} onClick={save}>
-        {`Put it in week ${plan.weekNo(week)}`}
+        {onSwap ? 'Swap for 1 boon' : `Put it in week ${plan.weekNo(week)}`}
       </Button>
       <Button variant="quiet" onClick={onBack}>
         Back

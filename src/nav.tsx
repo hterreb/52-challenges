@@ -6,11 +6,11 @@ import { Toast, type Tab } from './ui'
 export type SheetName =
   | 'boons' | 'choose' | 'own' | 'settings' | 'support' | 'privacy'
   | 'people' | 'outings' | 'reminders' | 'sync' | 'usage' | 'card' | 'run' | 'review' | 'safety'
-  | 'notToday' | 'day' | 'week' | 'plan' | 'saved'
+  | 'notToday' | 'day' | 'week' | 'plan' | 'saved' | 'swap'
 
 export interface OpenSheet {
   name: SheetName
-  /** What the sheet is about, such as a Monday for 'week', a challenge ID for 'card', 'choose' and 'own', or a run ID for 'run'. */
+  /** What the sheet is about, such as a Monday for 'week', a challenge ID for 'card', 'choose' and 'own', or a run ID for 'run' and 'swap'. */
   param?: string
 }
 

@@ -1,7 +1,7 @@
 /** Facts derived from the state at one moment. Both the reducer and the view models read from here. */
 import type { screenOwn } from '../safety'
 import type {
-  Amount, AppState, BadgeKind, CardSetup, Challenge, LocalDate, Pause, Pip, Refusal, Run, RunWeek, SafetyKind, Stage, Suit,
+  Amount, AppState, BadgeKind, CardSetup, Challenge, DayCount, LocalDate, Pause, Pip, Refusal, Run, RunWeek, SafetyKind, Stage, Suit,
   Synced, WeekResult,
 } from '../types'
 import { addDays, daysBetween, later, localDate, localTime, mondayOf, weekDays } from './dates'
@@ -79,13 +79,16 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
   const lastUsed = (run: Run) =>
     checkIns.filter((c) => c.runId === run.id).reduce((last, c) => later(last, c.date), run.startedOn)
 
+  /** Runs that gave the rest of their week to another card (D62). Another phone can have changed them since. */
+  const takenOver = new Set(live(state.runs).map((r) => r.takesOver))
   const runs: Run[] = []
   /** Two phones can each add a card. One that breaks a rule beside the older cards counts as stopped. */
   const overruled: Run[] = []
   // Records that point at a challenge, run or week that is not there are ignored.
   for (const run of live(state.runs).filter((r) => challengeOf(r.challengeId)).sort(byOldest)) {
     const others = runs.filter((r) => inStack(r, later(today, run.startedOn)))
-    if (inStack(run, today) && conflict(challengeOf(run.challengeId)!, others)) {
+    const twice = run.takesOver !== undefined && others.some((r) => r.takesOver === run.takesOver)
+    if (inStack(run, today) && (takenOver.has(run.id) || twice || conflict(challengeOf(run.challengeId)!, others))) {
       const last = lastUsed(run)
       const stopped: Run = { ...run, state: 'finished', endedOn: last < today ? last : today }
       overruled.push(stopped)
@@ -161,13 +164,15 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
   }
 
   const fillOf = (runId: string, date: LocalDate): Filled | undefined => {
-    const key = `${runId}:${date}`
-    const checkIn = checkInOn.get(key)
-    if (checkIn && !checkIn.rest) return 'done'
-    if (coverOn.has(key)) return 'covered'
-    if (checkIn) return 'rest'
+    const keys = [runId, runById.get(runId)?.takesOver].map((id) => `${id}:${date}`)
+    const found = keys.map((key) => checkInOn.get(key)).filter((c) => c !== undefined)
+    if (found.some((c) => !c.rest)) return 'done'
+    if (keys.some((key) => coverOn.has(key))) return 'covered'
+    if (found.length) return 'rest'
     return pauseOn(date) && 'paused'
   }
+  /** The week in which this card took over from another one (D62). */
+  const isSwapWeek = (row: RunWeek) => runOf(row).takesOver !== undefined && runOf(row).startedOn === row.weekId
   const progress = (row: RunWeek): Progress => {
     const days = weekDays(row.weekId).map((date) => fillOf(row.runId, date))
     const count = (kind: Filled) => days.filter((d) => d === kind).length
@@ -185,7 +190,9 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
   const resultOf = (row: RunWeek): WeekResult => {
     const { days, done, rest, covered } = progress(row)
     const needed = row.amount.activeDays
-    if (days.every(Boolean) && done + covered >= needed) return done >= needed && !days.includes('paused') ? 'full' : 'covered'
+    if (days.every(Boolean) && done + covered >= needed) {
+      return done >= needed && !days.includes('paused') && !isSwapWeek(row) ? 'full' : 'covered'
+    }
     if (weekDays(row.weekId).some(pauseOn)) return 'paused'
     const { endedOn } = runOf(row)
     const stopped = endedOn !== undefined && endedOn < addDays(row.weekId, WEEK_DAYS)
@@ -210,18 +217,27 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
   const begun = new Set<string>()
   const ease = (challenge: Challenge, amount: Amount): Amount =>
     challenge.thenDays && begun.has(challenge.id) ? { ...amount, activeDays: challenge.thenDays } : amount
+  /** The days off that the card before had taken stay, so the new card cannot ask for more than the days that are left. */
+  const fitWeek = (row: RunWeek): RunWeek => {
+    if (!isSwapWeek(row)) return row
+    const off = weekDays(row.weekId).filter((date) => fillOf(runOf(row).takesOver!, date) === 'rest').length
+    return { ...row, amount: { ...row.amount, activeDays: Math.min(row.amount.activeDays, WEEK_DAYS - off) as DayCount } }
+  }
 
+  /** The card that took over has the days of these rows. */
+  const handedOver = new Set(runs.filter((r) => r.takesOver).map((r) => `${r.startedOn}:${r.takesOver}`))
   const rows: RunWeek[] = [
     ...[...recorded.values()].filter((rw) => runById.has(rw.runId)),
     ...runs.flatMap(worked).filter((rw) => !recorded.has(rw.id)),
   ]
+    .filter((rw) => !handedOver.has(rw.id))
     .sort((a, b) => a.weekId.localeCompare(b.weekId) || byNewest(runOf(a), runOf(b)))
     // One week after the other, because the first one changes what the later ones need.
     .map((stored) => {
       const challenge = challengeOf(runOf(stored).challengeId)!
       const done = closed.has(stored.weekId)
       // A reviewed record stays as it was answered.
-      const row = done && recorded.has(stored.id) ? stored : { ...stored, amount: ease(challenge, stored.amount) }
+      const row = done && recorded.has(stored.id) ? stored : fitWeek({ ...stored, amount: ease(challenge, stored.amount) })
       begun.add(challenge.id)
       // A good week stays good. Anything else follows the check-ins, which another phone can bring in later.
       return done && !isGood(row.result) ? { ...row, result: resultOf(row) } : row
@@ -271,6 +287,9 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
       }),
     )
 
+  /** The runs with a week in the year. One that was swapped for a boon had some days of its last week (D62). */
+  const hadWeek = new Set([...rows.map((rw) => rw.runId), ...runs.map((r) => r.takesOver)])
+
   /** The Mondays the review covers. */
   const weeksToReview = (): LocalDate[] => (reviewHeld() ? [] : dueWeeks())
 
@@ -285,7 +304,7 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
 
   /**
    * The Monday of the fourth good week in a row of the standard version, the first time that happens (D31).
-   * A paused week does not break the row. Every other week does: light, short, empty, or without the card.
+   * A paused week does not break the row. Every other week does: light, short, empty, swapped (D62), or without the card.
    */
   const fourInARow = (challengeId: string, closing: RunWeek[]): LocalDate | undefined => {
     const mine = [...closedRows, ...closing].filter((rw) => runOf(rw).challengeId === challengeId)
@@ -294,7 +313,7 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
     for (let id = first; id !== undefined && id <= last; id = addDays(id, WEEK_DAYS)) {
       const week = mine.filter((rw) => rw.weekId === id)
       if (week.length ? week.some((rw) => rw.result === 'paused') : weekDays(id).some(pauseOn)) continue
-      count = week.some((rw) => isGood(rw.result) && rw.level === 'standard') ? count + 1 : 0
+      count = week.some((rw) => isGood(rw.result) && rw.level === 'standard' && !isSwapWeek(rw)) ? count + 1 : 0
       if (count === 4) return id
     }
   }
@@ -333,7 +352,12 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
   /* ---------- A new card ---------- */
 
   /** In its first week a card can be swapped until something is checked in (D23). */
-  const canSwap = (run: Run) => run.state === 'active' && run.startedOn === thisWeek && !isUsed(rowOn(run.id, thisWeek))
+  const canSwap = (run: Run) =>
+    run.state === 'active' && run.startedOn === thisWeek && !run.takesOver && !isUsed(rowOn(run.id, thisWeek))
+  /** Once a week, a boon swaps a card while it has a day left (D62). Not while the swap is free. */
+  const canSwapForBoon = (run: Run) =>
+    inStack(run, today) && !closed.has(thisWeek) && rowOn(run.id, today) !== undefined && !pauseOn(today) && !canSwap(run) &&
+    !boons.some((b) => b.id === `swap:${thisWeek}`) && weekDays(thisWeek).some((date) => date >= today && !fillOf(run.id, date))
 
   /** The first Monday (D22). A sync can bring in weeks from before this phone was set up. */
   const startOn = settings.startOn ?? thisWeek
@@ -387,7 +411,7 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
   return {
     state, now, today, thisWeek, time: localTime(now), settings, own, runs, overruled, rows, checkIns, boons, pauses, balance, all,
     challengeOf, closed, pauseOn, runOf, stateOf, stackOn, byNewest, clash, keptOnes, progress, resultOf, missingRows, openRows, rowOn, isOpen,
-    weeksToReview, reviewHeld, closedRows, isUsed, canSwap, goodWeeks, fourInARow, newBadges, blocked, keptDue,
+    weeksToReview, reviewHeld, closedRows, isUsed, checkInOn, canSwap, canSwapForBoon, hadWeek, goodWeeks, fourInARow, newBadges, blocked, keptDue,
     firstWeek, nextMonday, goodWeeksToAdd, slotOpen, fits,
     offeredBack, replaced, amountOf,
     safetyKinds, unanswered, awaitsSafety, asksSafety, afterPause,

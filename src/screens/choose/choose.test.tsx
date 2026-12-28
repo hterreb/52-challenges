@@ -64,7 +64,6 @@ describe('a week of the plan', () => {
     render(<App />)
     await heading('Starts Monday')
     expect(screen.getByText(/Your first card starts on Monday 4 January\. There’s nothing to do until then/)).toBeTruthy()
-    screen.getByText('You begin with one boon.')
     expect((await loadState()).runs).toEqual([])
   })
 

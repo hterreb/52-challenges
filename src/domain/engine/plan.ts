@@ -60,8 +60,7 @@ export function openPlan(m: Model, at = 0) {
   const mustAnswer = (w: PlanWeek) => !w.cleared && m.safetyKinds(w).some((kind) => kind !== 'workout')
   const ready = (w: PlanWeek, others: Run[]) => m.fits(byId.get(w.challengeId)!, others) && !mustAnswer(w)
 
-  const ran = new Set(m.rows.map((rw) => rw.runId))
-  const ranBefore = m.runs.filter((r) => ran.has(r.id))
+  const ranBefore = m.runs.filter((r) => m.hadWeek.has(r.id))
   /** How often each card has run or is planned. One the person chose counts twice, so that chance leaves it to them (D24). */
   const uses = () => {
     const count = new Map<string, number>()
@@ -192,14 +191,14 @@ export function openPlan(m: Model, at = 0) {
     others.some((r) => r.state === 'active' && r.startedOn < monday) &&
     !others.some((r) => m.isUsed(m.rowOn(r.id, monday)))
 
-  const start = (card: CardSetup, monday: LocalDate, asksFirst?: true) => {
+  const start = (card: CardSetup, monday: LocalDate, first: Pick<Run, 'asksFirst' | 'takesOver'> = {}) => {
     const { challengeId } = card
     // Taken again: what the person set before, and when the habit question is due, carry on (D37).
     const before = m.runs.filter((r) => r.challengeId === challengeId && !m.replaced(r)).at(-1)
     const askHabitAt = !before ? 10 : before.state === 'kept' ? Math.max(10, m.goodWeeks(before) + 2) : before.askHabitAt
     started.push({
       id: runIdOf(monday, challengeId), ...setupOf(card), detail: card.detail ?? before?.detail,
-      startedOn: monday, state: 'active', askHabitAt, asksFirst, updatedAt: at,
+      startedOn: monday, state: 'active', askHabitAt, ...first, updatedAt: at,
     })
     saved.delete(challengeId)
   }
@@ -207,7 +206,14 @@ export function openPlan(m: Model, at = 0) {
   /** The person chose this card in its own week, so it runs at once. Its question comes before the first check-in (D23). */
   const take = (w: PlanWeek, card: CardSetup) => {
     put(w.id, { ...card, chosen: true, joins: w.joins, outcome: 'started' })
-    start(card, w.id, m.safetyKinds(card).length > 0 || undefined)
+    start(card, w.id, { asksFirst: m.safetyKinds(card).length > 0 || undefined })
+  }
+
+  /** The person swapped this run for another card, for a boon (D62). */
+  const takeOver = (run: Run, card: CardSetup) => {
+    const w = weeks.get(thisWeek)
+    if (w && run.id === runIdOf(w.id, w.challengeId)) put(w.id, { ...card, chosen: true, joins: w.joins, outcome: 'started' })
+    start(card, thisWeek, { takesOver: run.id })
   }
 
   /** The planned card starts, or another one if it cannot. */
@@ -375,7 +381,7 @@ export function openPlan(m: Model, at = 0) {
   return {
     week: (monday: LocalDate) => weeks.get(monday),
     covers: (monday: LocalDate) => monday >= settings.startOn! && monday < endFrom(later(settings.startOn!, thisWeek)),
-    put, clear, coming, savedSetup, pick, take, join, mustAnswer, settle, changes,
+    put, clear, coming, savedSetup, pick, take, takeOver, join, mustAnswer, settle, changes,
     openMonday, runsOn, next, asking, madeRoom, view, savedCards, restore,
   }
 }

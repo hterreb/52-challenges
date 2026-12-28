@@ -140,6 +140,10 @@ function simulate(seed: number) {
       () => ({ type: 'swapWeek', week: monday() }),
       () => ({ type: 'swapWeek', week: mondayOf(today) }),
       () => ({ type: 'exchangeWeeks', weeks: [monday(), monday()] }),
+      () => ({
+        type: 'swapCard', runId: pick(engine.boonsView(state, now).swappable)?.runId ?? someRun,
+        challengeId: pick(engine.allChallenges(state)).id, level: pick([undefined, 'light', 'standard']), cleared: chance(0.9),
+      }),
     ]
     return pick(others)()
   }
@@ -181,8 +185,12 @@ function simulate(seed: number) {
     const m = read(state, fixtureLibrary, fixtureScreen, now)
     const missing = m.runs.flatMap((r) => m.missingRows(r.id)).map((record) => ({ table: 'runWeeks' as const, record }))
     if (missing.length) same(views(engine.apply(state, missing), now))
-    // No check-in is ever left out.
-    for (const c of m.checkIns) expect(m.rowOn(c.runId, c.date), c.id).toBeDefined()
+    // No check-in is ever left out. After a swap, the new card has the days of the old one (D62).
+    for (const c of m.checkIns) {
+      const next = m.runs.find((r) => r.takesOver === c.runId && r.startedOn === mondayOf(c.date))
+      const row = m.rowOn(next?.id ?? c.runId, c.date)
+      expect(row && m.progress(row).days[daysBetween(row.weekId, c.date)], c.id).toBeDefined()
+    }
 
     // What time did to the plan is worked out once, and then nothing is left to do.
     const settled = engine.catchUp(state, now)
@@ -281,7 +289,10 @@ function simulate(seed: number) {
     const said = next.type === 'reviewWeek' ? engine.nextWeek(state, now, next.decisions) : undefined
     const result = engine.reduce(state, next, now) // state is frozen: a write to it would throw
     if (result.ok) {
-      nothingLost(state, engine.apply(state, result.changes), next)
+      // Time comes first: it can drop a card that runs already, and then the command finishes that one.
+      const caughtUp = engine.catchUp(state, now)
+      nothingLost(state, caughtUp, next)
+      nothingLost(caughtUp, engine.apply(state, result.changes), next)
       state = freeze(shuffle(engine.apply(state, result.changes)))
       done[next.type] = (done[next.type] ?? 0) + 1
     }
@@ -354,7 +365,7 @@ describe('random use over fourteen months', () => {
   it('used every command often enough', () => {
     for (const type of [
       'checkIn', 'undoCheckIn', 'reviewWeek', 'coverDay', 'startPause', 'endPause', 'changeLevel', 'changeDetail', 'stopRun', 'answerSafety', 'merge',
-      'planCard', 'swapWeek', 'exchangeWeeks',
+      'planCard', 'swapWeek', 'swapCard', 'exchangeWeeks',
     ]) {
       expect(total[type] ?? 0, type).toBeGreaterThan(3)
     }

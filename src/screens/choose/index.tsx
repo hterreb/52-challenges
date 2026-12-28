@@ -14,6 +14,7 @@ import { usePlan } from './usePlan'
 import { putLine } from './Week'
 import './choose.css'
 
+export { SwapSheet } from './Swap'
 export { WeekSheet } from './Week'
 
 /** No card runs and none is left in the plan. */
@@ -56,7 +57,6 @@ export function WaitingScreen({ today }: { today: TodayView }) {
       ) : (
         <p>Your pause covers next week, so no card starts then. Your plan goes on after it.</p>
       )}
-      {first && today.boons === 1 && <p className="ui-quiet">You begin with one boon.</p>}
       <div className="ui-grow" />
       <div className="ui-stackv">
         <Button variant="outline" onClick={() => setTab('year')}>

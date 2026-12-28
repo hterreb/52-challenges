@@ -152,6 +152,8 @@ export interface Run extends Synced, CardSetup {
   askHabitAt: number
   /** The person chose it in its own week, and its safety question has no answer yet (D23, D32). */
   asksFirst?: true
+  /** The run it took over in its first week, for a boon (D62). The days of that run count for it. */
+  takesOver?: string
 }
 
 /** A closed week: its review is answered (D48). id is its Monday. A week without a record is still open. */
@@ -198,8 +200,11 @@ export interface CheckIn extends Synced {
 
 /** The balance is the sum of `amount`. IDs come from the cause, such as `earned:${runWeekId}`. */
 export interface BoonEntry extends Synced {
-  /** 'adjust' is written by the sync merge only, to keep the balance from 0 to 4. */
-  kind: 'start' | 'earned' | 'cover' | 'pause' | 'adjust'
+  /**
+   * 'adjust' is written by the sync merge only, to keep the balance from 0 to 4. 'start' is on phones that were set up
+   * before D62.
+   */
+  kind: 'start' | 'earned' | 'cover' | 'pause' | 'swap' | 'adjust'
   amount: number
   date: LocalDate
   /** For 'cover': the run whose day (`date`) is covered. */
@@ -337,6 +342,11 @@ export type Command =
   | ({ type: 'planCard'; week: LocalDate; level?: Level } & Omit<CardSetup, 'level'>)
   /** Another random card for a week to come, or for this week until its card has a check-in. */
   | { type: 'swapWeek'; week: LocalDate }
+  /**
+   * Another card takes the rest of this week from a running one, for a boon (D62). `level` as in 'planCard'. `cleared`:
+   * the person passed its safety check just now.
+   */
+  | ({ type: 'swapCard'; runId: string; level?: Level; cleared?: boolean } & Omit<CardSetup, 'level'>)
   /** The card of the first week moves to the second and counts as chosen. The card there takes its old place. */
   | { type: 'exchangeWeeks'; weeks: [LocalDate, LocalDate] }
   /** A kept habit from `TodayView.bringBack` gets its card back next Monday (D34). */
@@ -472,6 +482,8 @@ export interface CardView {
   canUndo: boolean
   /** Its first week, and nothing is checked in yet: `swapWeek` brings another card (D23). */
   canSwap: boolean
+  /** `swapCard` can swap it now, and there is a boon to pay for it (D62). */
+  canSwapForBoon: boolean
   /** False while a card waits for the next week. */
   joined: boolean
   /** This is its last week: what it becomes on the next Monday (D52). */
@@ -639,6 +651,8 @@ export interface BoonsView {
   balance: number
   max: number
   coverable: { runId: string; title: string; date: LocalDate }[]
+  /** The running cards that a boon can swap now (D62), also without a boon to pay for it. */
+  swappable: { runId: string; title: string }[]
   /** The pause that 'endPause' would end: the one that is on, or else the next one planned. */
   pause?: Pause
   /** Longest holiday the balance pays for, in days: 0, 7 or 14. */
@@ -661,6 +675,8 @@ export interface Engine {
   pausedCards(state: AppState, now: Date, from: LocalDate, backOn?: LocalDate): PlannedCard[]
   /** Why a challenge cannot be planned, or undefined if it can. */
   blocked(state: AppState, challengeId: string, now: Date): Refusal | undefined
+  /** The safety checks that come before this card (D8, D24). */
+  safetyKinds(state: AppState, card: CardSetup, now: Date): SafetyKind[]
   /** Library and own challenges, hidden ones included. */
   allChallenges(state: AppState): Challenge[]
 }

@@ -58,6 +58,7 @@ export function createEngine({ library, screenOwn }: EngineParts): Engine {
     },
     pausedCards: (state, now, from, backOn) => pausedCards(model(state, now), from, backOn),
     blocked: (state, challengeId, now) => model(state, now).blocked(challengeId),
+    safetyKinds: (state, card, now) => model(state, now).safetyKinds(card),
     allChallenges: (state) => read(state, library, screenOwn, new Date(0)).all,
   }
 }

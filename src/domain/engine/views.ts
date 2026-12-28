@@ -38,6 +38,8 @@ function pastDays(m: Model, rows: RunWeek[]): CardView['pastDays'] {
     const open: DayAction[] = ['checkIn', ...(p.spare > 0 ? ['rest' as const] : []), ...(canCover(m, row, p) ? ['cover' as const] : [])]
     return weekDays(row.weekId).flatMap((date, i) => {
       if (date >= m.today || !m.isOpen(row, date) || p.days[i] === 'covered') return []
+      // A day of the card before it stays as it is (D62).
+      if (p.days[i] && !m.checkInOn.has(`${row.runId}:${date}`)) return []
       return [{ date, can: p.days[i] ? ['undo' as const] : open }]
     })
   })
@@ -127,12 +129,14 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
     count,
     needed,
     restLeft,
-    doneToday: todayCheckIn !== undefined,
+    // Also done with the card that this one took over from today (D62).
+    doneToday: todayCheckIn !== undefined || (todayIndex >= 0 && m.checkInOn.has(`${run.takesOver}:${m.today}`)),
     todayCheckIn,
     canCheckIn,
     canRest: toFill && restLeft > 0,
     canUndo: todayOpen && todayCheckIn !== undefined,
     canSwap: m.canSwap(run),
+    canSwapForBoon: m.balance > 0 && m.canSwapForBoon(run),
     joined: row !== undefined,
     leaving: run.state !== 'active' && m.stateOf(run) === 'active' ? run.state : undefined,
     nextLevel: run.level,
@@ -338,7 +342,6 @@ export function yearView(m: Model, year?: number): YearView {
     })
 
   const plan = openPlan(m)
-  const ran = new Set(m.rows.map((rw) => rw.runId))
   const coming = plan.coming().filter((w) => mondays.includes(w.id)).map(plan.view)
   const planned = new Map(coming.map((w) => [w.week, w.challenge.suit]))
   return {
@@ -353,8 +356,8 @@ export function yearView(m: Model, year?: number): YearView {
     saved: plan.savedCards(),
     position: (current % 52) + 1,
     year: shown,
-    // A card that was swapped away in its first week never ran.
-    challenges: m.runs.filter((r) => !m.replaced(r) && (inStack(r, m.today) || ran.has(r.id))).sort(m.byNewest).map((run) => {
+    // A card that was swapped away for free in its first week never ran.
+    challenges: m.runs.filter((r) => !m.replaced(r) && (inStack(r, m.today) || m.hadWeek.has(r.id))).sort(m.byNewest).map((run) => {
       const good = m.goodWeeks(run)
       const state = m.stateOf(run)
       return {
@@ -376,6 +379,7 @@ export function boonsView(m: Model): BoonsView {
         .filter((d) => d.can.includes('cover'))
         .map(({ date }) => ({ runId: run.id, title: m.challengeOf(run.challengeId)!.title, date })),
     ),
+    swappable: m.stackOn(m.today).filter(m.canSwapForBoon).map((run) => ({ runId: run.id, title: m.challengeOf(run.challengeId)!.title })),
     longestHoliday: m.balance >= 2 ? 14 : m.balance === 1 ? 7 : 0,
   }
 }

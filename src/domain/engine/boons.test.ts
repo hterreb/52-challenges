@@ -127,6 +127,7 @@ describe('covering with boons (D3, D47, D50)', () => {
     sim.day(2)
     expect(engine.boonsView(sim.state, sim.now)).toEqual({
       balance: 1, max: 4, longestHoliday: 7, coverable: [{ runId: walk, title: 'Walk', date: day(1) }],
+      swappable: [],
     })
     sim.ok(sim.cover(walk, 1))
     expect(engine.boonsView(sim.state, sim.now)).toMatchObject({ longestHoliday: 0, coverable: [] })
