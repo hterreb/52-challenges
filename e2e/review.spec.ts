@@ -9,7 +9,7 @@ const day = (n: number) => `2027-01-${String(3 + n).padStart(2, '0')}`
 const at = (n: number) => new Date(`${day(n)}T20:00`)
 
 /** One walk, checked in on these days, with week 1 reviewed if asked. */
-function lived(days: number[], thenReview = false): AppState {
+function lived(days: number[], thenReview = false, thenStop = false): AppState {
   let state = engine.initialState(at(1))
   const run = (command: Command, n: number) => {
     const result = engine.reduce(state, command, at(n))
@@ -21,6 +21,7 @@ function lived(days: number[], thenReview = false): AppState {
   const runId = state.runs[0]!.id
   for (const n of days.filter((d) => d <= 7)) run({ type: 'checkIn', runId, date: day(n) }, n)
   if (thenReview) run({ type: 'reviewWeek', weeks: [day(1)], decisions: [{ runId, next: 'keepGoing' }] }, 7)
+  if (thenStop) run({ type: 'stopRun', runId }, days.at(-1)!)
   for (const n of days.filter((d) => d > 7)) run({ type: 'checkIn', runId, date: day(n) }, n)
   return state
 }
@@ -96,6 +97,15 @@ test('a short week offers the light version', async ({ page }) => {
   await look(page)
   await expect(page.getByText('Nothing is taken away.')).toBeVisible()
   await checkPage(page, 'review-short')
+})
+
+test('with no card left, the review waits above the choice of a new one', async ({ page }) => {
+  await open(page, lived([1, 2], false, true), 8)
+  await expect(page.getByRole('heading', { level: 1, name: 'Your card this week' })).toBeVisible()
+  await checkPage(page, 'review-choose')
+  await look(page)
+  await page.getByRole('button', { name: 'Close the week' }).click()
+  await expect(page.getByText('Last week is ready')).toBeHidden()
 })
 
 test('three weeks are answered together', async ({ page }) => {
