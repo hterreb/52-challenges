@@ -436,84 +436,123 @@ button.ui-strip-info {
 }
 .ui-year {
   display: grid;
-  grid-template-columns: repeat(13, minmax(0, 1fr));
-  gap: var(--space-1);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--space-1) 0.375rem;
 }
-.ui-year--tap {
-  gap: 0 2px;
-}
-/* 13 in a row on a phone leaves no 48 px of width, so the height makes up for it. */
-.ui-year--tap button {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--size-touch);
+.ui-year button {
+  display: block;
+  width: 100%;
   padding: 0;
   border: 0;
   background: none;
 }
-.ui-year--tap button[aria-pressed='true'] .ui-mini {
-  outline: 2.5px solid var(--ink);
-  border-radius: 5px;
+.ui-year-month {
+  display: block;
+  height: 1.2em;
+  color: var(--ink-soft);
+  font: 600 0.8125rem / 1.2 var(--font-text);
 }
-/* Smaller side margins than the page: at 360 px each week is still 24 px wide. */
-.ui-year--tap {
-  margin-inline: min(0px, 0.75rem - min(var(--space-5), 7vw));
+.ui-year button[aria-pressed='true'] .ui-mini {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+  border-radius: 7px;
 }
+.ui-yeardefs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* ---------- card icons (D64) ---------- */
+.ui-cardicon {
+  display: block;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+}
+.ui-cardicon,
+.ui-mini,
+.ui-mini-light {
+  --art: var(--suit, var(--waiting));
+  --ground: var(--card);
+}
+.ui-art {
+  fill: none;
+  stroke: var(--art);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ui-art circle {
+  fill: var(--ground);
+  stroke: none;
+}
+.ui-art-own { fill: var(--art); }
+.ui-art-own text { font: 800 21px var(--font-title); }
+
 .ui-mini {
   display: block;
   width: 100%;
   height: auto;
+  overflow: visible;
 }
-.ui-mini--full .ui-mini-card,
-.ui-mini--covered .ui-mini-card { fill: var(--suit, var(--waiting)); }
-.ui-mini--short .ui-mini-card {
-  fill: var(--card);
-  stroke: var(--suit, var(--waiting));
-  stroke-width: 2;
+.ui-mini-card { fill: var(--ground); }
+.ui-mini--full,
+.ui-mini--covered {
+  --art: var(--card);
+  --ground: var(--suit, var(--waiting));
 }
-.ui-mini--review .ui-mini-card {
-  fill: var(--card);
-  stroke: var(--suit, var(--waiting));
-  stroke-width: 2;
-  stroke-dasharray: 3 2;
-}
-.ui-mini--empty .ui-mini-card {
+.ui-mini-frame {
   fill: none;
-  stroke: var(--waiting);
-  stroke-width: 1.4;
+  stroke: var(--suit, var(--waiting));
+  stroke-width: 2;
 }
-.ui-mini--paused .ui-mini-card {
-  fill: var(--card);
-  stroke: var(--boon-edge);
-  stroke-width: 1.4;
+.ui-mini--short .ui-mini-card,
+.ui-mini--review .ui-mini-card {
+  stroke: var(--art);
+  stroke-width: 2;
 }
+.ui-mini--review .ui-mini-card { stroke-dasharray: 5 3; }
 .ui-mini--now .ui-mini-card {
-  fill: var(--card);
-  stroke: var(--suit, var(--ink));
-  stroke-width: 2.6;
+  stroke: var(--art);
+  stroke-width: 5;
 }
+.ui-mini--empty .ui-mini-card,
 .ui-mini--open .ui-mini-card {
   fill: none;
   stroke: var(--waiting);
-  stroke-width: 1.2;
-  stroke-dasharray: 1.5 2.5;
+  stroke-width: 1.8;
 }
-.ui-mini--open[class*='ui-suit-'] .ui-mini-card {
-  fill: var(--card);
-  stroke-width: 1;
-  stroke-dasharray: none;
+.ui-mini--open {
+  --art: var(--waiting);
+  --ground: var(--table);
 }
-.ui-mini-dot {
-  fill: var(--boon);
+.ui-mini--open .ui-mini-card {
+  stroke-width: 1.6;
+  stroke-dasharray: 1 4;
+  stroke-linecap: round;
+}
+.ui-mini--open .ui-art { stroke-width: 1.6; }
+.ui-mini--paused .ui-mini-card {
   stroke: var(--boon-edge);
+  stroke-width: 2;
+}
+.ui-mini-bar {
+  stroke: var(--rule);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.ui-mini-bar--done { stroke: var(--art); }
+.ui-mini-none {
+  stroke: var(--waiting);
+  stroke-width: 2.4;
+  stroke-linecap: round;
 }
 .ui-mini-pause {
   stroke: var(--boon-edge);
-  stroke-width: 2.6;
+  stroke-width: 5;
   stroke-linecap: round;
 }
-.ui-mini-shape { fill: var(--suit); }
 .ui-yearkey {
   list-style: none;
   margin: var(--space-3) 0 0;
@@ -529,7 +568,7 @@ button.ui-strip-info {
   gap: var(--space-2);
 }
 .ui-yearkey .ui-mini {
-  width: 1.1875rem;
+  width: 2rem;
   flex: none;
 }
 
@@ -940,33 +979,32 @@ button.ui-strip-info {
 
 /* ---------- forced colours: SVG and backgrounds do not adapt by themselves ---------- */
 @media (forced-colors: active) {
+  /* The shapes tell the weeks apart, so two colours are enough. */
+  .ui-cardicon,
+  .ui-mini {
+    --suit: CanvasText;
+    --waiting: CanvasText;
+    --boon-edge: CanvasText;
+    --rule: GrayText;
+    --card: Canvas;
+    --table: Canvas;
+  }
   .ui-suit,
   .ui-pip--done,
   .ui-pip--rest,
   .ui-pip--paused,
-  .ui-mini-shape,
   .ui-seal-body,
-  .ui-weekchip--solid .ui-weekchip-card,
-  .ui-mini--full .ui-mini-card,
-  .ui-mini--covered .ui-mini-card { fill: CanvasText; }
+  .ui-weekchip--solid .ui-weekchip-card { fill: CanvasText; }
   .ui-pip--today,
   .ui-pip--missed,
   .ui-pip--open,
   .ui-seal-empty,
   .ui-check circle,
-  .ui-weekchip-card,
-  .ui-mini-card,
-  .ui-mini-pause { stroke: CanvasText !important; }
+  .ui-weekchip-card { stroke: CanvasText !important; }
   .ui-pip--today { fill: none; stroke-width: 2.4; }
   .ui-seal-body,
-  .ui-mini-dot { stroke: Canvas; }
   .ui-seal-dot { stroke: Canvas; }
-  .ui-mini-dot { fill: Canvas; }
-  .ui-weekchip-card,
-  .ui-mini--short .ui-mini-card,
-  .ui-mini--review .ui-mini-card,
-  .ui-mini--paused .ui-mini-card,
-  .ui-mini--now .ui-mini-card { fill: Canvas; }
+  .ui-weekchip-card { fill: Canvas; }
   .ui-weekchip--solid .ui-weekchip-card { fill: CanvasText; }
   .ui-weekchip text { fill: CanvasText; }
   .ui-weekchip--solid text { fill: Canvas; }

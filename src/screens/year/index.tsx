@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { addDays } from '../../domain/engine/dates'
-import type { BadgeKind, Challenge, LocalDate, PlannedCard, WeekResult, YearDetail } from '../../domain/types'
+import type { BadgeKind, Challenge, LocalDate, PlannedCard, WeekResult, YearCell, YearDetail, YearView } from '../../domain/types'
 import { useNav } from '../../nav'
 import { useYear } from '../../store'
-import { Button, ChipGroup, Notice, Screen, SUIT_NAMES, SuitIcon, WeekChip, WeekPips, YearGrid } from '../../ui'
+import { Button, CardIcon, ChipGroup, Notice, Screen, SUIT_NAMES, WeekChip, WeekPips, weekWords, YearGrid } from '../../ui'
 import { amountText } from '../cards/text'
 import { Rows } from '../choose/rows'
 import { longDate as weekDate, shortDate, weekRange } from '../choose/text'
@@ -11,7 +11,6 @@ import { usePlan, type Plan } from '../choose/usePlan'
 import { BADGES } from './badges'
 import './year.css'
 
-const STATE_WORDS = { full: 'Full week', covered: 'Week covered', short: 'Short week', empty: 'Empty', paused: 'Paused', review: 'To look back on', now: 'This week', open: 'Coming' }
 const RESULT_WORDS: Record<WeekResult, string> = { full: 'Full week', covered: 'Week covered', short: 'Short week', empty: 'Nothing checked in', paused: 'Paused' }
 /** How many coming cards are listed. The others are a tap away in the year. */
 const SHOWN = 3
@@ -21,39 +20,43 @@ const longDate = (date: LocalDate) => {
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(y!, m! - 1, d))
 }
 
+/** '34 weeks left in 2027.' */
+const weeksLeft = ({ weeksLeft: n, year, position }: YearView) =>
+  position ? (n ? `${n} ${n === 1 ? 'week' : 'weeks'} left in ${year}.` : `This is the last week of ${year}.`) : n ? `${n} weeks to plan.` : `${year} is over.`
+
 interface WeekProps {
   index: number
-  monday: LocalDate
-  state: keyof typeof STATE_WORDS
+  cell: YearCell
   detail?: YearDetail
   planned?: PlannedCard
   plan: Plan
 }
 
-function WeekDetail({ index, monday, state, detail, planned, plan }: WeekProps) {
+function WeekDetail({ index, cell, detail, planned, plan }: WeekProps) {
   const { open } = useNav()
+  const monday = cell.week
   const now = monday === plan.thisMonday
   const ask = plan.today.askSafety.find((a) => a.startsOn === monday)
   const changeable = planned !== undefined || monday > plan.thisMonday || (now && plan.today.cards.some((c) => c.canSwap))
 
   return (
-    <section className="ui-stackv" aria-label={`Week ${index + 1}: ${STATE_WORDS[state]}`}>
+    <section className="ui-stackv" aria-label={`Week ${index + 1}: ${weekWords(cell)}`}>
       {detail?.pause && <p>{detail.pause === 'holiday' ? 'A holiday pause.' : 'A health pause.'} Nothing counted against you.</p>}
       {detail?.cards.map((card) => (
         <div key={card.runId} className="yr-row">
-          <SuitIcon suit={card.suit} label={SUIT_NAMES[card.suit]} />
-          <b>{card.title}</b>
+          <CardIcon card={card.challenge} label={SUIT_NAMES[card.challenge.suit]} />
+          <b>{card.challenge.title}</b>
           <span className="yr-sub">
             {card.result ? `${RESULT_WORDS[card.result]} · ` : ''}
             {card.amount}. {card.count} of {card.needed} {card.needed === 1 ? 'day' : 'days'}
             {now ? ' so far' : ''}.
           </span>
-          <WeekPips card={{ challenge: { suit: card.suit } as Challenge }} pips={card.pips} />
+          <WeekPips card={{ challenge: card.challenge as Challenge }} pips={card.pips} />
         </div>
       ))}
       {planned && !detail?.cards.length && (
         <div className="yr-row">
-          <SuitIcon suit={planned.challenge.suit} label={SUIT_NAMES[planned.challenge.suit]} />
+          <CardIcon card={planned.challenge} label={SUIT_NAMES[planned.challenge.suit]} />
           <b>{planned.challenge.title}</b>
           <span className="yr-sub">{amountText(planned.amount)}</span>
         </div>
@@ -89,14 +92,12 @@ export function YearScreen() {
   const view = picked === undefined ? current : chosen
   if (!plan || !current || !view) return null
 
-  const startOn = plan.state.settings.startOn!
-  const mondayOf = (i: number) => addDays(startOn, ((view.year - 1) * 52 + i) * 7)
-  const index = selected ?? (view.year === current.year ? current.position - 1 : 0)
-  const monday = mondayOf(index)
+  // Someone who starts next Monday sees that week.
+  const index = selected ?? Math.max((view.position ?? 1) - 1, view.cells.findIndex((c) => c.state !== 'before'))
+  const cell = view.cells[index]!
+  const monday = cell.week
   const planned = plan.coming.find((w) => w.week === monday)
-  // Next year shows once it is planned (D49).
-  const years = plan.coming.length > current.coming.length ? current.year + 1 : current.year
-  const coming = current.coming.filter((w) => w.week > plan.thisMonday).slice(0, SHOWN)
+  const coming = plan.coming.filter((w) => w.week > plan.thisMonday).slice(0, SHOWN)
 
   const earned = new Map(view.badges.map((b) => [b.id, b.earnedOn]))
   const kinds = Object.keys(BADGES) as BadgeKind[]
@@ -104,38 +105,34 @@ export function YearScreen() {
 
   /** One sentence for a cell of the grid. */
   const cellText = (i: number) => {
-    const { state, suit } = view.cells[i]!
-    const monday = mondayOf(i)
-    const ran = view.details[i]?.cards.map((card) => card.title) ?? []
-    const card = plan.coming.find((w) => w.week === monday)
+    const cell = view.cells[i]!
+    const ran = view.details[i]?.cards.map((card) => card.challenge.title) ?? []
     return [
-      `Week ${i + 1}: ${STATE_WORDS[state]}`,
-      ...(ran.length ? ran : [card?.challenge.title]),
-      suit && SUIT_NAMES[suit],
-      `${shortDate(monday)} to ${longDate(addDays(monday, 6))}`,
+      `Week ${i + 1}: ${weekWords(cell)}`,
+      ...(ran.length ? ran : [cell.challenge?.title]),
+      cell.challenge && SUIT_NAMES[cell.challenge.suit],
+      `${shortDate(cell.week)} to ${longDate(addDays(cell.week, 6))}`,
     ]
       .filter(Boolean)
       .join(', ')
   }
 
   return (
-    <Screen title="Your year" right={<span className="yr-week">Week {current.position}</span>}>
-      {current.year > 1 && <p className="ui-quiet">{`Year ${view.year}`}</p>}
-      {years > 1 && (
-        <ChipGroup
-          legend="Which year"
-          hideLegend
-          options={Array.from({ length: years }, (_, i) => ({ value: i + 1, label: `Year ${i + 1}` }))}
-          value={view.year}
-          onChange={(year) => {
-            setPicked(year === current.year ? undefined : year)
-            setSelected(undefined)
-          }}
-        />
-      )}
+    <Screen title="Your year" right={<span className="yr-week">Week {plan.weekNo(plan.thisMonday)}</span>}>
+      <ChipGroup
+        legend="Which year"
+        hideLegend
+        options={view.years.map((year) => ({ value: year, label: String(year) }))}
+        value={view.year}
+        onChange={(year) => {
+          setPicked(year)
+          setSelected(undefined)
+        }}
+      />
+      <p className="ui-quiet">{weeksLeft(view)}</p>
       <YearGrid cells={view.cells} cellLabel={cellText} selected={index} onSelect={setSelected} />
       <div className="yr-nav">
-        <button type="button" className="ui-close" aria-label="Week before" disabled={index === 0} onClick={() => setSelected(index - 1)}>
+        <button type="button" className="ui-close" aria-label="Week before" disabled={index === 0 || view.cells[index - 1]!.state === 'before'} onClick={() => setSelected(index - 1)}>
           ‹
         </button>
         <p aria-live="polite">
@@ -144,11 +141,11 @@ export function YearScreen() {
             {monday > plan.thisMonday ? `from ${weekDate(monday)}` : `${weekRange(monday)}${monday === plan.thisMonday ? ' · this week' : ''}`}
           </span>
         </p>
-        <button type="button" className="ui-close" aria-label="Week after" disabled={index === 51} onClick={() => setSelected(index + 1)}>
+        <button type="button" className="ui-close" aria-label="Week after" disabled={index === view.cells.length - 1} onClick={() => setSelected(index + 1)}>
           ›
         </button>
       </div>
-      <WeekDetail index={index} monday={monday} state={view.cells[index]!.state} detail={view.details[index]} planned={planned} plan={plan} />
+      <WeekDetail index={index} cell={cell} detail={view.details[index]} planned={planned} plan={plan} />
 
       {view.year === current.year && coming.length > 0 && (
         <section className="ui-stackv" aria-labelledby="yr-coming">
@@ -156,7 +153,7 @@ export function YearScreen() {
           <Rows
             rows={coming.map((w) => ({
               id: w.week,
-              suit: w.challenge.suit,
+              card: w.challenge,
               title: w.challenge.title,
               sub: `Week ${plan.weekNo(w.week)} · ${shortDate(w.week)}`,
               onClick: () => open('week', w.week),

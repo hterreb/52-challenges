@@ -1,6 +1,7 @@
 /* Every component in its states, at /gallery.html on the dev server. Not part of the build. */
 import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { addDays } from '../domain/engine/dates'
 import type { Pip, Suit, YearCell } from '../domain/types'
 import { cardView } from './testCard'
 import {
@@ -12,13 +13,15 @@ import {
 const SUITS: Suit[] = ['body', 'without', 'mind', 'people']
 
 const year: YearCell[] = Array.from({ length: 52 }, (_, i) => {
-  if (i > 13) return { state: 'open' }
-  if (i === 13) return { state: 'now', suit: 'mind' }
-  if (i === 7) return { state: 'paused' }
-  if (i === 8) return { state: 'empty', suit: 'people' }
-  if (i === 12) return { state: 'review', suit: 'mind' }
-  const suit: Suit = i < 4 ? 'body' : i < 10 ? 'people' : 'mind'
-  return { state: i === 5 ? 'short' : i === 2 || i === 11 ? 'covered' : 'full', suit }
+  const week = addDays('2027-01-04', i * 7)
+  const card = (id: string, suit: Suit, title = '') => ({ id: `lib:${id}`, suit, title })
+  if (i > 13) return { week, state: 'open', challenge: i % 9 ? card('read', 'mind') : card('no-such', 'people', 'Juggle'), chosen: i % 9 === 0 }
+  if (i === 13) return { week, state: 'now', challenge: card('read', 'mind') }
+  if (i === 7) return { week, state: 'paused' }
+  if (i === 8) return { week, state: 'empty', challenge: card('invite', 'people') }
+  if (i === 12) return { week, state: 'review', challenge: card('read', 'mind') }
+  const challenge = i < 4 ? card('walk', 'body') : i < 10 ? card('alcohol', 'without') : card('read', 'mind')
+  return { week, state: i === 5 ? 'short' : i === 2 || i === 11 ? 'covered' : 'full', challenge, light: i === 1 || i === 11 }
 })
 
 function Gallery() {

@@ -1,4 +1,6 @@
-import type { Suit, YearCell } from '../domain/types'
+import { addDays } from '../domain/engine/dates'
+import type { Challenge, Suit, YearCell } from '../domain/types'
+import { CARD_ICONS, CROSS } from './cardIcons'
 
 export const SUIT_NAMES: Record<Suit, string> = {
   body: 'Body',
@@ -105,27 +107,109 @@ export function WeekChip({ n, suit }: { n: number | 'K'; suit: Suit }) {
   )
 }
 
+/** What an icon needs to know of a card. */
+export type Face = Pick<Challenge, 'id' | 'suit' | 'title'>
+
+/**
+ * The icon of a card on a 24 × 24 grid, in `--art` on `--ground` (D64). A card the person wrote shows its first letter,
+ * with the suit small beside it.
+ */
+function CardArt({ id, suit, title }: Face) {
+  const icon = CARD_ICONS[id.replace('lib:', '')]
+  if (!icon) {
+    return (
+      <g className="ui-art-own">
+        <text x="9" y="17.5" textAnchor="middle">
+          {[...title.trim()][0]?.toUpperCase()}
+        </text>
+        <g transform="translate(15 14.4) scale(.42)">
+          <SuitShape suit={suit} />
+        </g>
+      </g>
+    )
+  }
+  return (
+    <g className="ui-art">
+      <path d={icon} />
+      {suit === 'without' && (
+        <>
+          <circle cx="18.5" cy="18.5" r="6.4" />
+          <path d={CROSS} />
+        </>
+      )}
+    </g>
+  )
+}
+
+/** Decorative unless it has a label. */
+export function CardIcon({ card, label }: { card: Face; label?: string }) {
+  return (
+    <svg className={`ui-cardicon ui-suit-${card.suit}`} viewBox="0 0 24 24" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      <CardArt {...card} />
+    </svg>
+  )
+}
+
+type Look = Omit<YearCell, 'week'>
+
 const CELL_WORDS: Record<YearCell['state'], string> = {
+  before: 'Before you started',
   full: 'Full week',
-  covered: 'Covered',
+  covered: 'Week covered',
   short: 'Short week',
   empty: 'Empty',
   paused: 'Paused',
   review: 'To look back on',
   now: 'This week',
-  open: 'Coming',
+  open: 'Recommended',
 }
 
-function MiniWeek({ state, suit }: YearCell) {
-  const card = <rect className="ui-mini-card" x="1" y="1" width="20" height="28" rx="4" />
-  return (
-    <svg className={`ui-mini ui-mini--${state}${suit ? ` ui-suit-${suit}` : ''}`} viewBox="0 0 22 30" aria-hidden="true">
+/** How a week ended, or what it waits for. */
+export const weekWords = ({ state, light, chosen, challenge }: Look) => {
+  if (state === 'open') return chosen ? 'Planned by you' : challenge ? CELL_WORDS.open : 'Nothing planned'
+  if (light) return state === 'full' ? 'Light week' : 'Light week, covered'
+  return CELL_WORDS[state]
+}
+
+/** Each kind of week has a shape of its own, not only a colour (D64). */
+function MiniWeek({ state, challenge, light, chosen }: Look) {
+  if (state === 'before') return <svg className="ui-mini" viewBox="0 0 40 52" aria-hidden="true" />
+  const kind = state === 'open' && chosen ? 'chosen' : state
+  const card = <rect className="ui-mini-card" x="1.5" y="1.5" width="37" height="49" rx="6" />
+  const face = (
+    <>
       {card}
-      {state === 'covered' && <circle className="ui-mini-dot" cx="16" cy="6" r="4.4" />}
-      {state === 'paused' && <path className="ui-mini-pause" d="M8 10.5V19.5M14 10.5V19.5" />}
-      {(state === 'now' || state === 'open') && suit && (
-        <g className="ui-mini-shape" transform="translate(5 9) scale(.5)">
-          <SuitShape suit={suit} />
+      {challenge && kind !== 'paused' && kind !== 'empty' && (
+        <g transform={`translate(7 ${kind === 'short' ? 8 : 13}) scale(1.083)`}>
+          <CardArt {...challenge} />
+        </g>
+      )}
+    </>
+  )
+  return (
+    <svg className={`ui-mini ui-mini--${kind}${challenge ? ` ui-suit-${challenge.suit}` : ''}`} viewBox="0 0 40 52" aria-hidden="true">
+      {light ? (
+        <>
+          <g className="ui-mini-light" clipPath="url(#ui-week-upper)">
+            {face}
+          </g>
+          <g clipPath="url(#ui-week-lower)">{face}</g>
+          <rect className="ui-mini-frame" x="1.5" y="1.5" width="37" height="49" rx="6" />
+        </>
+      ) : (
+        face
+      )}
+      {kind === 'short' && (
+        <>
+          <path className="ui-mini-bar" d="M8 43.5H32" />
+          <path className="ui-mini-bar ui-mini-bar--done" d="M8 43.5H21" />
+        </>
+      )}
+      {kind === 'paused' && <path className="ui-mini-pause" d="M15 19V33M25 19V33" />}
+      {kind === 'empty' && <path className="ui-mini-none" d="M15 26H25" />}
+      {kind === 'covered' && (
+        <g transform="translate(20 -1) scale(.8)">
+          <SealShape held />
         </g>
       )}
     </svg>
@@ -139,16 +223,23 @@ function yearLabel(cells: YearCell[]): string {
   return `Your year: ${parts.join(', ')}${now < 0 ? '' : `, this is week ${now + 1}`}.`
 }
 
-const KEY: YearCell[] = [
-  { state: 'full', suit: 'body' },
-  { state: 'covered', suit: 'body' },
-  { state: 'short', suit: 'people' },
+const sample = (id: string, suit: Suit) => ({ id: `lib:${id}`, suit, title: '' })
+const KEY: Look[] = [
+  { state: 'full', challenge: sample('walk', 'body') },
+  { state: 'covered', challenge: sample('walk', 'body') },
+  { state: 'full', light: true, challenge: sample('read', 'mind') },
+  { state: 'short', challenge: sample('invite', 'people') },
   { state: 'empty' },
   { state: 'paused' },
-  { state: 'review', suit: 'mind' },
-  { state: 'now', suit: 'mind' },
-  { state: 'open', suit: 'body' },
+  { state: 'review', challenge: sample('read', 'mind') },
+  { state: 'now', challenge: sample('read', 'mind') },
+  { state: 'open', chosen: true, challenge: sample('invite', 'people') },
+  { state: 'open', challenge: sample('walk', 'body') },
 ]
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** The month of its Thursday, like its year. */
+const monthOf = ({ week }: YearCell) => MONTHS[Number(addDays(week, 3).slice(5, 7)) - 1]!
 
 interface YearGridProps {
   cells: YearCell[]
@@ -158,26 +249,42 @@ interface YearGridProps {
   onSelect?: (index: number) => void
 }
 
-/** Four rows of 13 weeks, with the key. */
+/** Rows of eight weeks, the month over its first week, and the key. */
 export function YearGrid({ cells, cellLabel, selected, onSelect }: YearGridProps) {
   return (
     <div className="ui-yeargrid">
-      <div className={onSelect ? 'ui-year ui-year--tap' : 'ui-year'} role={onSelect ? 'group' : 'img'} aria-label={yearLabel(cells)}>
-        {cells.map((c, i) =>
-          onSelect ? (
-            <button key={i} type="button" aria-label={cellLabel?.(i)} aria-pressed={i === selected} onClick={() => onSelect(i)}>
-              <MiniWeek {...c} />
-            </button>
-          ) : (
-            <MiniWeek key={i} {...c} />
-          ),
-        )}
+      <svg className="ui-yeardefs" aria-hidden="true">
+        <clipPath id="ui-week-upper">
+          <path d="M0 0H40V20L0 34Z" />
+        </clipPath>
+        <clipPath id="ui-week-lower">
+          <path d="M0 34L40 20V52H0Z" />
+        </clipPath>
+      </svg>
+      <div className="ui-year" role={onSelect ? 'group' : 'img'} aria-label={yearLabel(cells)}>
+        {cells.map((c, i) => {
+          const month = monthOf(c)
+          return (
+            <div key={c.week}>
+              <span className="ui-year-month" aria-hidden="true">
+                {i === 0 || monthOf(cells[i - 1]!) !== month ? month : ''}
+              </span>
+              {onSelect && c.state !== 'before' ? (
+                <button type="button" aria-label={cellLabel?.(i)} aria-pressed={i === selected} onClick={() => onSelect(i)}>
+                  <MiniWeek {...c} />
+                </button>
+              ) : (
+                <MiniWeek {...c} />
+              )}
+            </div>
+          )
+        })}
       </div>
       <ul className="ui-yearkey">
         {KEY.map((c) => (
-          <li key={c.state}>
+          <li key={weekWords(c)}>
             <MiniWeek {...c} />
-            {CELL_WORDS[c.state]}
+            {weekWords(c)}
           </li>
         ))}
       </ul>

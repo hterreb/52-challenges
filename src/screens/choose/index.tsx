@@ -131,7 +131,7 @@ export function ChooseSheet({ challengeId, initialCue }: { challengeId?: string;
         <Rows
           rows={weeks.map((w) => ({
             id: w.week,
-            suit: w.challenge?.suit ?? challenge.suit,
+            card: w.challenge ?? challenge,
             title: `Week ${plan.weekNo(w.week)} · ${shortDate(w.week)}`,
             sub: w.challenge ? `Planned: ${w.challenge.title}` : 'Nothing planned',
             onClick: () => setWeek(w.week),

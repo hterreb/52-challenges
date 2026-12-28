@@ -19,7 +19,7 @@ export function SavedSheet() {
             <Rows
               rows={saved.map(({ challenge, amount }) => ({
                 id: challenge.id,
-                suit: challenge.suit,
+                card: challenge,
                 title: challenge.title,
                 sub: amountText(amount),
                 end: 'Put in a week',

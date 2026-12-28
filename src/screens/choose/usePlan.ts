@@ -1,26 +1,27 @@
 import { engine } from '../../domain/engine'
-import { addDays, daysBetween } from '../../domain/engine/dates'
+import { mondayOf, weekNo, yearOf } from '../../domain/engine/dates'
 import type { LocalDate } from '../../domain/types'
 import { useAppState, useNow } from '../../store'
 
-/** What the planning screens read: the views, and every card to come, next year's included once it is planned. */
+/** What the planning screens read: the views, and every card to come, next year's included. */
 export function usePlan() {
   const state = useAppState()
   const at = useNow()
   if (!state?.settings.startOn) return undefined
-  const { startOn } = state.settings
   const today = engine.todayView(state, at)
   const year = engine.yearView(state, at)
-  const coming = [...year.coming, ...engine.yearView(state, at, year.year + 1).coming]
+  const thisMonday = mondayOf(today.date)
+  const thisYear = yearOf(thisMonday)
+  const coming = [thisYear, thisYear + 1].flatMap((y) => engine.yearView(state, at, y).coming)
   return {
     state,
     at,
     today,
     year,
     coming,
-    thisMonday: addDays(today.date, 1 - today.dayOfWeek),
-    /** The number of a week in its year, 1 to 52. */
-    weekNo: (monday: LocalDate) => (Math.round(daysBetween(startOn, monday) / 7) % 52) + 1,
+    thisMonday,
+    /** '3', or '3 of 2028' in another year than the one being planned. */
+    weekNo: (monday: LocalDate) => (yearOf(monday) === year.year ? `${weekNo(monday)}` : `${weekNo(monday)} of ${yearOf(monday)}`),
   }
 }
 

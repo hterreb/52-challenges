@@ -1,6 +1,7 @@
 /** How much, after what, and the detail a card asks for. Ends with “Put it in week N”. */
 import { useId, useState } from 'react'
 import { engine } from '../../domain/engine'
+import { yearOf } from '../../domain/engine/dates'
 import type { Amount, CardSetup, Challenge, Cue, Level, OwnAmount, Refusal } from '../../domain/types'
 import { dispatch, loadState, now } from '../../store'
 import { Button, ChoiceGroup, ChoiceRow, Field, NumberStepper } from '../../ui'
@@ -68,7 +69,7 @@ export function AmountStep({ plan, week, challenge, initialCue, onBack, onDone, 
       const result = await dispatch({ type: 'planCard', week, ...card })
       if (!result.ok) return setProblem(result.reason)
       const after = await loadState()
-      const planned = engine.yearView(after, now()).coming.find((w) => w.week === week)
+      const planned = engine.yearView(after, now(), yearOf(week)).coming.find((w) => w.week === week)
       const asksNow = engine.todayView(after, now()).askSafety.some((a) => a.startsOn === week)
       onDone?.(planned ? planned.needsCheck : asksNow || challenge.safety !== undefined)
     } catch {

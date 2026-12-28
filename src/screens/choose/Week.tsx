@@ -15,7 +15,7 @@ import { Rows } from './rows'
 import { longDate, Refused, shortDate, Step } from './text'
 import { usePlan, type Plan } from './usePlan'
 
-export const putLine = (title: string, week: number, needsCheck: boolean, started = false) =>
+export const putLine = (title: string, week: string, needsCheck: boolean, started = false) =>
   `${title} is in week ${week}.${needsCheck ? ` There’s a short safety check before ${started ? 'your first check-in' : 'its Monday'}.` : ''}`
 
 type View = { name: 'week' } | { name: 'move' } | { name: 'library' } | { name: 'own' } | { name: 'amount'; id: string; cue?: CueDraft }
@@ -210,7 +210,7 @@ function Move({ plan, planned, onBack }: { plan: Plan; planned: PlannedCard; onB
           .filter((w) => w.canChange && w.week !== planned.week)
           .map((w) => ({
             id: w.week,
-            suit: w.challenge.suit,
+            card: w.challenge,
             title: w.challenge.title,
             sub: `Week ${plan.weekNo(w.week)} · ${shortDate(w.week)}`,
             onClick: () => void move(w.week),

@@ -422,6 +422,8 @@ export interface PlannedCard {
   paused: boolean
   /** False in its own week: then another card can take its place, but it cannot move (D23). */
   canChange: boolean
+  /** The person chose it. Every other card is a recommendation (D63). */
+  chosen: boolean
 }
 
 /** A planned card that has to make room, and where it goes: to the Monday of a later week, or to “saved for later”. */
@@ -606,10 +608,16 @@ export interface TodayView {
 }
 
 export interface YearCell {
-  /** 'review': over, with check-ins, and not answered yet. 'open': still to come. */
-  state: WeekResult | 'review' | 'now' | 'open'
-  /** Suit of that week's newest card, or else of the planned one. */
-  suit?: Suit
+  /** The Monday. */
+  week: LocalDate
+  /** 'before': the person had not started yet. 'review': over, with check-ins, and not answered yet. 'open': still to come. */
+  state: WeekResult | 'before' | 'review' | 'now' | 'open'
+  /** That week's newest card, or else the planned one. */
+  challenge?: Pick<Challenge, 'id' | 'suit' | 'title'>
+  /** A good week in the light version. */
+  light?: boolean
+  /** Still to come, and the person chose the card (D63). */
+  chosen?: boolean
 }
 
 /** What happened in one week of the year. */
@@ -621,8 +629,7 @@ export interface YearDetail {
   /** The cards of that week, newest first. `result` is set once the week is closed. */
   cards: {
     runId: string
-    title: string
-    suit: Suit
+    challenge: Pick<Challenge, 'id' | 'suit' | 'title'>
     amount: string
     count: number
     needed: number
@@ -633,7 +640,7 @@ export interface YearDetail {
 }
 
 export interface YearView {
-  /** Always 52. */
+  /** One for each week of the calendar year, 52 or 53 (D63). */
   cells: YearCell[]
   /** One for each week up to the current one, at the same index as in `cells`. */
   details: YearDetail[]
@@ -641,10 +648,14 @@ export interface YearView {
   coming: PlannedCard[]
   /** “Saved for later”. Hidden cards are left out. */
   saved: { challenge: Challenge; level: Level; amount: Amount; cue?: Cue; detail?: string }[]
-  /** Position in the year, 1 to 52. */
-  position: number
-  /** Which year this is, from 1. */
+  /** The number of the running week, if it is in this year. */
+  position?: number
+  /** Weeks of this year that are still to come. */
+  weeksLeft: number
+  /** The calendar year. A week belongs to the year of its Thursday. */
   year: number
+  /** The years there are to look at, up to the next one. */
+  years: number[]
   challenges: { runId: string; challenge: Challenge; corner: number | 'K'; stage: Stage; goodWeeks: number; state: Run['state'] }[]
   badges: Badge[]
 }

@@ -20,11 +20,11 @@ export function PlanSheet() {
 
   return (
     <Sheet title="Plan your year" onClose={close}>
-      <p>All 52 weeks are filled. Keep them, or tap any week to change it.</p>
+      <p>{`Every week to the end of ${plan?.year.year ?? 'the year'} has a card. Keep them, or tap any week to change it.`}</p>
       <Rows
         rows={cards.map(({ week, challenge }, i) => ({
           id: week,
-          suit: challenge.suit,
+          card: challenge,
           title: challenge.title,
           sub: `Week ${plan!.weekNo(week)} · ${i === 0 ? longDate(week) : shortDate(week)}`,
           onClick: () => open('week', week),

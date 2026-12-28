@@ -4,7 +4,7 @@ import { TIPS } from '../../domain/library/tips'
 import type { AppState, Challenge } from '../../domain/types'
 import { useNav } from '../../nav'
 import { useAppState, useNow, useYear } from '../../store'
-import { Badge, Button, Field, Notice, Screen, Sheet, SUIT_NAMES, SuitIcon } from '../../ui'
+import { Badge, Button, CardIcon, Field, Notice, Screen, Sheet, SUIT_NAMES } from '../../ui'
 import { HiddenCards } from './HiddenCards'
 import { SUITS, amountText, refusalText, send } from './text'
 import './cards.css'
@@ -15,7 +15,7 @@ function CardList({ cards, onOpen }: { cards: Challenge[]; onOpen: (id: string) 
       {cards.map((c) => (
         <li key={c.id}>
           <button type="button" className={`cd-row ui-suit-${c.suit}`} onClick={() => onOpen(c.id)}>
-            <SuitIcon suit={c.suit} label={SUIT_NAMES[c.suit]} />
+            <CardIcon card={c} label={SUIT_NAMES[c.suit]} />
             <span className="cd-text">
               <b>{c.title}</b>
               <small>{amountText(c.standard)}</small>
@@ -160,7 +160,7 @@ export function CardSheet({ challengeId }: { challengeId: string }) {
   return (
     <Sheet title={card.title} onClose={close}>
       <p className={`cd-suit ui-suit-${card.suit}`}>
-        <SuitIcon suit={card.suit} />
+        <CardIcon card={card} />
         {SUIT_NAMES[card.suit]}
         {card.safety && <Badge>Safety check</Badge>}
         {card.food && <Badge>Food</Badge>}

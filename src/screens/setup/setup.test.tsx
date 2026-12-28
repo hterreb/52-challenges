@@ -27,7 +27,7 @@ it('reaches the first card on the third screen, with the choices saved', async (
   fireEvent.click(screen.getByRole('checkbox', { name: 'Alcohol' }))
   await tap('Next')
   // The year is filled already (D23), and one tap keeps it.
-  await screen.findByText('All 52 weeks are filled. Keep them, or tap any week to change it.')
+  await screen.findByText('Every week to the end of 2027 has a card. Keep them, or tap any week to change it.')
   await waitFor(() => expect(document.querySelectorAll('dialog .ch-pick')).toHaveLength(52))
   expect(document.querySelector('dialog .ch-pick small')!.textContent).toBe('Week 1 · Monday 4 January')
   await tap('Use this plan')
@@ -60,7 +60,7 @@ it('starts the first week on the next Monday (D22)', async () => {
   await tap('Yes, I’m 18 or over')
   await tap('Next')
   // The card is planned already: a tap on its week changes it.
-  await tap(/Week 1 · Monday 11 January/)
+  await tap(/Week 2 · Monday 11 January/)
   await screen.findByRole('button', { name: 'Swap for another card' })
   await tap('Done')
   await tap('Use this plan')

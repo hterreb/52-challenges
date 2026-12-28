@@ -80,7 +80,7 @@ describe('tokens', () => {
   })
 
   it('defines every variable the stylesheet uses', () => {
-    const own = new Set(['suit', 'pip'])
+    const own = new Set(['suit', 'pip', 'art', 'ground'])
     const missing = [...ui.matchAll(/var\(--([\w-]+)/g)].map((m) => m[1]!).filter((n) => !(n in light) && !own.has(n))
     expect(missing).toEqual([])
   })

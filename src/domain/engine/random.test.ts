@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mergeStates } from '../../store/merge'
 import type { AppState, Command, ReviewDecision } from '../types'
-import { addDays, daysBetween, localDate, mondayOf } from './dates'
+import { addDays, daysBetween, firstMonday, localDate, mondayOf, yearOf } from './dates'
 import { at, engine, fixtureLibrary, fixtureScreen, START } from './fixtures'
 import { live, read } from './model'
 
@@ -61,7 +61,8 @@ function simulate(seed: number) {
     const amount = { text: 'some', activeDays: pick([1, 2, 3, 4, 7] as const) }
     if (view.mode === 'setup') return { type: 'completeSetup', hiddenTopics: [], country: 'GB', seed }
     const { coming } = engine.yearView(state, now)
-    const monday = () => (chance(0.1) ? mondayOf(today) : pick(chance(0.7) ? coming.slice(0, 5) : coming)?.week ?? START)
+    const nextYear = () => [...coming, ...engine.yearView(state, now, yearOf(mondayOf(today)) + 1).coming]
+    const monday = () => (chance(0.1) ? mondayOf(today) : pick(chance(0.7) ? coming.slice(0, 5) : nextYear())?.week ?? START)
     if (view.review && chance(0.15)) {
       const decisions: ReviewDecision[] = view.review.items.filter((i) => i.decide).map((i) => ({
         runId: i.card.runId,
@@ -198,7 +199,7 @@ function simulate(seed: number) {
     expect(today.mode === 'setup' || live(settled.plan).length > 0).toBe(true)
     planIsWhole(settled, now)
 
-    expect(year.cells).toHaveLength(52)
+    expect([52, 53]).toContain(year.cells.length)
     const good = new Map(year.challenges.filter((c) => c.goodWeeks).map((c) => [c.challenge.id, c.goodWeeks]))
     for (const card of today.cards) {
       expect(card.pips).toHaveLength(7)
@@ -240,12 +241,12 @@ function simulate(seed: number) {
     const m = read(s, fixtureLibrary, fixtureScreen, now)
     const open = live(s.plan).filter((w) => !w.outcome).sort((a, b) => a.id.localeCompare(b.id))
     const weeks = new Set(live(s.plan).map((w) => w.id))
-    const [first, last] = [addDays(thisWeek, 7), open.at(-1)?.id ?? thisWeek]
-    if (weeks.size > 1) {
-      for (let id = first < startOn ? startOn : first; id <= last; id = addDays(id, 7)) expect(weeks.has(id), id).toBe(true)
-      // The next year is planned as soon as next week belongs to it (D49).
-      expect((daysBetween(m.firstWeek, last) / 7 + 1) % 52).toBe(0)
-      expect(last > thisWeek).toBe(true)
+    if (weeks.size) {
+      // To the end of the year that next week belongs to. In the year after it, only what the person changed (D63).
+      const first = addDays(thisWeek, 7)
+      const next = firstMonday(yearOf(first) + 1)
+      for (let id = first < startOn ? startOn : first; id < next; id = addDays(id, 7)) expect(weeks.has(id), id).toBe(true)
+      expect(open.every((w) => w.id < firstMonday(yearOf(thisWeek) + 2))).toBe(true)
     }
     for (const w of open) {
       const c = m.challengeOf(w.challengeId)!

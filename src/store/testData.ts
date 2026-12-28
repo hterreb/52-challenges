@@ -89,7 +89,7 @@ export const fakeEngine: Engine = {
     mode: state.settings.adult ? 'choose' : 'setup', date: at.toDateString(), weekIndex: 0, dayOfWeek: 1, newCardStartsOn: '2027-01-04', cards: [],
     boons: state.boons.reduce((sum, entry) => sum + entry.amount, 0), keptDue: [], bringBack: [], askSafety: [], suggestLightAfterPause: false,
   }),
-  yearView: (_state, _at, year = 1) => ({ cells: [], details: [], position: 1, year, challenges: [], badges: [], coming: [], saved: [] }),
+  yearView: (_state, _at, year = 2027) => ({ cells: [], details: [], weeksLeft: 0, years: [year], year, challenges: [], badges: [], coming: [], saved: [] }),
   boonsView: (state) => ({ balance: state.boons.reduce((sum, e) => sum + e.amount, 0), max: 4, coverable: [], swappable: [], longestHoliday: 0 }),
   nextWeek: () => undefined,
   pausedCards: () => [],

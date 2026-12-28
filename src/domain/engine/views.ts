@@ -3,7 +3,7 @@ import type {
   Amount, BoonsView, CardView, Challenge, DayAction, LocalDate, LocalTime, Pip, PlannedCard, ReviewItem, ReviewView, ReviewWeek, Run,
   RunWeek, TodayView, YearCell, YearDetail, YearView,
 } from '../types'
-import { addDays, daysBetween, weekDays } from './dates'
+import { addDays, daysBetween, firstMonday, weekDays, weekNo, yearOf } from './dates'
 import {
   MAX_ACTIVE, MAX_BOONS, STEADY_WEEKS, WEEK_DAYS,
   corner, coverLimit, inStack, live, stage, type Model, type Progress,
@@ -307,12 +307,17 @@ export function todayView(m: Model): TodayView {
   }
 }
 
+/** All the year shows of a card, also after an own one was deleted. */
+const face = ({ id, suit, title }: Challenge) => ({ id, suit, title })
+
 export function yearView(m: Model, year?: number): YearView {
-  const first = m.firstWeek
+  const [first, thisYear] = [Math.min(yearOf(m.firstWeek), yearOf(m.thisWeek)), yearOf(m.thisWeek)]
+  const years = Array.from({ length: thisYear + 2 - first }, (_, i) => first + i)
+  // Once no week of this year is left to plan, next year comes first (D63).
+  const shown = years.find((y) => y === year) ?? yearOf(m.nextMonday)
   // One cell for each calendar week, whatever happened in it (D22).
-  const current = Math.max(0, weekNumber(m))
-  const shown = year !== undefined && Number.isInteger(year) && year >= 1 ? year : Math.floor(current / 52) + 1
-  const mondays = Array.from({ length: 52 }, (_, i) => addDays(first, ((shown - 1) * 52 + i) * WEEK_DAYS))
+  const mondays: LocalDate[] = []
+  for (let id = firstMonday(shown); yearOf(id) === shown; id = addDays(id, WEEK_DAYS)) mondays.push(id)
 
   const filled = mondays
     .filter((weekId) => weekId <= m.thisWeek)
@@ -326,18 +331,22 @@ export function yearView(m: Model, year?: number): YearView {
       // A result with check-ins stands only once the review is answered (D48).
       const waits = !answered && state !== 'now' && results.some((r) => r !== 'empty' && r !== 'paused')
       return {
-        cell: { state: waits ? 'review' : state, suit: rows[0] && m.challengeOf(m.runOf(rows[0]).challengeId)!.suit },
+        cell: {
+          week: weekId,
+          state: weekId < m.firstWeek ? 'before' : waits ? 'review' : state,
+          challenge: rows[0] && face(m.challengeOf(m.runOf(rows[0]).challengeId)!),
+          light: rows[0]?.level === 'light' && (state === 'full' || state === 'covered'),
+        },
         detail: {
           from: weekId,
           pause: pause?.kind,
           cards: rows.map((rw) => {
             const run = m.runOf(rw)
             const challenge = m.challengeOf(run.challengeId)!
-            const { title, suit } = challenge
             const { done, covered } = m.progress(rw)
             const needed = rw.amount.activeDays
             return {
-              runId: rw.runId, title, suit, amount: rw.amount.text, count: Math.min(needed, done + covered), needed, result: rw.result,
+              runId: rw.runId, challenge: face(challenge), amount: rw.amount.text, count: Math.min(needed, done + covered), needed, result: rw.result,
               pips: cardView(m, run, challenge, weekId).pips,
             }
           }),
@@ -346,20 +355,23 @@ export function yearView(m: Model, year?: number): YearView {
     })
 
   const plan = openPlan(m)
-  const coming = plan.coming().filter((w) => mondays.includes(w.id)).map(plan.view)
-  const planned = new Map(coming.map((w) => [w.week, w.challenge.suit]))
+  const weeks = shown > thisYear && m.settings.startOn ? plan.withNextYear() : undefined
+  const coming = plan.coming(weeks).filter((w) => mondays.includes(w.id)).map(plan.view)
+  const planned = new Map(coming.map((w) => [w.week, w]))
   return {
-    // A week that no card ran in yet shows the suit of the planned one.
-    cells: mondays.map((weekId, i): YearCell => {
-      const cell = filled[i]?.cell ?? { state: 'open' }
-      const suit = planned.get(weekId)
-      return cell.suit || !suit ? cell : { ...cell, suit }
+    // A week that no card ran in yet shows the planned one.
+    cells: mondays.map((week, i): YearCell => {
+      const cell = filled[i]?.cell ?? { week, state: 'open' }
+      const card = planned.get(week)
+      return cell.challenge || !card ? cell : { ...cell, challenge: face(card.challenge), chosen: card.chosen }
     }),
     details: filled.map((f) => f.detail),
     coming,
     saved: plan.savedCards(),
-    position: (current % 52) + 1,
+    position: shown === thisYear ? weekNo(m.thisWeek) : undefined,
+    weeksLeft: mondays.filter((id) => id > m.thisWeek).length,
     year: shown,
+    years,
     // A card that was swapped away for free in its first week never ran.
     challenges: m.runs.filter((r) => !m.replaced(r) && (inStack(r, m.today) || m.hadWeek.has(r.id))).sort(m.byNewest).map((run) => {
       const good = m.goodWeeks(run)

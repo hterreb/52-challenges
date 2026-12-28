@@ -31,6 +31,12 @@ export const dayStart = (date: LocalDate): Instant => dayNumber(date) * DAY - 14
 
 /** The Monday of the week that holds this day (D22). It is also the ID of that week. */
 export const mondayOf = (date: LocalDate) => addDays(date, -((((dayNumber(date) + 3) % 7) + 7) % 7))
+/** The calendar year of the week with this Monday: the one that holds its Thursday (D63). */
+export const yearOf = once((monday: LocalDate) => Number(addDays(monday, 3).slice(0, 4)))
+/** The Monday of week 1. */
+export const firstMonday = (year: number) => mondayOf(`${year}-01-04`)
+/** The number of a week in its year, 1 to 53. */
+export const weekNo = (monday: LocalDate) => daysBetween(firstMonday(yearOf(monday)), monday) / 7 + 1
 /** Monday to Sunday. */
 export const weekDays = (monday: LocalDate) => {
   const first = dayNumber(monday)

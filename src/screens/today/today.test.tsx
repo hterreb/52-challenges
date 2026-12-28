@@ -654,7 +654,7 @@ describe('a deleted own card', () => {
     await ok({ type: 'deleteOwn', id: challengeId })
     const year = engine.yearView(await loadState(), new Date())
     expect(year.challenges).toMatchObject([{ challenge: { title: 'Sketch', suit: 'mind' } }])
-    expect(year.details[0]!.cards).toMatchObject([{ title: 'Sketch', suit: 'mind', count: 1 }])
+    expect(year.details[0]!.cards).toMatchObject([{ challenge: { title: 'Sketch', suit: 'mind' }, count: 1 }])
   })
 })
 

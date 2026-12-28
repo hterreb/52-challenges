@@ -28,11 +28,11 @@ export function Library({ plan, onPick, onOwn }: Props) {
   const fits = (c: Challenge) => (suit === 'all' || c.suit === suit) && !engine.blocked(plan.state, c.id, plan.at)
   const saved: Row[] = plan.year.saved
     .filter((s) => fits(s.challenge))
-    .map((s) => ({ id: s.challenge.id, suit: s.challenge.suit, title: s.challenge.title, sub: amountText(s.amount), onClick: () => onPick(s.challenge.id) }))
+    .map((s) => ({ id: s.challenge.id, card: s.challenge, title: s.challenge.title, sub: amountText(s.amount), onClick: () => onPick(s.challenge.id) }))
   const { kept } = browsable(plan.state)
   const cards: Row[] = kept
     .filter((c) => fits(c) && !saved.some((s) => s.id === c.id))
-    .map((c) => ({ id: c.id, suit: c.suit, title: c.title, sub: sub(c), onClick: () => onPick(c.id) }))
+    .map((c) => ({ id: c.id, card: c, title: c.title, sub: sub(c), onClick: () => onPick(c.id) }))
 
   return (
     <>

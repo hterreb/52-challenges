@@ -17,13 +17,14 @@ beforeEach(async () => {
   await dispatch({ type: 'checkIn', runId: run!.id, date: MONDAY })
 })
 
-it('gives all 52 weeks a text, and shows the one you tap', async () => {
+it('gives every week a text, and shows the one you tap', async () => {
   render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Year' }))
   const weeks = await screen.findAllByRole('button', { name: /^Week \d+:/ })
   expect(weeks).toHaveLength(52)
   expect(weeks[0]!.getAttribute('aria-label')).toBe('Week 1: This week, Go for a walk, Body, 4 January to 10 January 2027')
-  expect(weeks[1]!.getAttribute('aria-label')).toMatch(/^Week 2: Coming, \S/)
+  expect(weeks[1]!.getAttribute('aria-label')).toMatch(/^Week 2: Recommended, \S/)
+  screen.getByText('51 weeks left in 2027.')
   // This week is shown at first.
   screen.getByRole('region', { name: 'Week 1: This week' })
 
@@ -32,7 +33,7 @@ it('gives all 52 weeks a text, and shows the one you tap', async () => {
     '20 minutes. 1 of 7 days so far.',
   )
   await user.click(weeks[1]!)
-  expect(screen.getByRole('region', { name: 'Week 2: Coming' }).textContent).toContain('Change this week')
+  expect(screen.getByRole('region', { name: 'Week 2: Recommended' }).textContent).toContain('Change this week')
   await user.click(screen.getByRole('button', { name: 'Week before' }))
   screen.getByRole('region', { name: 'Week 1: This week' })
 })
@@ -56,7 +57,7 @@ it('says what is open, empty and waiting for its review', async () => {
     'Week 1: To look back on, Go for a walk, Body, 4 January to 10 January 2027',
     'Week 2: Empty, Go for a walk, Body, 11 January to 17 January 2027',
     'Week 3: This week, Go for a walk, Body, 18 January to 24 January 2027',
-    expect.stringMatching(/^Week 4: Coming, /),
+    expect.stringMatching(/^Week 4: Recommended, /),
   ])
   await user.click(screen.getByRole('button', { name: /^Week 2:/ }))
   expect(screen.getByRole('region', { name: 'Week 2: Empty' }).textContent).toContain('0 of 7 days')
@@ -85,11 +86,24 @@ it('shows a past week with its result and its seven days', async () => {
   expect(screen.queryByRole('button', { name: 'Change this week' })).toBeNull()
 })
 
-it('offers next year once it is planned (D49)', async () => {
-  // The last week of the first year.
+it('plans next year at any time, and says which year a week is in (D63)', async () => {
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Year' }))
+  await user.click(await screen.findByRole('radio', { name: '2028' }))
+  await user.click(await screen.findByRole('button', { name: /^Week 3: Recommended, / }))
+  screen.getByText('52 weeks to plan.')
+  await user.click(screen.getByRole('button', { name: 'Change this week' }))
+  await user.click(await screen.findByRole('button', { name: 'Choose a card' }))
+  await user.click(await within(screen.getByRole('dialog')).findByRole('button', { name: /Meditate/ }))
+  await user.click(await screen.findByRole('button', { name: 'Put it in week 3 of 2028' }))
+  await screen.findByRole('button', { name: /^Week 3: Planned by you, Meditate, / })
+})
+
+it('opens on next year once this one has no week left to plan (D63)', async () => {
   setClock('2027-12-27')
   render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Year' }))
-  await user.click(await screen.findByRole('radio', { name: 'Year 2' }))
-  await screen.findByRole('button', { name: /^Week 1: Coming, / })
+  await screen.findByRole('button', { name: /^Week 1: Recommended, / })
+  await user.click(screen.getByRole('radio', { name: '2027' }))
+  await screen.findByText('This is the last week of 2027.')
 })

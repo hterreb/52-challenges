@@ -11,6 +11,7 @@
  *   Stack        { children }   older CardStrips first (oldest on top), the front Card last
  * Marks
  *   SuitIcon     { suit; label? }                      SUIT_NAMES: Record<Suit, string>
+ *   CardIcon     { card: Face; label? }                the icon of a card, or the first letter of an own one
  *   GoodWeekTrack{ goodWeeks }
  *   BoonSeal     { held?: boolean (default true) }
  *   BoonRow      { balance; max? (4) }
@@ -43,6 +44,6 @@ import './tokens.css'
 import './ui.css'
 
 export { Card, CardStrip, Stack, WeekPips } from './Card'
-export { BoonBalance, BoonRow, BoonSeal, GoodWeekTrack, SuitIcon, SUIT_NAMES, WeekChip, YearGrid } from './marks'
+export { BoonBalance, BoonRow, BoonSeal, CardIcon, GoodWeekTrack, SuitIcon, SUIT_NAMES, WeekChip, weekWords, YearGrid, type Face } from './marks'
 export { Button, ChipGroup, ChoiceGroup, ChoiceRow, Field, NumberStepper, ScalePicker, TextArea, ToggleRow, CheckRow } from './controls'
 export { Badge, BottomBar, Notice, Screen, Sheet, sheetHoldsText, Toast, type Tab } from './layout'

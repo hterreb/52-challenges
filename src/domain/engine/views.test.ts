@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { firstMonday, weekNo, yearOf } from './dates'
 import { at, day, engine, START, Sim } from './fixtures'
 
 describe('badges', () => {
@@ -47,37 +48,64 @@ describe('badges', () => {
 describe('the year view', () => {
   const states = (sim: Sim, n: number) => sim.year().cells.slice(0, n).map((c) => c.state)
 
-  it('gives each coming week the suit of its planned card', () => {
+  it('gives each coming week its planned card, and says that the person chose it (D63)', () => {
     const sim = new Sim()
     sim.ok({ type: 'planCard', week: day(8), challengeId: 'lib:read' })
-    expect(sim.year().cells[1]).toEqual({ state: 'open', suit: 'mind' })
+    expect(sim.year().cells[1]).toMatchObject({ week: day(8), state: 'open', challenge: { id: 'lib:read', suit: 'mind' }, chosen: true })
   })
 
-  it('has 52 cells and fills one for each calendar week (D22)', () => {
+  it('counts a week to the year of its Thursday (D63)', () => {
+    expect(['2026-12-28', '2027-01-04', '2027-12-27', '2028-01-03'].map((id) => [yearOf(id), weekNo(id)])).toEqual([
+      [2026, 53], [2027, 1], [2027, 52], [2028, 1],
+    ])
+    expect([2026, 2027, 2028].map(firstMonday)).toEqual(['2025-12-29', '2027-01-04', '2028-01-03'])
+  })
+
+  it('has 53 weeks in 2026, blank before the first one, and opens on the next year when none is left to plan (D63)', () => {
+    const sim = new Sim({ today: '2026-12-16' })
+    expect(sim.year()).toMatchObject({ year: 2026, years: [2026, 2027], position: 51, weeksLeft: 2 })
+    expect(sim.year().cells).toHaveLength(53)
+    expect(sim.year().cells.slice(49).map((c) => c.state)).toEqual(['before', 'before', 'open', 'open'])
+    sim.on('2026-12-28')
+    expect(sim.year()).toMatchObject({ year: 2027, position: undefined, weeksLeft: 52 })
+    expect(sim.year(2026)).toMatchObject({ position: 53, weeksLeft: 0 })
+  })
+
+  it('marks a good week in the light version (D64)', () => {
     const sim = new Sim()
-    expect(sim.year()).toMatchObject({ position: 1, year: 1 })
+    const walk = sim.take('walk', { level: 'light' })
+    sim.fullWeek(walk)
+    expect(sim.year().cells[0]).toMatchObject({ state: 'full', light: true })
+    sim.check(walk, 8)
+    sim.day(15).review()
+    expect(sim.year().cells[1]).toMatchObject({ state: 'short', light: false })
+  })
+
+  it('has a cell for each week of the year and fills it, whatever happened (D22)', () => {
+    const sim = new Sim()
+    expect(sim.year()).toMatchObject({ position: 1, year: 2027 })
     expect(sim.year().cells).toHaveLength(52)
     const walk = sim.take('walk')
     sim.fullWeek(walk)
     sim.check(walk, 8)
     sim.day(15).review()
-    expect(sim.year().cells.slice(0, 4)).toEqual([
-      { state: 'full', suit: 'body' }, { state: 'short', suit: 'body' }, { state: 'now', suit: 'body' }, { state: 'open' },
+    const card = { suit: 'body' }
+    expect(sim.year().cells.slice(0, 4)).toMatchObject([
+      { state: 'full', challenge: card }, { state: 'short', challenge: card }, { state: 'now', challenge: card }, { state: 'open' },
     ])
     expect(sim.year().position).toBe(3)
   })
 
-  it('counts weeks from the first Monday, whatever happened in them', () => {
+  it('fills the weeks from the first Monday of the person, whatever happened in them', () => {
     const sim = new Sim({ today: day(3) })
-    expect(sim.year()).toMatchObject({ position: 1, details: [] })
-    expect(states(sim, 2)).toEqual(['open', 'open'])
+    expect(states(sim, 3)).toEqual(['before', 'open', 'open'])
     // No card at all, then a card that nobody checks in.
     sim.day(15)
-    expect(states(sim, 3)).toEqual(['empty', 'now', 'open'])
+    expect(states(sim, 4)).toEqual(['before', 'empty', 'now', 'open'])
     sim.take('walk')
     sim.day(30)
-    expect(states(sim, 5)).toEqual(['empty', 'empty', 'empty', 'now', 'open'])
-    expect(sim.year().position).toBe(4)
+    expect(states(sim, 6)).toEqual(['before', 'empty', 'empty', 'empty', 'now', 'open'])
+    expect(sim.year().position).toBe(5)
   })
 
   it('shows an empty or paused week at once, and any other result only after the review (D48)', () => {
@@ -97,26 +125,27 @@ describe('the year view', () => {
     expect(paused!.pips.slice(0, 2)).toEqual(['paused', 'paused'])
   })
 
-  it('takes the colour and result of the week’s newest card', () => {
+  it('takes the card and result of the week’s newest card', () => {
     const sim = new Sim()
     const walk = sim.take('walk')
     for (let i = 0; i < 4; i++) sim.fullWeek(walk)
     const read = sim.take('read')
     sim.fullWeek(read)
-    expect(sim.year().cells[4]).toEqual({ state: 'full', suit: 'mind' })
+    expect(sim.year().cells[4]).toMatchObject({ state: 'full', challenge: { suit: 'mind' } })
     expect(sim.year().challenges.map((c) => c.runId)).toEqual([read, walk])
   })
 
-  it('starts a new year after 52 weeks', () => {
+  it('starts a new year in its first week', () => {
     const sim = new Sim()
     sim.take('walk')
-    expect(sim.day(52 * 7).year()).toMatchObject({ year: 1, position: 52 })
-    expect(sim.day(52 * 7 + 1).year()).toMatchObject({ year: 2, position: 1 })
+    expect(sim.day(52 * 7).year(2027)).toMatchObject({ year: 2027, position: 52, weeksLeft: 0 })
+    expect(sim.day(52 * 7 + 1).year()).toMatchObject({ year: 2028, position: 1 })
     sim.day(53 * 7 + 1)
-    expect(sim.year()).toMatchObject({ year: 2, position: 2 })
+    expect(sim.year()).toMatchObject({ year: 2028, position: 2 })
     expect(states(sim, 3)).toEqual(['empty', 'now', 'open'])
-    expect(sim.year(1).cells.every((c) => c.state === 'empty')).toBe(true)
-    expect(sim.year(9).cells.every((c) => c.state === 'open')).toBe(true)
+    expect(sim.year(2027).cells.every((c) => c.state === 'empty')).toBe(true)
+    expect(sim.year(2029).cells.every((c) => c.state === 'open')).toBe(true)
+    expect(sim.year(2035).year).toBe(2028)
   })
 })
 
@@ -202,7 +231,7 @@ describe('what a filled week of the year holds', () => {
     const sim = new Sim()
     sim.day(2).ok({ type: 'startPause', kind: 'health', from: day(2) })
     expect(sim.day(9).year().details[0]).toEqual({ from: day(1), pause: 'health', cards: [] })
-    expect(sim.year().cells[0]).toEqual({ state: 'paused', suit: undefined })
+    expect(sim.year().cells[0]).toMatchObject({ state: 'paused', challenge: undefined })
   })
 })
 

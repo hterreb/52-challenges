@@ -3,10 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  BoonBalance, BoonRow, BottomBar, Button, Card, CardStrip, ChipGroup, ChoiceGroup, ChoiceRow, GoodWeekTrack, NumberStepper,
+  BoonBalance, BoonRow, BottomBar, Button, Card, CardIcon, CardStrip, ChipGroup, ChoiceGroup, ChoiceRow, GoodWeekTrack, NumberStepper,
   ScalePicker, Sheet, Toast, ToggleRow, WeekChip, YearGrid,
 } from './index'
+import { library } from '../domain/library'
 import type { Pip } from '../domain/types'
+import { CARD_ICONS } from './cardIcons'
 import { cardView } from './testCard'
 
 afterEach(() => {
@@ -153,9 +155,31 @@ describe('marks', () => {
   })
 
   it('sums up the year in words and shows the key', () => {
-    render(<YearGrid cells={[{ state: 'full', suit: 'body' }, { state: 'paused' }, { state: 'now', suit: 'mind' }, { state: 'open' }]} />)
+    const card = { id: 'lib:walk', suit: 'body' as const, title: 'Walk' }
+    const { container } = render(
+      <YearGrid
+        cells={[
+          { week: '2027-01-04', state: 'full', challenge: card }, { week: '2027-01-11', state: 'paused' },
+          { week: '2027-01-18', state: 'now', challenge: card }, { week: '2027-02-01', state: 'open' },
+        ]}
+      />,
+    )
     expect(screen.getByRole('img', { name: 'Your year: 1 full, 0 covered, 0 short, 0 empty, 1 paused, this is week 3.' })).toBeTruthy()
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Full week', 'Covered', 'Short week', 'Empty', 'Paused', 'To look back on', 'This week', 'Coming'])
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Full week', 'Week covered', 'Light week', 'Short week', 'Empty', 'Paused', 'To look back on', 'This week', 'Planned by you', 'Recommended',
+    ])
+    // Each kind of week is drawn in its own way, not only in its own colour (D64).
+    const drawn = [...container.querySelectorAll('.ui-yearkey svg')].map((svg) => svg.getAttribute('class')!.replace(/ ui-suit.*/, '') + svg.querySelectorAll('[clip-path]').length)
+    expect(new Set(drawn).size).toBe(10)
+    // The month stands over its first week only.
+    expect([...container.querySelectorAll('.ui-year-month')].map((m) => m.textContent)).toEqual(['Jan', '', '', 'Feb'])
+  })
+
+  it('has an icon for every card of the library, and the first letter on an own one (D64)', () => {
+    expect(library.filter((c) => !CARD_ICONS[c.id.replace('lib:', '')]).map((c) => c.id)).toEqual([])
+    expect(new Set(Object.values(CARD_ICONS)).size).toBe(library.length)
+    const { container } = render(<CardIcon card={{ id: 'own:1', suit: 'mind', title: ' écrire' }} />)
+    expect(container.querySelector('text')!.textContent).toBe('É')
   })
 })
 
