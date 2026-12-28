@@ -20,11 +20,13 @@ const CHECK_TYPES: { value: CheckType; label: string; hint: string }[] = [
 interface Props {
   country: string
   old?: OwnChallenge
+  /** Where the form was opened from, if that was not a sheet of its own. */
+  onBack?: () => void
   /** Gets the ID of the card and, for a new one, the cue chosen here. */
   onSaved: (id: string, cue: CueDraft) => void
 }
 
-export function OwnForm({ country, old, onSaved }: Props) {
+export function OwnForm({ country, old, onBack, onSaved }: Props) {
   const { close, toast } = useNav()
   const [title, setTitle] = useState(old?.title ?? '')
   const [suit, setSuit] = useState<Suit>(old?.suit ?? 'body')
@@ -89,7 +91,7 @@ export function OwnForm({ country, old, onSaved }: Props) {
           boonCover: true,
         },
       },
-      (id) => onSaved(id, cue),
+      (id) => onSaved(id, suit === 'without' ? emptyCue : cue),
     )
   }
 
@@ -110,19 +112,14 @@ export function OwnForm({ country, old, onSaved }: Props) {
               <input type="radio" name="suit" checked={suit === s} onChange={() => setSuit(s)} />
               <span>
                 <SuitIcon suit={s} />
-                {SUIT_NAMES[s]}
+                {s === 'people' ? 'People' : SUIT_NAMES[s]}
               </span>
             </label>
           ))}
         </div>
       </fieldset>
       <ScalePicker legend="Active days a week" max={workout ? 4 : 7} value={activeDays} onChange={(n) => setDays(n as DayCount)} />
-      {workout && <p className="ui-quiet">A workout card has four active days at most.</p>}
-      <ChoiceGroup legend="How do you check in?">
-        {CHECK_TYPES.map((t) => (
-          <ChoiceRow key={t.value} name="check" label={t.label} hint={t.hint} checked={checkType === t.value} onChange={() => setCheckType(t.value)} />
-        ))}
-      </ChoiceGroup>
+      <p className="ui-quiet">The other days are days off. Workouts: four at most.</p>
       {counted ? (
         <>
           {checkType !== 'timer' && (
@@ -137,12 +134,23 @@ export function OwnForm({ country, old, onSaved }: Props) {
           <Field label="Light" hint="An easier version, such as 5 minutes" value={light} maxLength={60} onChange={(e) => setLight(e.target.value)} />
         </>
       )}
-      {!old && <CuePicker value={cue} onChange={setCue} />}
+      <ChoiceGroup legend="How do you check in?">
+        {CHECK_TYPES.map((t) => (
+          <ChoiceRow key={t.value} name="check" label={t.label} hint={t.hint} checked={checkType === t.value} onChange={() => setCheckType(t.value)} />
+        ))}
+      </ChoiceGroup>
+      {/* D39: other “Go without” cards are checked in at the end of the day. */}
+      {!old && suit !== 'without' && <CuePicker value={cue} onChange={setCue} />}
       {!complete && <p className="ui-quiet">Fill in each part to save your card.</p>}
       {problem && <Refused reason={problem} country={country} />}
       <Button type="submit" disabled={busy || !complete}>
         Save card
       </Button>
+      {onBack && (
+        <Button variant="quiet" onClick={onBack}>
+          Back
+        </Button>
+      )}
       {old &&
         (sure ? (
           <div className="ui-stackv">

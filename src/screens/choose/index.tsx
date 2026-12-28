@@ -3,15 +3,15 @@ import { engine } from '../../domain/engine'
 import type { TodayView } from '../../domain/types'
 import { useNav } from '../../nav'
 import { useAppState } from '../../store'
-import { BoonBalance, Button, CardStrip, Screen, Sheet } from '../../ui'
+import { BoonBalance, Button, Card, Screen, Sheet } from '../../ui'
 import { AmountStep } from './Amount'
 import type { CueDraft } from './CuePicker'
 import { Library } from './Library'
 import { OwnForm } from './OwnForm'
 import { Rows } from './rows'
-import { longDate, shortDate } from './text'
+import { longDate, shortDate, Step } from './text'
 import { usePlan } from './usePlan'
-import { putLine, Step } from './Week'
+import { putLine } from './Week'
 import './choose.css'
 
 export { WeekSheet } from './Week'
@@ -47,7 +47,7 @@ export function WaitingScreen({ today }: { today: TodayView }) {
   return (
     <Screen title={startsOn ? 'Starts Monday' : 'Your next week'} right={<BoonBalance balance={today.boons} onClick={() => open('boons')} />}>
       {today.cards.map((card) => (
-        <CardStrip key={card.runId} card={card} />
+        <Card key={card.runId} card={card} />
       ))}
       {startsOn ? (
         <p>
@@ -62,6 +62,11 @@ export function WaitingScreen({ today }: { today: TodayView }) {
         <Button variant="outline" onClick={() => setTab('year')}>
           Look at your year
         </Button>
+        {!startsOn && (
+          <Button variant="quiet" onClick={() => open('boons')}>
+            Change the pause
+          </Button>
+        )}
         {startsOn && (
           <Button variant="quiet" onClick={() => open('week', startsOn)}>
             Change this card
@@ -96,6 +101,7 @@ export function ChooseSheet({ challengeId, initialCue }: { challengeId?: string;
       'own',
       <OwnForm
         country={plan.state.settings.country}
+        onBack={() => setWriting(false)}
         onSaved={(made, chosen) => {
           setId(made)
           setCue(chosen)

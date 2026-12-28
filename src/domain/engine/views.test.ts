@@ -47,6 +47,12 @@ describe('badges', () => {
 describe('the year view', () => {
   const states = (sim: Sim, n: number) => sim.year().cells.slice(0, n).map((c) => c.state)
 
+  it('gives each coming week the suit of its planned card', () => {
+    const sim = new Sim()
+    sim.ok({ type: 'planCard', week: day(8), challengeId: 'lib:read' })
+    expect(sim.year().cells[1]).toEqual({ state: 'open', suit: 'mind' })
+  })
+
   it('has 52 cells and fills one for each calendar week (D22)', () => {
     const sim = new Sim()
     expect(sim.year()).toMatchObject({ position: 1, year: 1 })

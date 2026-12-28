@@ -318,10 +318,17 @@ export function yearView(m: Model, year?: number): YearView {
 
   const plan = openPlan(m)
   const ran = new Set(m.rows.map((rw) => rw.runId))
+  const coming = plan.coming().filter((w) => mondays.includes(w.id)).map(plan.view)
+  const planned = new Map(coming.map((w) => [w.week, w.challenge.suit]))
   return {
-    cells: mondays.map((_, i): YearCell => filled[i]?.cell ?? { state: 'open' }),
+    // A week that no card ran in yet shows the suit of the planned one.
+    cells: mondays.map((weekId, i): YearCell => {
+      const cell = filled[i]?.cell ?? { state: 'open' }
+      const suit = planned.get(weekId)
+      return cell.suit || !suit ? cell : { ...cell, suit }
+    }),
     details: filled.map((f) => f.detail),
-    coming: plan.coming().filter((w) => mondays.includes(w.id)).map(plan.view),
+    coming,
     saved: plan.savedCards(),
     position: (current % 52) + 1,
     year: shown,

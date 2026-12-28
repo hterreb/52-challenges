@@ -34,7 +34,7 @@ it('shows plain words instead of a white page, and can still save a backup and r
   screen.getByRole('button', { name: 'Reload' })
   screen.getByText(/Your data is still on this phone\./)
   expect(reportError).toHaveBeenCalledWith(new Error('boom'))
-  screen.getByText('Anyone who has a backup file can read it.')
+  screen.getByText('Anyone who has the file can read it, journal entries too.')
   fireEvent.click(screen.getByRole('button', { name: 'Save a backup' }))
   await screen.findByText('Your backup file is ready.')
   expect(download).toHaveBeenCalledOnce()

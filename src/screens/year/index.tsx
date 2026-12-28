@@ -4,14 +4,14 @@ import type { BadgeKind, Challenge, LocalDate, PlannedCard, WeekResult, YearDeta
 import { useNav } from '../../nav'
 import { useYear } from '../../store'
 import { Button, ChipGroup, Notice, Screen, SUIT_NAMES, SuitIcon, WeekChip, WeekPips, YearGrid } from '../../ui'
-import { daysText } from '../choose/Amount'
+import { amountText } from '../cards/text'
 import { Rows } from '../choose/rows'
 import { longDate as weekDate, shortDate } from '../choose/text'
 import { usePlan, type Plan } from '../choose/usePlan'
 import { BADGES } from './badges'
 import './year.css'
 
-const STATE_WORDS = { full: 'Full week', covered: 'Week covered', short: 'Short week', empty: 'Empty', paused: 'Paused', review: 'To look back on', now: 'This week', open: 'To come' }
+const STATE_WORDS = { full: 'Full week', covered: 'Week covered', short: 'Short week', empty: 'Empty', paused: 'Paused', review: 'To look back on', now: 'This week', open: 'Coming' }
 const RESULT_WORDS: Record<WeekResult, string> = { full: 'Full week', covered: 'Week covered', short: 'Short week', empty: 'Nothing checked in', paused: 'Paused' }
 /** How many coming cards are listed. The others are a tap away in the year. */
 const SHOWN = 3
@@ -61,9 +61,7 @@ function WeekDetail({ index, monday, state, detail, planned, plan }: WeekProps) 
         <div className="yr-row">
           <SuitIcon suit={planned.challenge.suit} label={SUIT_NAMES[planned.challenge.suit]} />
           <b>{planned.challenge.title}</b>
-          <span className="yr-sub">
-            {planned.amount.text}, {daysText(planned.amount)}
-          </span>
+          <span className="yr-sub">{amountText(planned.amount)}</span>
         </div>
       )}
       {planned?.paused && <p>Your pause covers this week, so this card moves on.</p>}
@@ -113,13 +111,14 @@ export function YearScreen() {
   /** One sentence for a cell of the grid. */
   const cellText = (i: number) => {
     const { state, suit } = view.cells[i]!
-    const from = view.details[i]?.from
-    const card = plan.coming.find((w) => w.week === mondayOf(i))
+    const monday = mondayOf(i)
+    const ran = view.details[i]?.cards.map((card) => card.title) ?? []
+    const card = plan.coming.find((w) => w.week === monday)
     return [
       `Week ${i + 1}: ${STATE_WORDS[state]}`,
+      ...(ran.length ? ran : [card?.challenge.title]),
       suit && SUIT_NAMES[suit],
-      state === 'open' && card?.challenge.title,
-      from && `from ${longDate(from)}`,
+      `${shortDate(monday)} to ${longDate(addDays(monday, 6))}`,
     ]
       .filter(Boolean)
       .join(', ')
@@ -177,6 +176,11 @@ export function YearScreen() {
         </Button>
       )}
 
+      {/* Above the lists, which grow every week. */}
+      <Button variant="outline" onClick={() => open('settings')}>
+        Settings
+      </Button>
+
       <section className="ui-stackv" aria-labelledby="yr-cards">
         <h2 id="yr-cards">Your challenges</h2>
         {view.challenges.length === 0 && <p className="ui-quiet">Your cards will show up here.</p>}
@@ -226,9 +230,6 @@ export function YearScreen() {
           </>
         )}
       </section>
-      <Button variant="outline" onClick={() => open('settings')}>
-        Settings
-      </Button>
     </Screen>
   )
 }

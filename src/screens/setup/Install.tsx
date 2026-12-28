@@ -66,7 +66,7 @@ export function InstallScreen({ safari, onSkip }: { safari: boolean; onSkip: () 
         </Step>
       </ol>
       <div className="ui-grow" />
-      <Button onClick={onSkip}>{safari ? 'Carry on in Safari' : 'Carry on here'}</Button>
+      <Button variant="outline" onClick={onSkip}>{safari ? 'Carry on in Safari' : 'Carry on here'}</Button>
     </Screen>
   )
 }
@@ -91,7 +91,7 @@ export function MoveToApp({ safari }: { safari: boolean }) {
         )}
         {addSteps}
         <Step picture={open} title="Open it from your Home Screen">
-          answer the first question, then tap Load a backup under “Used the app before?”
+          tap Load a backup under “Used the app before?”
         </Step>
       </ol>
       <p>From then on, use the installed app. What you do here doesn’t reach it.</p>
