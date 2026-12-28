@@ -5,7 +5,7 @@
 
 ## Sources of truth, in this order
 
-1. `docs/decisions.md`: settled rules, D1 to D18.
+1. `docs/decisions.md`: all settled rules.
 2. `docs/product-requirements.md`: what the app does.
 3. `docs/design-guide.html`: how it looks. It is about 217 KB because of embedded fonts. Read it with a script that drops the `data:` strings, never whole.
 4. `docs/architecture.md` and `src/domain/types.ts`: how the parts fit together.
