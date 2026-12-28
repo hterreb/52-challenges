@@ -55,12 +55,12 @@ it('says what is open, empty and waiting for its review', async () => {
   const labels = (await screen.findAllByRole('button', { name: /^Week \d+:/ })).map((b) => b.getAttribute('aria-label'))
   expect(labels.slice(0, 4)).toEqual([
     'Week 1: To look back on, Go for a walk, Body, 4 January to 10 January 2027',
-    'Week 2: Empty, Go for a walk, Body, 11 January to 17 January 2027',
+    'Week 2: Not finished, Go for a walk, Body, 11 January to 17 January 2027',
     'Week 3: This week, Go for a walk, Body, 18 January to 24 January 2027',
     expect.stringMatching(/^Week 4: Recommended, /),
   ])
   await user.click(screen.getByRole('button', { name: /^Week 2:/ }))
-  expect(screen.getByRole('region', { name: 'Week 2: Empty' }).textContent).toContain('0 of 7 days')
+  expect(screen.getByRole('region', { name: 'Week 2: Not finished' }).textContent).toContain('0 of 7 days')
 })
 
 it('lists the next coming cards, and a week is changed from there', async () => {

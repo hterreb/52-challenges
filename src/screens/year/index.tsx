@@ -12,7 +12,7 @@ import { usePlan, type Plan } from '../choose/usePlan'
 import { BADGES } from './badges'
 import './year.css'
 
-const RESULT_WORDS: Record<WeekResult, string> = { full: 'Full week', covered: 'Week covered', short: 'Short week', empty: 'Nothing checked in', paused: 'Paused' }
+const RESULT_WORDS: Record<WeekResult, string> = { full: 'Full week', covered: 'Week covered', short: 'Not finished', empty: 'Nothing checked in', paused: 'Paused' }
 /** How many coming cards are listed. The others are a tap away in the year. */
 const SHOWN = 3
 

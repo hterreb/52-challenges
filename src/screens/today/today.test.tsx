@@ -415,7 +415,7 @@ describe('a week that waits for its review (D27)', () => {
     await says('Good to have you back. Done. 1 of 7.')
     await says('Last week is ready')
     await press('Look back')
-    await screen.findByRole('dialog', { name: 'Short week' })
+    await screen.findByRole('dialog', { name: 'Week not finished' })
   })
 
   it('shows as soon as the last open day is filled in, and that day can still be undone', async () => {

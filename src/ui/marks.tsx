@@ -119,10 +119,10 @@ function CardArt({ id, suit, title }: Face) {
   if (!icon) {
     return (
       <g className="ui-art-own">
-        <text x="9" y="17.5" textAnchor="middle">
+        <text x="10.3" y="16" textAnchor="middle">
           {[...title.trim()][0]?.toUpperCase()}
         </text>
-        <g transform="translate(15 14.4) scale(.42)">
+        <g transform="translate(11.6 11.6) scale(.52)">
           <SuitShape suit={suit} />
         </g>
       </g>
@@ -156,8 +156,8 @@ const CELL_WORDS: Record<YearCell['state'], string> = {
   before: 'Before you started',
   full: 'Full week',
   covered: 'Week covered',
-  short: 'Short week',
-  empty: 'Empty',
+  short: 'Not finished',
+  empty: 'Not finished',
   paused: 'Paused',
   review: 'To look back on',
   now: 'This week',
@@ -171,16 +171,16 @@ export const weekWords = ({ state, light, chosen, challenge }: Look) => {
   return CELL_WORDS[state]
 }
 
-/** Each kind of week has a shape of its own, not only a colour (D64). */
+/** Each kind of week has a shape of its own, not only a colour (D64). Finished: a gold outline. Not finished: an X (D68). */
 function MiniWeek({ state, challenge, light, chosen }: Look) {
   if (state === 'before') return <svg className="ui-mini" viewBox="0 0 40 52" aria-hidden="true" />
-  const kind = state === 'open' && chosen ? 'chosen' : state
+  const kind = state === 'open' && chosen ? 'chosen' : state === 'empty' ? 'short' : state
   const card = <rect className="ui-mini-card" x="1.5" y="1.5" width="37" height="49" rx="6" />
   const face = (
     <>
       {card}
-      {challenge && kind !== 'paused' && kind !== 'empty' && (
-        <g transform={`translate(7 ${kind === 'short' ? 8 : 13}) scale(1.083)`}>
+      {challenge && kind !== 'paused' && (
+        <g className="ui-mini-art" transform="translate(5 11) scale(1.25)">
           <CardArt {...challenge} />
         </g>
       )}
@@ -194,21 +194,20 @@ function MiniWeek({ state, challenge, light, chosen }: Look) {
             {face}
           </g>
           <g clipPath="url(#ui-week-lower)">{face}</g>
-          <rect className="ui-mini-frame" x="1.5" y="1.5" width="37" height="49" rx="6" />
         </>
       ) : (
         face
       )}
-      {kind === 'short' && (
+      {(kind === 'full' || kind === 'covered') && (
         <>
-          <path className="ui-mini-bar" d="M8 43.5H32" />
-          <path className="ui-mini-bar ui-mini-bar--done" d="M8 43.5H21" />
+          <rect className="ui-mini-gold ui-mini-gold--edge" x="2" y="2" width="36" height="48" rx="5.5" />
+          <rect className="ui-mini-gold" x="2" y="2" width="36" height="48" rx="5.5" />
         </>
       )}
+      {kind === 'short' && <path className="ui-mini-x" d="M9 15L31 37M31 15L9 37" />}
       {kind === 'paused' && <path className="ui-mini-pause" d="M15 19V33M25 19V33" />}
-      {kind === 'empty' && <path className="ui-mini-none" d="M15 26H25" />}
       {kind === 'covered' && (
-        <g transform="translate(20 -1) scale(.8)">
+        <g transform="translate(23 -4) scale(.8)">
           <SealShape held />
         </g>
       )}
@@ -217,9 +216,9 @@ function MiniWeek({ state, challenge, light, chosen }: Look) {
 }
 
 function yearLabel(cells: YearCell[]): string {
-  const count = (s: YearCell['state']) => cells.filter((c) => c.state === s).length
+  const count = (...states: YearCell['state'][]) => cells.filter((c) => states.includes(c.state)).length
   const now = cells.findIndex((c) => c.state === 'now')
-  const parts = [`${count('full')} full`, `${count('covered')} covered`, `${count('short')} short`, `${count('empty')} empty`, `${count('paused')} paused`]
+  const parts = [`${count('full')} full`, `${count('covered')} covered`, `${count('short', 'empty')} not finished`, `${count('paused')} paused`]
   return `Your year: ${parts.join(', ')}${now < 0 ? '' : `, this is week ${now + 1}`}.`
 }
 
@@ -229,7 +228,6 @@ const KEY: Look[] = [
   { state: 'covered', challenge: sample('walk', 'body') },
   { state: 'full', light: true, challenge: sample('read', 'mind') },
   { state: 'short', challenge: sample('invite', 'people') },
-  { state: 'empty' },
   { state: 'paused' },
   { state: 'review', challenge: sample('read', 'mind') },
   { state: 'now', challenge: sample('read', 'mind') },

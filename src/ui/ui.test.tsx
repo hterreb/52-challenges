@@ -161,18 +161,24 @@ describe('marks', () => {
         cells={[
           { week: '2027-01-04', state: 'full', challenge: card }, { week: '2027-01-11', state: 'paused' },
           { week: '2027-01-18', state: 'now', challenge: card }, { week: '2027-02-01', state: 'open' },
+          { week: '2027-02-08', state: 'short', challenge: card }, { week: '2027-02-15', state: 'empty', challenge: card },
+          { week: '2027-02-22', state: 'covered', challenge: card }, { week: '2027-03-01', state: 'full', light: true, challenge: card },
         ]}
       />,
     )
-    expect(screen.getByRole('img', { name: 'Your year: 1 full, 0 covered, 0 short, 0 empty, 1 paused, this is week 3.' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Your year: 2 full, 1 covered, 2 not finished, 1 paused, this is week 3.' })).toBeTruthy()
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Full week', 'Week covered', 'Light week', 'Short week', 'Empty', 'Paused', 'To look back on', 'This week', 'Planned by you', 'Recommended',
+      'Full week', 'Week covered', 'Light week', 'Not finished', 'Paused', 'To look back on', 'This week', 'Planned by you', 'Recommended',
     ])
     // Each kind of week is drawn in its own way, not only in its own colour (D64).
     const drawn = [...container.querySelectorAll('.ui-yearkey svg')].map((svg) => svg.getAttribute('class')!.replace(/ ui-suit.*/, '') + svg.querySelectorAll('[clip-path]').length)
-    expect(new Set(drawn).size).toBe(10)
+    expect(new Set(drawn).size).toBe(9)
+    // A gold outline for every finished week, an X for every other one that is over (D68).
+    const marks = (mark: string) => [...container.querySelectorAll('.ui-year .ui-mini')].flatMap((svg, i) => (svg.querySelector(mark) ? [i] : []))
+    expect(marks('.ui-mini-gold')).toEqual([0, 6, 7])
+    expect(marks('.ui-mini-x')).toEqual([4, 5])
     // The month stands over its first week only.
-    expect([...container.querySelectorAll('.ui-year-month')].map((m) => m.textContent)).toEqual(['Jan', '', '', 'Feb'])
+    expect([...container.querySelectorAll('.ui-year-month')].map((m) => m.textContent)).toEqual(['Jan', '', '', 'Feb', '', '', '', 'Mar'])
   })
 
   it('has an icon for every card of the library, and the first letter on an own one (D64)', () => {

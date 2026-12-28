@@ -51,7 +51,7 @@ function stillCount(goodWeeks: number) {
 
 const plural = (n: number) => (n === 1 ? 'day' : 'days')
 
-const RESULT = { full: 'Full week', covered: 'Week covered', short: 'Short week', empty: 'Empty week', paused: 'Paused week' } as const
+const RESULT = { full: 'Full week', covered: 'Week covered', short: 'Week not finished', empty: 'Week not finished', paused: 'Paused week' } as const
 
 const BOONS_FULL = 'You’re holding four, the most you can. Use one whenever you like.'
 
