@@ -70,3 +70,107 @@ jobs:
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           advanced-security: false
+
+  # The only way to production (D57): a push to main that passes every check above. Two jobs, so that the build and its
+  # tools never see the Cloudflare token.
+  build:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check, e2e, security]
+    runs-on: ubuntu-latest
+    environment: production # for the Sentry values
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # vite.config.ts reads the version from the last commit that changed the app
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      # The upload plugin deletes them. This also covers a plugin that did not.
+      - name: Remove source maps
+        run: find dist -name '*.map' -print -delete
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          include-hidden-files: true # .assetsignore
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  deploy:
+    needs: [check, e2e, security, build]
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+      # Every run waits its turn. Without this, a late older run would cancel the newer one that is waiting.
+      queue: max
+    steps:
+      - name: Stop if the Cloudflare secrets are missing
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret $name is missing in the environment production. Nothing was changed online. See docs/deploy.md."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # For wrangler. No package scripts run in the job that holds the token.
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      # Right before the migrations: a late run, or “Re-run”, must not put an older version online.
+      - name: Stop if main has moved on
+        id: newest
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ -z "$head" ]; then
+            echo "::error::Could not read main from GitHub."
+            exit 1
+          fi
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not deployed: main has moved on to $head. The run for that commit deploys it."
+          fi
+      - name: Apply the database migrations
+        if: steps.newest.outputs.current == 'true'
+        run: npx --no-install wrangler d1 migrations apply 52-challenges --remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Deploy the build
+        if: steps.newest.outputs.current == 'true'
+        run: npx --no-install wrangler deploy --config dist/52_challenges/wrangler.json
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # The health answer holds no version, so only the status is checked.
+      - name: Check that the app answers
+        if: steps.newest.outputs.current == 'true'
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            status=$(curl --silent --max-time 20 --output /dev/null --write-out '%{http_code}' https://52.chaser.page/api/health || true)
+            [ "$status" = 200 ] && exit 0
+            echo "Attempt $attempt: status $status"
+            sleep 10
+          done
+          echo "::error::https://52.chaser.page/api/health does not answer 200."
+          exit 1

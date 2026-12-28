@@ -51,6 +51,4 @@ The security review of 28 December 2026 found three points in sync. Fix them bef
 The app is online at `https://52.chaser.page` since 28 December 2026. These steps are open:
 
 1. **Reminder on a real phone:** receive one reminder with the app closed. The push keys are set, but no phone has received a reminder yet.
-2. **Next deploy:** when the new week rules of wave 3b are merged, run all tests, apply new migrations and deploy. Testers start after this deploy, because it changes the data format on the phone.
-3. **Deploy guide:** `deploy.md` says that steps 1 to 6 are done. Steps 7 to 9 are done too. Correct this with the next deploy.
-4. **Trademark lawyer:** have the name and the logo checked before the public launch (item 4 of the open list in `decisions.md`).
+2. **Trademark lawyer:** have the name and the logo checked before the public launch (item 4 of the open list in `decisions.md`).
