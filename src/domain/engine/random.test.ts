@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mergeStates } from '../../store/merge'
 import type { AppState, Command } from '../types'
 import { addDays, daysBetween, localDate } from './dates'
-import { at, engine, fixtureLibrary, START } from './fixtures'
+import { at, engine, fixtureLibrary, fixtureScreen, START } from './fixtures'
 import { live, read } from './model'
 
 /** mulberry32: the same seed gives the same run. */
@@ -72,6 +72,9 @@ function simulate(seed: number) {
         })),
       }
     }
+    if (view.askSafety.length && chance(0.3)) {
+      return { type: 'answerSafety', runId: pick(view.askSafety).runId, suitable: chance(0.7) }
+    }
     const open = view.cards.filter((c) => c.canCheckIn || c.canRest)
     if (open.length && chance(0.75)) {
       const card = pick(open)
@@ -108,6 +111,7 @@ function simulate(seed: number) {
       }),
       () => ({ type: 'endPause' }),
       () => ({ type: 'endPause' }),
+      () => ({ type: 'answerSafety', runId: someRun, suitable: chance(0.5) }),
       () => ({ type: 'keptCheck', runId: view.keptDue[0]?.runId ?? runId, stillDoing: chance(0.5) }),
       () => ({ type: 'keptCheck', runId: view.keptDue[0]?.runId ?? runId, stillDoing: chance(0.5) }),
       () => (chance(0.3) ? { type: 'stopRun', runId: someRun } : { type: 'changeCue', runId: someRun }),
@@ -161,7 +165,7 @@ function simulate(seed: number) {
       if (JSON.stringify(other) !== JSON.stringify(view)) expect(other).toEqual(view)
     }
     same(views(shuffle(state), now))
-    const m = read(state, fixtureLibrary, now)
+    const m = read(state, fixtureLibrary, fixtureScreen, now)
     const missing = m.runs.flatMap((r) => m.missingRows(r.id)).map((record) => ({ table: 'runWeeks' as const, record }))
     if (missing.length) same(views(engine.apply(state, missing), now))
     // No check-in is ever left out.
@@ -173,6 +177,11 @@ function simulate(seed: number) {
       expect(card.pips).toHaveLength(7)
       expect(card.count).toBeLessThanOrEqual(card.needed)
       expect(card.restLeft).toBeGreaterThanOrEqual(0)
+      // A card that waits for the safety answer offers nothing today, and it is asked about unless paused (D32).
+      if (card.waitsForSafety) {
+        expect([card.canCheckIn, card.canRest, card.canUndo]).toEqual([false, false, false])
+        if (today.mode !== 'paused') expect(today.askSafety.map((a) => a.runId)).toContain(card.runId)
+      }
     }
 
     // The card offers exactly what the commands accept.
@@ -258,7 +267,7 @@ describe('random use over fourteen months', () => {
     expect(steps).toBeGreaterThan(400)
     // The run is only worth something if the commands really happen.
     for (const type of [
-      'checkIn', 'undoCheckIn', 'reviewWeek', 'takeCard', 'coverDay', 'startPause', 'endPause', 'changeLevel', 'stopRun', 'merge',
+      'checkIn', 'undoCheckIn', 'reviewWeek', 'takeCard', 'coverDay', 'startPause', 'endPause', 'changeLevel', 'stopRun', 'answerSafety', 'merge',
     ]) {
       expect(done[type] ?? 0, type).toBeGreaterThan(3)
     }

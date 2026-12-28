@@ -1,5 +1,6 @@
 import type { AppState, Challenge, LocalDate } from '../types'
 import { library } from '../library'
+import { screenOwn } from '../safety'
 import { addDays, weekDays } from './dates'
 import { read, WEEK_DAYS } from './model'
 
@@ -16,7 +17,7 @@ export interface Miss {
  */
 export function weekMisses(state: AppState, weekId: LocalDate, challenges: Challenge[] = library): Miss[] {
   const sunday = addDays(weekId, WEEK_DAYS - 1)
-  const m = read(state, challenges, new Date(`${sunday}T12:00`))
+  const m = read(state, challenges, screenOwn, new Date(`${sunday}T12:00`))
   return m.rows
     .filter((row) => row.weekId === weekId)
     .flatMap((row) => {

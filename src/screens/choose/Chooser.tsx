@@ -231,6 +231,8 @@ function preview(challenge: Challenge, amount: Amount): CardView {
     nextLevel: 'standard',
     nextAmount: amount,
     lightNow: false,
+    lightCostsBoon: false,
+    waitsForSafety: false,
     journal: [],
     label: `${challenge.title}. ${amount.activeDays} ${amount.activeDays === 1 ? 'day' : 'days'} a week.`,
   }

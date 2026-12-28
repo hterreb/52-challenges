@@ -27,9 +27,11 @@ interface CheckProps {
   /** “Yes, or I’m not sure” */
   onSome: () => void
   onOther: () => void
+  /** The card already runs and is asked again after a pause (D32). */
+  running?: boolean
 }
 
-export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onSome, onOther }: CheckProps) {
+export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onSome, onOther, running }: CheckProps) {
   const check = safetyChecks[kind]
   return (
     <Step>
@@ -68,10 +70,10 @@ export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onS
         ) : (
           <>
             <Button disabled={busy} onClick={onPass}>
-              Take this card
+              {running ? 'Keep this card' : 'Take this card'}
             </Button>
             <Button variant="quiet" onClick={onOther}>
-              Choose another card
+              {running ? 'Stop this card' : 'Choose another card'}
             </Button>
           </>
         )}
@@ -80,7 +82,7 @@ export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onS
   )
 }
 
-export function SafetyAdvice({ kind, country, busy, problem, onPass, onOther }: Omit<CheckProps, 'suit' | 'onSome'>) {
+export function SafetyAdvice({ kind, country, busy, problem, onPass, onOther, running }: Omit<CheckProps, 'suit' | 'onSome'>) {
   const { open } = useNav()
   const check = safetyChecks[kind]
   const advice = check.advice!
@@ -106,14 +108,14 @@ export function SafetyAdvice({ kind, country, busy, problem, onPass, onOther }: 
           </Button>
         )}
         {check.blocks ? (
-          <Button onClick={onOther}>Choose another card</Button>
+          <Button onClick={onOther}>{running ? 'Back to today' : 'Choose another card'}</Button>
         ) : (
           <>
             <Button disabled={busy} onClick={onPass}>
-              Take this card
+              {running ? 'Keep this card' : 'Take this card'}
             </Button>
             <Button variant="outline" onClick={onOther}>
-              Choose another card
+              {running ? 'Stop this card' : 'Choose another card'}
             </Button>
           </>
         )}

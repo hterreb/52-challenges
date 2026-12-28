@@ -192,13 +192,13 @@ describe('pauses', () => {
     expect(sim.boons).toBe(4)
   })
 
-  it('suggests light in the calendar week a pause ended in, and no longer', () => {
+  it('suggests light in the first seven days after a pause, and no longer', () => {
     const { sim } = walking()
     sim.ok(holiday(1, 3))
     expect(sim.view().suggestLightAfterPause).toBe(false)
     expect(sim.day(3).view().suggestLightAfterPause).toBe(true)
-    expect(sim.day(7).view().suggestLightAfterPause).toBe(true)
-    expect(sim.day(8).view().suggestLightAfterPause).toBe(false)
+    expect(sim.day(9).view().suggestLightAfterPause).toBe(true)
+    expect(sim.day(10).view().suggestLightAfterPause).toBe(false)
   })
 
   it('does not suggest light for a pause that ended before it began to count', () => {
