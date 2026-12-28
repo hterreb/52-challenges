@@ -78,16 +78,16 @@ Sync is off: `SYNC_ENABLED` is `"false"` in `wrangler.jsonc`. Do not set it to `
 
 | Data | Content | Deleted |
 | --- | --- | --- |
-| Reminders | Push address, times, time zone, “quiet until” date, next send time, time of the last contact with the app, hash of the secret | When the person turns reminders off, when the push service says the address is gone (404 or 410), or after 14 months without contact |
+| Reminders | Push address, times, time zone, “quiet until” date, next send time, time of the last contact with the app, failed days in a row and the last of them, hash of the secret | When the person turns reminders off, when the push service says the address is gone (404 or 410) or refuses it on three days in a row, or after 14 months without contact |
 | Sync | Sync ID, hash of the token, encrypted blob, version, time of last use | When the person deletes it, or after 12 months without a read or a write |
 | Usage counts | One number for each day (UTC) and counter | Not deleted. It holds no personal data |
 | Error reports (kept by Sentry, not by our server) | Kind of error, place in the code, app version, browser, and for the server the method and API area. No message, ID, card, text, name or IP address | By Sentry after its retention time |
 
 D1 keeps its own restore history (Time Travel) for up to 30 days. Deleted rows stay in it for that time.
 
-The server stores and logs no IP address and no user agent. The rate limit uses the address as a counter key inside Cloudflare. Request logs are off (`observability` in `wrangler.jsonc`). Keep them off.
+The server stores and logs no IP address and no user agent. The rate limit uses the address, or the network part of an IPv6 address, as a counter key inside Cloudflare. Request logs are off (`observability` in `wrangler.jsonc`). Keep them off.
 
 ## Limits
 
 - The cron job runs each minute and sends at most 20 reminders in one run. This fits the free plan. A reminder that waits more than 4 hours is not sent. For more people, use a paid plan and raise `BATCH_SIZE` in `worker/reminders.ts`.
-- Each client address can make 60 requests in a minute to each API (`ratelimits` in `wrangler.jsonc`).
+- Each network (an IPv4 address, or the first 64 bits of an IPv6 address) can make 10 writes and 60 other requests in a minute to each API, and send 5 error reports (`ratelimits` in `wrangler.jsonc`).
