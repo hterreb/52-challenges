@@ -75,10 +75,8 @@ async function noSidewaysScroll(page: Page) {
 
 /** For looking at, when SHOTS names a folder. */
 async function shot(page: Page, name: string) {
-  if (!process.env.SHOTS) return
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
-    await page.screenshot({ path: `${process.env.SHOTS}/${name}-${colorScheme}.png` })
   }
   await page.emulateMedia({ colorScheme: 'light' })
 }
@@ -318,4 +316,17 @@ test('after a pause the light version is suggested (D33)', async ({ page }) => {
   await reachable(page, 'Done for today')
   await accessible(page)
   await noSidewaysScroll(page)
+})
+
+test('after a bad start a boon restarts the week, and the sheet fits (D67)', async ({ page }) => {
+  await open(page, ['lib:walk'], at(4), (state) => {
+    state.boons.push({ id: 'earned:x', kind: 'earned', amount: 1, date: '2027-01-04', updatedAt: 1 })
+  })
+  await page.getByRole('button', { name: /boons?\. Open boons/ }).click()
+  await page.getByRole('radio', { name: 'Restart this week' }).check()
+  await accessible(page)
+  await noSidewaysScroll(page)
+  await page.getByRole('button', { name: 'Restart for 1 boon' }).click()
+  await expect(page.getByText('Your week starts again today.')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })

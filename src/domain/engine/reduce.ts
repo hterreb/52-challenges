@@ -6,7 +6,7 @@ import type { screenOwn } from '../safety'
 import { addDays, daysBetween, isDate, isTime, mondayOf } from './dates'
 import { MAX_BOONS, WEEK_DAYS, amountFor, coverLimit, holidayCost, inStack, type Model } from './model'
 import { openPlan, runIdOf, settle, setupOf } from './plan'
-import { canCover, lightCostsBoon, reviewEntries } from './views'
+import { canCover, lightCostsBoon, restart, reviewEntries } from './views'
 
 export interface Context {
   screenOwn: typeof screenOwn
@@ -396,6 +396,21 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
       need(progress.covered < coverLimit(row.amount.activeDays), 'coverLimit')
       need(canCover(m, row, progress), 'cannotCover')
       put('boons', { id: `cover:${run.id}:${date}`, kind: 'cover', amount: -1, date, runId: run.id })
+      break
+    }
+
+    case 'restartWeek': {
+      setUp()
+      const { run } = findRun(command.runId, 'active')
+      const row = m.rowOn(run.id, today)
+      const days = row && restart(m, row)
+      need(days, 'cannotCover')
+      need(m.balance > 0, 'noBoons')
+      for (const date of days.rest) put('checkIns', { id: `${run.id}:${date}`, runId: run.id, date, rest: true })
+      // One boon for all of them.
+      days.cover.forEach((date, i) =>
+        put('boons', { id: `cover:${run.id}:${date}`, kind: 'cover', amount: i === 0 ? -1 : 0, date, runId: run.id }),
+      )
       break
     }
 

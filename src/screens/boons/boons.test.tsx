@@ -97,6 +97,18 @@ describe('boons sheet', () => {
     expect(screen.getByRole('radio', { name: 'Cover Tuesday 12 January' })).toBeTruthy()
   })
 
+  it('restarts the week of a card for one boon, however many days were missed (D67)', async () => {
+    const run = await begin()
+    on(4)
+    show()
+    await pick('Restart this week')
+    await screen.findByText(/The missed days stop counting/)
+    await press('Restart for 1 boon')
+    await screen.findByText('Your week starts again today.')
+    expect(await balance()).toBe(0)
+    expect((await loadState()).boons.filter((b) => b.runId === run).map((b) => b.date)).toEqual([day(1), day(2), day(3)])
+  })
+
   it('updates the holiday price with the dates and says when the balance is too low', async () => {
     await begin()
     on(2)

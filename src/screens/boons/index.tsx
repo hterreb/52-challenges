@@ -84,7 +84,7 @@ function CurrentPause({ pause, today, solid, back }: { pause: Pause; today: Loca
   )
 }
 
-type Choice = { id: string; kind: 'cover'; runId: string; date: LocalDate } | { id: string; kind: 'swap'; runId: string } | { id: 'holiday' | 'health'; kind: 'holiday' | 'health' }
+type Choice = { id: string; kind: 'cover'; runId: string; date: LocalDate } | { id: string; kind: 'swap' | 'restart'; runId: string } | { id: 'holiday' | 'health'; kind: 'holiday' | 'health' }
 
 function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; at: Date; today: LocalDate }) {
   const { close, replace, toast } = useNav()
@@ -92,7 +92,8 @@ function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; a
   // One pause at a time: end or cancel it to plan another.
   const pauses: Choice[] = view.pause ? [] : [{ id: 'holiday', kind: 'holiday' }, { id: 'health', kind: 'health' }]
   const swaps: Choice[] = view.swappable.map((c) => ({ id: `swap:${c.runId}`, kind: 'swap', runId: c.runId }))
-  const choices = [...covers, ...pauses, ...swaps]
+  const restarts: Choice[] = view.restartable.map((c) => ({ id: `restart:${c.runId}`, kind: 'restart', runId: c.runId }))
+  const choices = [...covers, ...restarts, ...pauses, ...swaps]
 
   const [picked, setPicked] = useState<string>()
   const [from, setFrom] = useState(today)
@@ -109,9 +110,11 @@ function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; a
   const command: Command | undefined =
     choice.kind === 'cover'
       ? { type: 'coverDay', runId: choice.runId, date: choice.date }
-      : choice.kind === 'swap'
-        ? undefined
-        : { type: 'startPause', kind: choice.kind, from, backOn }
+      : choice.kind === 'restart'
+        ? { type: 'restartWeek', runId: choice.runId }
+        : choice.kind === 'swap'
+          ? undefined
+          : { type: 'startPause', kind: choice.kind, from, backOn }
 
   // The engine's own answer, before anything is saved. The new card of a swap is chosen on its own sheet.
   const preview: ReduceResult = command
@@ -135,7 +138,9 @@ function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; a
   const label =
     choice.kind === 'cover'
       ? 'Cover for 1 boon'
-      : choice.kind === 'swap'
+      : choice.kind === 'restart'
+        ? 'Restart for 1 boon'
+        : choice.kind === 'swap'
         ? 'Choose the new card'
         : choice.kind === 'health'
         ? 'Pause for free'
@@ -151,7 +156,7 @@ function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; a
     setProblem(failed)
     if (failed) return
     if (choice.kind === 'cover') return toast(COVERED)
-    toast(backOn ? `Paused until ${longDay(backOn)}. Nothing counts against you.` : 'Paused. Nothing counts against you.')
+    toast(choice.kind === 'restart' ? 'Your week starts again today.' : backOn ? `Paused until ${longDay(backOn)}. Nothing counts against you.` : 'Paused. Nothing counts against you.')
     close()
   }
 
@@ -176,10 +181,17 @@ function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; a
         {view.coverable.map((c, i) =>
           row(covers[i]!, c.date === addDays(today, -1) ? 'Cover yesterday' : `Cover ${longDay(c.date)}`, c.title, '1 boon'),
         )}
+        {view.restartable.map((c, i) => row(restarts[i]!, 'Restart this week', c.title, '1 boon'))}
         {pauses.length > 0 && row(pauses[0]!, 'Holiday pause', 'Up to 14 days, from any day', '1 per 7 days')}
         {pauses.length > 0 && row(pauses[1]!, 'Health pause', 'For illness or a hard time', 'Free')}
         {view.swappable.map((c, i) => row(swaps[i]!, `Swap “${c.title}”`, 'Another card takes the rest of this week', '1 boon'))}
       </ChoiceGroup>
+      {choice.kind === 'restart' && (
+        <p className="ui-quiet">
+          The missed days stop counting. They use up your days off first, and the boon covers the others. From today on,
+          every day counts. It can still be a good week, but it earns no boon.
+        </p>
+      )}
       {isPause && (
         <>
           <div className="bn-dates">
@@ -223,7 +235,7 @@ export function BoonsSheet() {
           <p>You earn one for every full week, and can hold four.</p>
           {view.balance >= view.max && <p>You’re holding four, the most you can. Use one whenever you like.</p>}
           {view.pause && <CurrentPause pause={view.pause} today={today} solid={!view.coverable.length} back={comesBack(state, at)} />}
-          {!view.coverable.length && <p className="ui-quiet">No missed day needs covering right now.</p>}
+          {!view.coverable.length && !view.restartable.length && <p className="ui-quiet">No missed day needs covering right now.</p>}
           <Spend view={view} state={state} at={at} today={today} />
         </>
       )}

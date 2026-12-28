@@ -33,7 +33,7 @@ Words used throughout:
 | Rest day, day off | A check-in for a day without the challenge. Workout cards have rest days, other cards have days off **[D50]** |
 | Card | How a challenge looks on screen for one week |
 | Suit | One of four areas: Body, Go without, Mind, People and plans |
-| Boon | A token that covers a missed day, swaps a card in the middle of a week, or pauses everything for a holiday |
+| Boon | A token that covers a missed day, restarts a week, swaps a card in the middle of a week, or pauses everything for a holiday |
 | Good week | A week with all seven days checked in or covered |
 | Stack | The challenges you are running at the same time |
 | Plan | The cards for the coming weeks, one for each week |
@@ -63,7 +63,7 @@ These are the numbers to build from. The reasons are in Part 3.
 | Result | When | What happens |
 | --- | --- | --- |
 | Full week | All seven days checked in, with enough active days | One boon, and it counts as a good week. No boon if you switched to the light version during that week **[D4]** |
-| Covered week | All seven days reached using one or two boons, or with paused days | It counts as a good week, but earns no boon **[D28, D48]** |
+| Covered week | All seven days reached with days that boons cover, or with paused days | It counts as a good week, but earns no boon **[D28, D48, D67]** |
 | Short week | Fewer than seven days | Nothing is taken away. The app offers the light version |
 
 Two kinds of week have no result: a week touched by a pause, unless the goal is reached **[D28]**, and a week with no check-in at all, which shows as empty **[D27]**.
@@ -77,6 +77,7 @@ Two kinds of week have no result: a week touched by a pause, unless the goal is 
 | Most you can hold | 4 |
 | Cover a missed day | 1 boon, at most 2 per challenge per week, and never more than half of the active days (so 2 for 4 to 7 days, 1 for 2 or 3 days, 0 for 1 day) **[D3]** |
 | Swap a running card in the middle of a week | 1 boon, once a week. Days already checked in stay filled, and the week counts like a covered week **[D62]** |
+| Restart the week of a card | 1 boon, until Thursday. The missed days stop counting: days off fill them first, the boon covers the others. The week counts like a covered week **[D67]** |
 | Holiday pause | 1 boon for up to 7 days, at most 14 days at a time |
 | Health pause | Free, any length, no reason asked |
 | Expiry and sale | Boons never expire and are never sold |
@@ -144,7 +145,7 @@ I found no app that joins weekly challenges, earned pauses and step-by-step stac
 | 4 | **Cue:** “I’ll do it after…” “Go without” cards have none, except those that count in the morning **[D39]** | The cue shows on the card and sets the reminder time. Without a cue, the reminder comes at the evening time |
 | 5 | **Daily check-in**, six types (below) | It takes one tap from opening the app, and works offline. A number, text, timer or name is optional **[D35]** |
 | 6 | **Weekly review** with badges | Every week with a check-in and no pause ends in one of the three results above, and offers a next step |
-| 7 | **Boons:** cover a day, swap a card, holiday pause, health pause | The balance can’t go below 0 or above 4, and a pause never costs a good week |
+| 7 | **Boons:** cover a day, restart a week, swap a card, holiday pause, health pause | The balance can’t go below 0 or above 4, and a pause never costs a good week |
 | 8 | **Stages and stack** | A fourth active challenge can’t be added |
 | 9 | **Your own challenges** | They earn boons, stages and a place in the year like any other card |
 | 10 | **Reminders:** at most one a day per challenge, and one more in the morning if a “Go without” day is still open **[D58]** | Lock-screen text never names the challenge unless you turn that on. No reminder comes once the day is done or during a pause **[D41]** |

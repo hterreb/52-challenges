@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { mergeStates } from '../../store/merge'
+import type { Command } from '../types'
 import { localDate, weekDays } from './dates'
 import { day, engine, Sim } from './fixtures'
 
@@ -127,9 +129,99 @@ describe('covering with boons (D3, D47, D50)', () => {
     sim.day(2)
     expect(engine.boonsView(sim.state, sim.now)).toEqual({
       balance: 1, max: 4, longestHoliday: 7, coverable: [{ runId: walk, title: 'Walk', date: day(1) }],
-      swappable: [],
+      swappable: [], restartable: [],
     })
     sim.ok(sim.cover(walk, 1))
     expect(engine.boonsView(sim.state, sim.now)).toMatchObject({ longestHoliday: 0, coverable: [] })
+  })
+})
+
+describe('restarting the week for a boon (D67)', () => {
+  const restart = (runId: string): Command => ({ type: 'restartWeek', runId })
+  const offered = (sim: Sim) => engine.boonsView(sim.state, sim.now).restartable.map((r) => r.runId)
+
+  it('covers every missed day with one boon, and the rest of the week makes it a good week without a boon', () => {
+    const sim = new Sim()
+    const walk = sim.take('walk')
+    sim.day(4)
+    expect(offered(sim)).toEqual([walk])
+    sim.ok(restart(walk))
+    expect(sim.boons).toBe(0)
+    expect(sim.card(walk).pips).toEqual(['covered', 'covered', 'covered', 'today', 'open', 'open', 'open'])
+    expect(offered(sim)).toEqual([])
+    sim.check(walk, 4, 5, 6, 7)
+    sim.day(8)
+    expect(sim.view().review!.items[0]).toMatchObject({ goodWeeksAfter: 1, weeks: [{ result: 'covered', earnsBoon: false }] })
+    sim.review()
+    expect(sim.boons).toBe(0)
+  })
+
+  it('keeps the days that are checked in, and uses the days off first', () => {
+    const sim = new Sim()
+    const make = sim.take('make')
+    sim.check(make, 1)
+    sim.rest(make, 2)
+    sim.day(4)
+    // One day off is left for one missed day, so no boon is needed.
+    expect(offered(sim)).toEqual([])
+    sim.no(restart(make), 'cannotCover')
+
+    const other = new Sim()
+    const card = other.take('make')
+    other.day(4).ok(restart(card))
+    expect(other.card(card)).toMatchObject({ restLeft: 0, pips: ['rest', 'rest', 'covered', 'today', 'open', 'open', 'open'] })
+    expect(other.boons).toBe(0)
+  })
+
+  it('needs two missed days, and leaves four to do: after Thursday it is too late', () => {
+    const sim = new Sim()
+    const walk = sim.take('walk')
+    sim.no(restart(walk), 'cannotCover')
+    // A single missed day is covered instead.
+    sim.day(2).no(restart(walk), 'cannotCover')
+    sim.day(5)
+    expect(offered(sim)).toEqual([])
+    sim.no(restart(walk), 'cannotCover')
+  })
+
+  it('does not get round the limit for covered days (D3)', () => {
+    const sim = new Sim()
+    const walk = sim.take('walk')
+    for (let i = 0; i < 4; i++) sim.fullWeek(walk)
+    const monday = 4 * 7 + 1
+    sim.day(monday + 3).ok(restart(walk))
+    expect(sim.boons).toBe(3)
+    sim.day(monday + 4).no(sim.cover(walk, monday + 3), 'coverLimit')
+  })
+
+  it('needs a boon, no pause, and a card that boons can cover', () => {
+    const poor = new Sim({ boons: 0 })
+    const walk = poor.take('walk')
+    poor.day(3)
+    expect(offered(poor)).toEqual([walk])
+    poor.no(restart(walk), 'noBoons')
+
+    const sim = new Sim()
+    const [smoke, read] = [sim.take('smoke'), sim.take('read')]
+    sim.day(3)
+    expect(offered(sim)).toEqual([read])
+    sim.no(restart(smoke), 'cannotCover')
+    sim.no(restart('nope'), 'unknownRun')
+    sim.ok({ type: 'startPause', kind: 'health', from: day(3) })
+    expect(offered(sim)).toEqual([])
+    sim.no(restart(read), 'cannotCover')
+  })
+
+  it('costs one boon when two phones restart the same week', () => {
+    const sim = new Sim()
+    const walk = sim.take('walk')
+    const start = sim.day(3).state
+    sim.ok(restart(walk))
+    const first = sim.state
+    sim.state = start
+    sim.day(3, '21:00').ok(restart(walk))
+    sim.state = mergeStates(first, sim.state)
+    expect(sim.boons).toBe(0)
+    expect(sim.card(walk).pips.slice(0, 3)).toEqual(['covered', 'covered', 'today'])
   })
 })

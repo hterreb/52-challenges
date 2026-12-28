@@ -23,6 +23,21 @@ export function canCover(m: Model, row: RunWeek, p: Progress) {
 }
 
 /**
+ * What fills the missed days if this week starts again today (D67): the days off that are left, then the boon. Only until
+ * Thursday, so that four days are still to do, and only if the days off are not enough. A single missed day is covered instead.
+ */
+export function restart(m: Model, row: RunWeek): { rest: LocalDate[]; cover: LocalDate[] } | undefined {
+  const run = m.runOf(row)
+  const { days, spare } = m.progress(row)
+  const missed = weekDays(row.weekId).filter((date, i) => date < m.today && !days[i])
+  const possible =
+    m.challengeOf(run.challengeId)!.boonCover && m.today <= addDays(row.weekId, 3) && !m.pauseOn(m.today) &&
+    spare >= 0 && missed.length > Math.max(1, spare) && missed.every((date) => m.isOpen(row, date)) &&
+    (run.endedOn === undefined || run.endedOn >= addDays(row.weekId, WEEK_DAYS - 1))
+  return possible ? { rest: missed.slice(0, spare), cover: missed.slice(spare) } : undefined
+}
+
+/**
  * A switch to light during a week costs its boon (D4, D33). Not after a pause that was over by Monday while the card has
  * nothing checked in yet: then it counts from this Monday (D52).
  */
@@ -385,6 +400,7 @@ export function yearView(m: Model, year?: number): YearView {
 }
 
 export function boonsView(m: Model): BoonsView {
+  const named = (run: Run) => ({ runId: run.id, title: m.challengeOf(run.challengeId)!.title })
   return {
     pause: m.pauseOn(m.today) ?? m.pauses.find((p) => p.from > m.today),
     balance: m.balance,
@@ -393,9 +409,13 @@ export function boonsView(m: Model): BoonsView {
     coverable: [...m.runs].sort(m.byNewest).flatMap((run) =>
       pastDays(m, m.openRows(run.id))
         .filter((d) => d.can.includes('cover'))
-        .map(({ date }) => ({ runId: run.id, title: m.challengeOf(run.challengeId)!.title, date })),
+        .map(({ date }) => ({ ...named(run), date })),
     ),
-    swappable: m.stackOn(m.today).filter(m.canSwapForBoon).map((run) => ({ runId: run.id, title: m.challengeOf(run.challengeId)!.title })),
+    swappable: m.stackOn(m.today).filter(m.canSwapForBoon).map(named),
+    restartable: m.stackOn(m.today).filter((run) => {
+      const row = m.rowOn(run.id, m.today)
+      return row && restart(m, row)
+    }).map(named),
     longestHoliday: m.balance >= 2 ? 14 : m.balance === 1 ? 7 : 0,
   }
 }

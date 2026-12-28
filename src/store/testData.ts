@@ -90,7 +90,7 @@ export const fakeEngine: Engine = {
     boons: state.boons.reduce((sum, entry) => sum + entry.amount, 0), keptDue: [], bringBack: [], askSafety: [], suggestLightAfterPause: false,
   }),
   yearView: (_state, _at, year = 2027) => ({ cells: [], details: [], weeksLeft: 0, years: [year], year, challenges: [], badges: [], coming: [], saved: [] }),
-  boonsView: (state) => ({ balance: state.boons.reduce((sum, e) => sum + e.amount, 0), max: 4, coverable: [], swappable: [], longestHoliday: 0 }),
+  boonsView: (state) => ({ balance: state.boons.reduce((sum, e) => sum + e.amount, 0), max: 4, coverable: [], swappable: [], restartable: [], longestHoliday: 0 }),
   nextWeek: () => undefined,
   pausedCards: () => [],
   blocked: () => undefined,

@@ -359,6 +359,8 @@ export type Command =
   | { type: 'checkIn'; runId: string; date: LocalDate; rest?: boolean; value?: number; text?: string; person?: string }
   | { type: 'undoCheckIn'; runId: string; date: LocalDate }
   | { type: 'coverDay'; runId: string; date: LocalDate }
+  /** The missed days of this week stop counting, for one boon, and the week goes on from today (D67). */
+  | { type: 'restartWeek'; runId: string }
   | { type: 'changeLevel'; runId: string; level: Level; ownAmount?: OwnAmount }
   | { type: 'changeCue'; runId: string; cue?: Cue }
   | { type: 'changeDetail'; runId: string; detail?: string }
@@ -666,6 +668,8 @@ export interface BoonsView {
   coverable: { runId: string; title: string; date: LocalDate }[]
   /** The running cards that a boon can swap now (D62), also without a boon to pay for it. */
   swappable: { runId: string; title: string }[]
+  /** The running cards whose week can start again today (D67), also without a boon to pay for it. */
+  restartable: { runId: string; title: string }[]
   /** The pause that 'endPause' would end: the one that is on, or else the next one planned. */
   pause?: Pause
   /** Longest holiday the balance pays for, in days: 0, 7 or 14. */
