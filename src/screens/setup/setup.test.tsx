@@ -141,13 +141,14 @@ it('offers the backup on the first screen of the installed app (D42)', async () 
   vi.unstubAllGlobals()
 })
 
-it('can only swap the first week when set up on its Monday (D23)', async () => {
+it('can swap or choose the first card when set up on its Monday, but not move or hide it (D23)', async () => {
   setClock()
   render(<App />)
   await tap('Yes, I’m 18 or over')
   await tap('Next')
   await tap(/Week 1 · Monday 4 January/)
   await screen.findByRole('button', { name: 'Swap for another card' })
-  expect(screen.queryByRole('button', { name: 'Choose a card' })).toBeNull()
+  screen.getByRole('button', { name: 'Choose a card' })
+  expect(screen.queryByRole('button', { name: 'Move to another week' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Hide this card for good' })).toBeNull()
 })

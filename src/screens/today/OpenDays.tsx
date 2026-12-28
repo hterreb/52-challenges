@@ -124,7 +124,7 @@ interface Props {
   today: LocalDate
   /** “Leave it”. Without it the days are only offered, as in the review. */
   onLeave?: () => void
-  /** Other news, shown while there is nothing to say about a day. */
+  /** Other news, shown once no day is open. */
   children?: ReactNode
 }
 
@@ -144,18 +144,22 @@ export function OpenDays({ days, today, onLeave, children }: Props) {
 
   if (filled) {
     return (
-      <FilledIn
-        filled={filled}
-        today={today}
-        onUndone={() => setFilled(undefined)}
-        next={
-          days.length > 0 && (
-            <Button variant="outline" onClick={() => setFilled(undefined)}>
-              Next
-            </Button>
-          )
-        }
-      />
+      <>
+        <FilledIn
+          filled={filled}
+          today={today}
+          onUndone={() => setFilled(undefined)}
+          next={
+            days.length > 0 && (
+              <Button variant="outline" onClick={() => setFilled(undefined)}>
+                Next
+              </Button>
+            )
+          }
+        />
+        {/* The review does not wait until the app is opened again. */}
+        {!days.length && children}
+      </>
     )
   }
 

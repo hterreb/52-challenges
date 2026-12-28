@@ -62,12 +62,19 @@ export function openPlan(m: Model, at = 0) {
 
   const ran = new Set(m.rows.map((rw) => rw.runId))
   const ranBefore = m.runs.filter((r) => ran.has(r.id))
-  /** How often each card has run or is planned. */
+  /** How often each card has run or is planned. One the person chose counts twice, so that chance leaves it to them (D24). */
   const uses = () => {
     const count = new Map<string, number>()
-    for (const { challengeId } of [...ranBefore, ...started, ...coming()]) count.set(challengeId, (count.get(challengeId) ?? 0) + 1)
+    const chosen = [...weeks.values()].filter((w) => w.chosen && w.outcome !== 'madeRoom')
+    for (const { challengeId } of [...ranBefore, ...started, ...coming(), ...chosen]) count.set(challengeId, (count.get(challengeId) ?? 0) + 1)
     return (id: string) => count.get(id) ?? 0
   }
+
+  /** The cards of the three weeks before and after this one. One that had to make room was not there. */
+  const around = (week: LocalDate) =>
+    [-3, -2, -1, 1, 2, 3]
+      .map((n) => weeks.get(addDays(week, n * WEEK_DAYS)))
+      .map((w) => (w?.outcome === 'madeRoom' ? undefined : w?.challengeId))
 
   /**
    * A random card for a week (D24): suits even over any four weeks, saved cards first, none twice while others are left.
@@ -79,8 +86,9 @@ export function openPlan(m: Model, at = 0) {
     const rank = (c: Challenge) => (saved.has(c.id) ? -1 : count(c.id))
     const pool = [...lucky].filter((c) => !not.includes(c.id) && isLucky(savedSetup(c.id)) && m.fits(c, beside))
     const least = Math.min(...pool.map(rank))
-    const most = holes > pool.filter((c) => rank(c) === least).length ? least + 1 : least
-    const near = [-3, -2, -1, 1, 2, 3].map((n) => weeks.get(addDays(week, n * WEEK_DAYS))?.challengeId)
+    const near = around(week)
+    const first = pool.filter((c) => rank(c) === least)
+    const most = holes > first.length || first.every((c) => near.includes(c.id)) ? least + 1 : least
     const suits = near.map((id) => id && m.challengeOf(id)?.suit)
     const crowd = (c: Challenge) => suits.filter((suit) => suit === c.suit).length
     const order = (c: Challenge) => hash(`${settings.planSeed}:${week}:${c.id}`)
@@ -125,14 +133,19 @@ export function openPlan(m: Model, at = 0) {
       if (isRunning(id) || coming().some((w) => w.challengeId === id) || !m.all.some((c) => c.id === id)) saved.delete(id)
     }
 
-    // No card comes twice while others are left, also after the person moved cards around. The latest weeks change first.
+    // No card comes twice while others are left, or close to itself, also after the person moved cards around. The card
+    // with the most uses changes first, and of its weeks the latest one.
     const again = () => {
       const count = uses()
       const left = Math.min(...[...lucky].filter((c) => !saved.has(c.id) && isLucky(savedSetup(c.id))).map((c) => count(c.id)))
-      for (const w of coming().reverse()) {
-        if (w.id < from || w.chosen || w.joins || count(w.challengeId) < left + 2) continue
+      for (const w of coming().reverse().sort((a, b) => count(b.challengeId) - count(a.challengeId))) {
+        const near = around(w.id)
+        const isClose = near.includes(w.challengeId)
+        if (w.id < from || w.chosen || w.joins || count(w.challengeId) < left + (isClose ? 1 : 2)) continue
         const card = pick(w.id, { not: [w.challengeId, ...(w.skipped ?? [])] })
-        if (!card || (!saved.has(card.challengeId) && count(card.challengeId) > count(w.challengeId) - 2)) continue
+        if (!card) continue
+        const fewer = count(w.challengeId) - count(card.challengeId)
+        if (!saved.has(card.challengeId) && fewer < (isClose && !near.includes(card.challengeId) ? 1 : 2)) continue
         put(w.id, { ...card, skipped: w.skipped })
         return saved.delete(card.challengeId) || true
       }
@@ -179,16 +192,22 @@ export function openPlan(m: Model, at = 0) {
     others.some((r) => r.state === 'active' && r.startedOn < monday) &&
     !others.some((r) => m.isUsed(m.rowOn(r.id, monday)))
 
-  const start = (card: CardSetup, monday: LocalDate) => {
+  const start = (card: CardSetup, monday: LocalDate, asksFirst?: true) => {
     const { challengeId } = card
     // Taken again: what the person set before, and when the habit question is due, carry on (D37).
     const before = m.runs.filter((r) => r.challengeId === challengeId && !m.replaced(r)).at(-1)
     const askHabitAt = !before ? 10 : before.state === 'kept' ? Math.max(10, m.goodWeeks(before) + 2) : before.askHabitAt
     started.push({
       id: runIdOf(monday, challengeId), ...setupOf(card), detail: card.detail ?? before?.detail,
-      startedOn: monday, state: 'active', askHabitAt, updatedAt: at,
+      startedOn: monday, state: 'active', askHabitAt, asksFirst, updatedAt: at,
     })
     saved.delete(challengeId)
+  }
+
+  /** The person chose this card in its own week, so it runs at once. Its question comes before the first check-in (D23). */
+  const take = (w: PlanWeek, card: CardSetup) => {
+    put(w.id, { ...card, chosen: true, joins: w.joins, outcome: 'started' })
+    start(card, w.id, m.safetyKinds(card).length > 0 || undefined)
   }
 
   /** The planned card starts, or another one if it cannot. */
@@ -234,7 +253,7 @@ export function openPlan(m: Model, at = 0) {
   /** The person adds this card in a week, beside the running ones. Another card that was planned there makes room. */
   const join = (monday: LocalDate, card: CardSetup) => {
     const w = weeks.get(monday)
-    if (w?.challengeId === card.challengeId) return put(monday, { ...w, joins: true })
+    if (w?.challengeId === card.challengeId) return put(monday, { ...w, chosen: true, joins: true })
     const gaveWay = w && giveWay(w)
     put(monday, { ...setupOf(card), chosen: true, joins: true, skipped: w?.skipped, gaveWay })
     saved.delete(card.challengeId)
@@ -356,7 +375,7 @@ export function openPlan(m: Model, at = 0) {
   return {
     week: (monday: LocalDate) => weeks.get(monday),
     covers: (monday: LocalDate) => monday >= settings.startOn! && monday < endFrom(later(settings.startOn!, thisWeek)),
-    put, clear, coming, savedSetup, pick, join, mustAnswer, settle, changes,
+    put, clear, coming, savedSetup, pick, take, join, mustAnswer, settle, changes,
     openMonday, runsOn, next, asking, madeRoom, view, savedCards, restore,
   }
 }

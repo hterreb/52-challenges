@@ -166,6 +166,7 @@ const checks: { [K in Exclude<TableName, 'settings'>]: Check<AppState[K][number]
     state: oneOf('active', 'finished', 'kept'),
     endedOn: optional(date),
     askHabitAt: integer(0, 1e6),
+    asksFirst: yes,
   }),
   weeks: object<Week>({ ...record, id: monday, reviewedOn: date }),
   runWeeks: object<RunWeek>({

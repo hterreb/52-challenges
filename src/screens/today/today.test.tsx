@@ -418,6 +418,20 @@ describe('a week that waits for its review (D27)', () => {
     await screen.findByRole('dialog', { name: 'Short week' })
   })
 
+  it('shows as soon as the last open day is filled in, and that day can still be undone', async () => {
+    await take('lib:walk')
+    at(9)
+    render(<App />)
+    await says('Yesterday is open')
+    expect(screen.queryByText('Last week is ready')).toBeNull()
+    await press('I did it')
+    await says('Yesterday is filled in')
+    await button('Look back')
+    await press('Undo')
+    await says('Yesterday is open')
+    none('Look back')
+  })
+
   it('counts the weeks after a long absence', async () => {
     await take('lib:walk')
     at(23)
@@ -599,6 +613,17 @@ describe('card details (D40)', () => {
       JSON.stringify([reminderText(today, true), reminderTimes(after, now()), countUsage(before, after)]),
     ).not.toContain('Compline')
   })
+})
+
+it('shows the safety question for next week as soon as the detail is saved', async () => {
+  await take('lib:pray')
+  await ok({ type: 'planCard', week: date(8), challengeId: 'lib:alcohol' })
+  render(<App />)
+  const field = await screen.findByLabelText('Which prayer')
+  none('Answer the safety question')
+  fireEvent.change(field, { target: { value: 'Compline' } })
+  await press('Save')
+  await button('Answer the safety question')
 })
 
 it('asks for a bedtime with a time field', async () => {

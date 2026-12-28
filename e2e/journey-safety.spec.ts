@@ -56,6 +56,21 @@ for (const [card, advice, blocks] of [
   })
 }
 
+test('a card chosen in its own week waits for the answer before the first check-in (D23, D32)', async ({ page }) => {
+  await setUp(page, at(1, 1))
+  await planWeek(page, 1, 'No alcohol')
+  await usePlan(page)
+  await expect(page.getByText('Answer the safety question first. Then you can check in.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Done for today' })).toHaveCount(0)
+  await ask(page).click()
+  await expect(page.getByText('Your first check-in waits for the answer.')).toBeVisible()
+  await tap(page, 'None of these')
+  await closed(page)
+  await tap(page, 'Done for today')
+  await expect(page.getByText('Done. 1 of')).toBeVisible()
+  expect((await everythingStored(page)).match(ANSWER)?.[0]).toBeUndefined()
+})
+
 test('smoke-free asks nothing: it points to help and starts', async ({ page }) => {
   await chosenFor1(page, 'Smoke-free and vape-free')
   await ask(page).click()

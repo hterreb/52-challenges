@@ -179,8 +179,10 @@ describe('changing the plan (D23)', () => {
     sim.no({ type: 'exchangeWeeks', weeks: [week(3), week(3)] }, 'invalidDates')
   })
 
-  it('changes no week that has started, and none outside the year', () => {
-    const { sim } = started()
+  it('changes no week after its first check-in, moves no card of the running week, and changes none outside the year', () => {
+    const { sim, walk } = started()
+    sim.no({ type: 'exchangeWeeks', weeks: [week(1), week(3)] }, 'weekStarted')
+    sim.check(walk, 1)
     for (const [date, reason] of [
       [week(1), 'weekStarted'], [week(0), 'weekStarted'], [week(53), 'invalidDates'], [day(9), 'invalidDates'], ['soon', 'invalidDates'],
     ] as const) {
@@ -212,11 +214,42 @@ describe('changing the plan (D23)', () => {
     sim.ok({ type: 'swapWeek', week: week(1) })
   })
 
-  it('cannot swap a card in its second week', () => {
+  it('takes a chosen card in the running week until its first check-in, set as for a week to come', () => {
+    const { sim } = started()
+    const cue = { text: 'After lunch' }
+    sim.day(2)
+    plan(sim, 1, 'pray', { level: 'light', cue, detail: 'Compline' })
+    const [card] = sim.view().cards
+    expect(sim.view().cards).toHaveLength(1)
+    expect(card).toMatchObject({ challenge: { id: lib('pray') }, joined: true, level: 'light', cue, detail: 'Compline', canCheckIn: true, canSwap: true })
+    // The first card never ran, and Monday is still open.
+    expect(sim.year().challenges.map((c) => c.runId)).toEqual([card.runId])
+    expect(sim.view().askSafety).toEqual([])
+    expect(sim.year().coming.map((c) => c.challenge.id)).not.toContain(lib('pray'))
+    sim.no({ type: 'planCard', week: week(1), challengeId: lib('pray') }, 'alreadyRunning')
+    sim.ok({ type: 'checkIn', runId: card.runId, date: day(1) })
+    sim.no({ type: 'planCard', week: week(1), challengeId: lib('read') }, 'weekStarted')
+    // It started light, so the week earns its boon (D4).
+    for (let n = 2; n <= 7; n++) sim.check(card.runId, n)
+    const before = sim.boons
+    sim.review()
+    expect(sim.boons).toBe(before + 1)
+  })
+
+  it('can go back to the first card of the running week', () => {
+    const { sim, walk } = started()
+    plan(sim, 1, 'read')
+    plan(sim, 1, 'walk')
+    expect(sim.view().cards.map((c) => c.runId)).toEqual([walk])
+    sim.check(walk, 1)
+  })
+
+  it('cannot swap or replace a card in its second week', () => {
     const { sim, walk } = started()
     on(sim, 2)
     expect(sim.card(walk).canSwap).toBe(false)
     sim.no({ type: 'swapWeek', week: week(2) }, 'weekStarted')
+    sim.no({ type: 'planCard', week: week(2), challengeId: lib('read') }, 'weekStarted')
   })
 
   it('replaces a hidden card in every coming week, and in no other', () => {
@@ -553,6 +586,18 @@ describe('an open slot (D26)', () => {
     }
   })
 
+  it('takes a chosen card in place of one that was added, if it fits beside the others (D17, D20)', () => {
+    for (const [first, clashes, reason] of [['veg', 'meat', 'oneFoodCard'], ['gym', 'fast', 'fastAndWorkout']] as const) {
+      const { sim, run, review } = steady('read', first)
+      sim.ok(review(lib('read')))
+      sim.on(week(5))
+      sim.no({ type: 'planCard', week: week(5), challengeId: lib(clashes) }, reason)
+      plan(sim, 5, 'make')
+      expect(running(sim)).toEqual([lib('make'), lib(first)])
+      expect(sim.card(run).goodWeeks).toBe(4)
+    }
+  })
+
   it('brings a kept habit back next Monday, and the planned card makes room (D34)', () => {
     const { sim, walk } = started()
     for (let i = 0; i < 9; i++) sim.fullWeek(walk)
@@ -628,6 +673,64 @@ describe('a safety check before the start (D24)', () => {
     // Planned again, it is asked again.
     plan(sim, 10, 'fast')
     expect(asked(sim)).toEqual([[lib('fast'), week(10)]])
+  })
+
+  describe('of a card that was chosen in its own week (D23, D32)', () => {
+    const chosen = (id: string) => {
+      const { sim } = started()
+      sim.day(2)
+      plan(sim, 1, id)
+      return { sim, run: `run:${week(1)}:${lib(id)}` }
+    }
+
+    it('blocks every check-in until it is answered, and then the days since Monday are open', () => {
+      const { sim, run } = chosen('fast')
+      expect(asked(sim)).toEqual([[lib('fast'), week(1)]])
+      expect(sim.card(run)).toMatchObject({ joined: true, waitsForSafety: true, canCheckIn: false, canRest: false, pastDays: [] })
+      for (const date of [day(1), day(2)]) sim.no({ type: 'checkIn', runId: run, date }, 'needsSafetyCheck')
+      sim.ok({ type: 'answerSafety', runId: run, suitable: true })
+      expect(asked(sim)).toEqual([])
+      for (const date of [day(1), day(2)]) sim.ok({ type: 'checkIn', runId: run, date })
+      // What was answered is stored nowhere (D24).
+      expect(sim.state.clearances).toEqual([])
+      expect(sim.state.runs.find((r) => r.id === run)!.asksFirst).toBeUndefined()
+    })
+
+    it('gives the week to another card if it is not suitable', () => {
+      const { sim, run } = chosen('fast')
+      sim.ok({ type: 'answerSafety', runId: run, suitable: false })
+      expect(sim.state.settings.hiddenChallenges).toEqual([lib('fast')])
+      const [card] = sim.view().cards
+      expect(card).toMatchObject({ joined: true, canSwap: true })
+      expect(card.challenge.safety).toBeUndefined()
+      expect(card.runId).toContain(week(1))
+      expect(asked(sim)).toEqual([])
+    })
+
+    it('stays open over the Monday, and the review waits for it', () => {
+      const { sim, run } = chosen('fast')
+      sim.on(week(2))
+      expect(sim.view().review).toBeUndefined()
+      expect(asked(sim)).toEqual([[lib('fast'), week(1)]])
+      sim.ok({ type: 'answerSafety', runId: run, suitable: true })
+      expect(sim.view().review?.weeks).toEqual([week(1)])
+    })
+
+    it('is asked once when a pause came in between', () => {
+      const { sim, run } = chosen('fast')
+      sim.ok({ type: 'startPause', kind: 'health', from: day(2), backOn: day(4) })
+      expect(asked(sim)).toEqual([])
+      expect(asked(sim.day(4))).toEqual([[lib('fast'), week(1)]])
+      sim.ok({ type: 'answerSafety', runId: run, suitable: true })
+      expect(asked(sim)).toEqual([])
+      sim.ok({ type: 'checkIn', runId: run, date: day(4) })
+    })
+
+    it('only advises for a workout', () => {
+      const { sim, run } = chosen('gym')
+      expect(asked(sim)).toEqual([[lib('gym'), week(1)]])
+      sim.ok({ type: 'checkIn', runId: run, date: day(2) })
+    })
   })
 
   it('only advises for a workout: the card starts without an answer', () => {
