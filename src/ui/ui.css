@@ -792,7 +792,10 @@ button.ui-strip-info {
   hyphens: auto;
 }
 /* A long title breaks, so that “Close” stays beside it. */
-.ui-bar h2 { flex: 1 1 0; }
+.ui-bar h2 {
+  flex: 1 1 0;
+  hyphenate-limit-chars: 10;
+}
 .ui-body {
   flex: 1;
   display: flex;
