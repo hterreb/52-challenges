@@ -178,7 +178,9 @@ it('shows what a file holds before anything is replaced', async () => {
 
   await load(text)
   const notice = await screen.findByRole('region', { name: 'Replace what’s on this phone?' })
-  expect(notice.textContent).toContain('1 person')
+  expect(notice.textContent).toContain('0 check-ins')
+  // People and outings wait for the second release (D43), so the list does not name them.
+  expect(notice.textContent).not.toMatch(/person|people|outing/)
   expect((await loadState()).people).toHaveLength(2)
 
   await click('Replace with this backup')

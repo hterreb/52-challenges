@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { SECOND_RELEASE } from '../../config'
 import { addDays, localDate } from '../../domain/engine/dates'
 import type { AppState, Instant } from '../../domain/types'
 import { useNav } from '../../nav'
@@ -65,8 +66,8 @@ function summary(data: AppState) {
     count(data.runs.filter((r) => r.state !== 'finished'), 'card on the go or kept', 'cards on the go or kept'),
     count(data.checkIns, 'check-in'),
     count(data.own, 'card of your own', 'cards of your own'),
-    count(data.people, 'person', 'people'),
-    count(data.outings, 'outing'),
+    // The first release has neither (D43).
+    ...(SECOND_RELEASE ? [count(data.people, 'person', 'people'), count(data.outings, 'outing')] : []),
   ]
 }
 
