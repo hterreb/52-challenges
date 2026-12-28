@@ -2,6 +2,7 @@
 
 > summary: The build plan for 52 Chaser: waves of parallel tasks, what each task delivers, and which spec feature it covers.
 > Wave 3b holds the rule changes from the spec audit on 28 December 2026 (D22 to D50 in `decisions.md`).
+> The section “Open” at the end lists the steps between the first deploy and the public launch.
 > Feature numbers are those in `product-requirements.md`. “Later” features are not included (D18).
 
 | Wave | Task | Delivers | Features |
@@ -38,3 +39,12 @@
 A wave starts when the one before it is merged and its tests pass. In wave 3b, “Monday weeks” and “Seven check-ins” come first and “Year plan” second, because the other tasks build on them.
 
 The second release needs a security review of sync and the legal review (D14). The human steps are listed at the end of `decisions.md`.
+
+## Open
+
+The app is online at `https://52.chaser.page` since 28 December 2026. These steps are open:
+
+1. **Reminder on a real phone:** receive one reminder with the app closed. The push keys are set, but no phone has received a reminder yet.
+2. **Next deploy:** when the new week rules of wave 3b are merged, run all tests, apply new migrations and deploy. Testers start after this deploy, because it changes the data format on the phone.
+3. **Deploy guide:** `deploy.md` says that steps 1 to 6 are done. Steps 7 to 9 are done too. Correct this with the next deploy.
+4. **Trademark lawyer:** have the name and the logo checked before the public launch (item 4 of the open list in `decisions.md`).
