@@ -103,6 +103,8 @@ export function flushUsage(): Promise<void> {
       const { status } = await api('POST', '/api/usage', { body: { counts } satisfies UsageRequest })
       // A batch the server refuses as wrong would be refused for ever, so it is dropped.
       if (status !== 200 && status !== 400) return
+      // “Erase everything” does not wait for an answer that is on its way, and nothing may come back after it.
+      if (!(await loadDevice()).usageConsent) return
       const waiting = { ...usage!.queue }
       for (const { key, n } of counts) {
         waiting[key] -= n
