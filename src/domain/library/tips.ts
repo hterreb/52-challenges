@@ -2,7 +2,8 @@
 export interface Tip {
   text: string
   steps?: string[]
-  link?: { label: string; url: string }
+  /** `ad`: a partner link. It shows the mark “Ad” and says that we may earn money. */
+  link?: { label: string; url: string; ad?: true }
 }
 
 const meals: Tip = {
@@ -19,7 +20,7 @@ const workouts: Tip = {
 }
 
 /**
- * By the ID of the challenge. None of these are partner links yet. The first one needs the mark “Ad” (D65).
+ * By the ID of the challenge. None of these are partner links yet: one needs the address from the partner and `ad: true`.
  * Alcohol, smoking and fasting never get a link to a product.
  */
 export const TIPS: Record<string, Tip> = {

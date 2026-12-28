@@ -8,7 +8,7 @@ export function PrivacySheet() {
   return (
     <Sheet title="Privacy" onClose={close}>
       <Notice title="Draft">This text still needs a legal review.</Notice>
-      <p>Everything stays on your phone unless you turn something on. There’s no account, no ads and no trackers.</p>
+      <p>Everything stays on your phone unless you turn something on. There’s no account and there are no trackers. A link in a tip opens only when you tap it. One marked “Ad” may earn us money.</p>
 
       <h3>On this phone</h3>
       <p>

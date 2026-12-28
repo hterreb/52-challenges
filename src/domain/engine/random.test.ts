@@ -92,7 +92,7 @@ function simulate(seed: number) {
     if (past.length && chance(0.4)) {
       const { runId, date, can } = pick(past)
       const cover = pick(engine.boonsView(state, now).coverable)
-      if (cover && chance(0.5)) return { type: 'coverDay', runId: cover.runId, date: cover.date }
+      if (cover && chance(0.9)) return { type: 'coverDay', runId: cover.runId, date: cover.date }
       return { type: 'checkIn', runId, date, rest: can === 'rest' }
     }
     const from = addDays(today, pick([-1, 0, 0, 1, 3, 9]))

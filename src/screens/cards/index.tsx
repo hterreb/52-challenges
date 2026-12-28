@@ -115,10 +115,12 @@ function TipBox({ challengeId }: { challengeId: string }) {
         </ol>
       )}
       {tip.link && (
-        <a href={tip.link.url} target="_blank" rel="noopener noreferrer">
+        <a href={tip.link.url} target="_blank" rel={`noopener noreferrer${tip.link.ad ? ' sponsored' : ''}`}>
           {tip.link.label}
+          {tip.link.ad && <Badge>Ad</Badge>}
         </a>
       )}
+      {tip.link?.ad && <p className="ui-quiet">We may earn money if you sign up there. It costs you nothing extra.</p>}
     </section>
   )
 }

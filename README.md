@@ -4,7 +4,7 @@
 
 An installable web app that gives you one small challenge a week, lets you keep the ones that suit you, and turns them into habits one at a time.
 
-Everything stays on your phone by default: no account, no ads, no trackers.
+Everything stays on your phone by default: no account, no trackers. A partner link in a tip is marked “Ad”.
 
 **Status:** in development, not released. The safety wording has not been reviewed by a clinician yet.
 

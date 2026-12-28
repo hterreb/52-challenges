@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
 import { library } from '../../domain/library'
+import { TIPS } from '../../domain/library/tips'
 import { dispatch, eraseEverything, loadState } from '../../store'
 import { setClock } from '../../test/clock'
 import { setUpOnSunday, startCard } from '../../test/plan'
@@ -49,6 +50,20 @@ it('shows a tip with steps, and a link that opens outside the app (D65)', async 
   await click(/No alcohol/)
   await screen.findByRole('dialog', { name: 'No alcohol' })
   expect(screen.queryByRole('region', { name: 'Tip' })).toBeNull()
+})
+
+it('marks a partner link, and says that we may earn money (D65)', async () => {
+  const link = TIPS['lib:learn']!.link!
+  link.ad = true
+  try {
+    await openCards()
+    await click(/Learn something/)
+    const tip = within(await screen.findByRole('region', { name: 'Tip' }))
+    expect(tip.getByRole('link', { name: 'Open Blinkist Ad' }).getAttribute('rel')).toContain('sponsored')
+    tip.getByText(/We may earn money/)
+  } finally {
+    delete link.ad
+  }
 })
 
 it('searches', async () => {
