@@ -5,6 +5,9 @@ import type { Env } from './http'
 
 export const ORIGIN = 'https://app.example'
 
+/** What the platform passes with every request and cron run. Sentry sends through it. */
+export const ctx = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} } as unknown as ExecutionContext
+
 export async function testEnv() {
   const proxy = await getPlatformProxy<Env>({ persist: false, remoteBindings: false })
   const { DB, RATE_LIMIT } = proxy.env
@@ -38,6 +41,6 @@ export async function call(env: Env, method: string, path: string, options: Opti
     headers,
     body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
   })
-  const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0], env)
+  const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0], env, ctx)
   return { status: response.status, body: (await response.json()) as any, headers: response.headers }
 }

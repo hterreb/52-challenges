@@ -3,6 +3,8 @@ import { expect, it, vi } from 'vitest'
 import { App } from '../../App'
 import { dispatch, loadDevice } from '../../store'
 
+const reportError = vi.hoisted(() => vi.fn())
+vi.mock('../../monitoring', async (original) => ({ ...(await original<typeof import('../../monitoring')>()), reportError }))
 vi.mock('../today', () => ({
   TodayScreen: () => {
     throw new Error('boom')
@@ -30,7 +32,9 @@ it('shows plain words instead of a white page, and can still save a backup and r
   render(<App />)
   await screen.findByRole('heading', { level: 1, name: 'Something went wrong' })
   screen.getByRole('button', { name: 'Reload' })
-  screen.getByText('Anyone who has a backup file can read it.')
+  screen.getByText(/Your data is still on this phone\./)
+  expect(reportError).toHaveBeenCalledWith(new Error('boom'))
+  screen.getByText('Anyone who has the file can read it, journal entries too.')
   fireEvent.click(screen.getByRole('button', { name: 'Save a backup' }))
   await screen.findByText('Your backup file is ready.')
   expect(download).toHaveBeenCalledOnce()

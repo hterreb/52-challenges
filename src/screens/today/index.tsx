@@ -199,8 +199,8 @@ export function TodayScreen({ today }: { today: TodayView }) {
     older.length > 0 || reminders.length > 0 || today.askSafety.length > 0 || missed.length > 0 || today.review !== undefined || !!heavy || !!madeRoom || today.keptDue.length > 0 || today.bringBack.length > 0 ||
     (front !== undefined && !front.doneToday && (front.challenge.checkType !== 'tap' || front.needed < 7 || front.amount.asks !== undefined))
 
-  // A stack under a card that has something to fill in: its days go in one line.
-  const dense = older.length > 0 && front !== undefined && !front.doneToday && front.challenge.checkType !== 'tap'
+  // A stack under a card with something to fill in, or with open days below it: its days go in one line.
+  const dense = older.length > 0 && front !== undefined && !front.doneToday && (front.challenge.checkType !== 'tap' || missed.length > 0)
 
   return (
     <Screen title={paused ? 'Paused' : weekday(today.date)} right={<BoonBalance balance={today.boons} onClick={() => open('boons')} />}>
@@ -220,7 +220,9 @@ export function TodayScreen({ today }: { today: TodayView }) {
       ))}
       {paused && (
         <p>
-          {paused.backOn ? `Paused until ${longDate(paused.backOn)}.` : 'Paused for as long as you need.'} No reminders until then,
+          {paused.backOn
+            ? `Paused until ${longDate(paused.backOn)}. No reminders until then, `
+            : 'Paused for as long as you need. No reminders until you come back, '}
           and nothing counts against you.
         </p>
       )}
@@ -248,7 +250,9 @@ export function TodayScreen({ today }: { today: TodayView }) {
       {front && !older.length && !missed.length && !today.review && !today.askSafety.length && !asks && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
       <div className="ui-grow" />
       {paused ? (
-        <Button onClick={() => run({ type: 'endPause' }, 'Good to have you back.')}>Come back early</Button>
+        <Button variant="outline" onClick={() => run({ type: 'endPause' }, 'Good to have you back.')}>
+          Come back early
+        </Button>
       ) : (
         front && (
           <>

@@ -7,7 +7,7 @@
 
 - Vite, React and TypeScript (strict), npm, Node 24. No router and no state library.
 - Dexie (IndexedDB) for all data on the device. `vite-plugin-pwa` with `injectManifest`, because the service worker handles push.
-- One Cloudflare Worker (`worker/`) with D1 and a cron trigger. It serves the static files and three small APIs: reminders, sync and usage counts.
+- One Cloudflare Worker (`worker/`) with D1 and a cron trigger. It serves the static files and four small APIs: reminders, sync, usage counts and error reports.
 - Plain CSS with custom properties. Fonts are self-hosted.
 - Vitest for logic, Playwright with axe for the app.
 
@@ -37,10 +37,19 @@ screen <- view model        <- engine.todayView(state, now) ...   <- state   <- 
 | `src/screens/<name>/` | One folder per screen group | Uses `src/ui` and `src/store` |
 | `src/net/` | Clients for reminders, sync and usage counts | Works with the server missing |
 | `src/pwa/` | Service worker, install state, icon badge | |
-| `worker/` | The Cloudflare Worker and D1 migrations | Shares only `src/net/contract.ts` (which reads the library and safety data) and the date helpers |
+| `src/monitoring/` | Error reports of the app, see below | The SDK is only in `sentry.ts`, loaded with `import()` |
+| `worker/` | The Cloudflare Worker and D1 migrations | Shares only `src/net/contract.ts` (which reads the library and safety data), the date helpers and `src/monitoring/scrub.ts` |
 | `e2e/` | Playwright tests | |
 
 `src/App.tsx` chooses the screen from `TodayView.mode` and the open tab. Detail screens open as full-screen sheets.
+
+## Error reports (D56)
+
+- App: `src/monitoring/index.ts` loads the SDK only if the build has `VITE_SENTRY_DSN` and `errorReports` is on in the device settings. The service worker does not fetch that file ahead. The setting is read again for each report, so turning it off stops at once.
+- The app sends to `POST /api/errors` (Sentry’s `tunnel`). `worker/errors.ts` accepts only one error event for our own DSN and sends it on with nothing about the client.
+- `src/monitoring/scrub.ts` lists what a report may hold. The app and the Worker both use it. A new field is dropped until it is added there.
+- Server: `worker/sentry.ts` reports faults of requests and of the cron job, with the path cut to the API area. Expected answers (4xx, a push address that is gone) are not faults.
+- The version (`__APP_VERSION__`, from `vite.config.ts`) is the release name in Sentry. Settings shows it.
 
 ## Time
 

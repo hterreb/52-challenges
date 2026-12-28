@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { goalLine } from '../domain/engine/views'
+import { Fragment, useState, type ReactNode } from 'react'
+import { amountText, goalLine } from '../domain/engine/views'
 import type { CardView, LocalDate, Pip } from '../domain/types'
 import { BARS, BoonSeal, MOON, SealShape, SuitIcon, SuitShape } from './marks'
 
@@ -49,6 +49,15 @@ function shortDate(date: LocalDate): string {
   return `${get('weekday')} ${get('day')} ${get('month')}`
 }
 
+/** '30 minutes, 4 workouts, 3 rest days'. A narrow line breaks after a comma, not inside “4 workouts”. */
+const amountLine = ({ amount, needed, challenge }: CardView) =>
+  amountText(amount, goalLine(needed, challenge.workout)).split(', ').map((part, i, all) => (
+    <Fragment key={i}>
+      {i > 0 && ' '}
+      <span>{i < all.length - 1 ? `${part},` : part}</span>
+    </Fragment>
+  ))
+
 interface CardProps {
   card: CardView
   compact?: boolean
@@ -68,7 +77,7 @@ export function Card({ card, compact, sub = card.challenge.evening ? undefined :
         <div className="ui-card-name">
           <div className="ui-card-title">{card.challenge.title}</div>
           {sub && <div className="ui-card-sub">{sub}</div>}
-          <div className="ui-card-goal">{goalLine(card.needed, card.challenge.workout)}</div>
+          <div className="ui-card-goal">{amountLine(card)}</div>
         </div>
       </div>
       <div className="ui-card-body">
@@ -112,6 +121,8 @@ export function WeekPips({ card, pips }: { card: Pick<CardView, 'challenge'>; pi
 export function CardStrip({ card, onCheck, onSelect }: { card: CardView; onCheck?: () => void; onSelect?: () => void }) {
   const stamp = useStamp(card.runId, card.pips)
   const off = card.doneToday ? !card.canUndo : !card.canCheckIn
+  // The amount alone, so that it fits. The title says “None” already.
+  const note = card.opensAt ? `From ${card.opensAt}` : card.amount.text !== 'None' && card.amount.text
   const info = (
     <>
       <Corner card={card} />
@@ -122,7 +133,7 @@ export function CardStrip({ card, onCheck, onSelect }: { card: CardView; onCheck
             <PipShape key={`${i}${pip}`} card={card} pip={pip} stamp={stamp === i} />
           ))}
         </span>
-        {card.opensAt && <span className="ui-card-sub">From {card.opensAt}</span>}
+        {note && <span className="ui-card-goal">{note}</span>}
       </span>
     </>
   )

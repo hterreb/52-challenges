@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { APP_DESCRIPTION, APP_NAME, SECOND_RELEASE } from '../../config'
 import { countries } from '../../domain/safety'
 import type { AppState, DeviceSettings, Topic } from '../../domain/types'
+import { canReportErrors, setErrorReports } from '../../monitoring'
 import { useNav, type SheetName } from '../../nav'
 import { eraseWithReminders } from '../../net/reminders'
 import { clearShownReminders } from '../../pwa'
 import { saveDevice, useAppState, useDevice } from '../../store'
-import { Button, ChipGroup, Field, Notice, Sheet, ToggleRow } from '../../ui'
+import { Button, CheckRow, ChipGroup, Field, Notice, Sheet, ToggleRow } from '../../ui'
 import { HiddenCards } from '../cards/HiddenCards'
 import { NOT_SAVED, send } from '../cards/text'
 import { Backup } from './Backup'
@@ -177,9 +178,21 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
         <Row name="reminders" label="Reminders" state={device.reminders.on ? 'On' : 'Off'} />
         {SECOND_RELEASE && <Row name="sync" label="Private sync" state={device.sync ? 'On' : 'Off'} />}
         <Row name="usage" label="Usage counts" state={device.usageConsent ? 'On' : 'Off'} />
+        {canReportErrors() && (
+          <CheckRow
+            label="Send error reports"
+            hint="Says where the app broke. No names and nothing you wrote."
+            checked={!!device.errorReports}
+            onChange={(e) =>
+              void setErrorReports(e.target.checked).then(() => setProblem(undefined), () => setProblem(NOT_SAVED))
+            }
+          />
+        )}
       </section>
 
-      <Backup startOn={startOn} />
+      <Backup startOn={startOn}>
+        <Erase />
+      </Backup>
 
       <section className="ui-stackv" aria-labelledby="st-about">
         <h3 id="st-about">About</h3>
@@ -191,7 +204,7 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
           This app isn’t medical advice, and a clinician hasn’t reviewed its safety wording yet. Fonts: Bitter and
           National Park, under the SIL Open Font Licence.
         </p>
-        <Erase />
+        <p className="ui-quiet">Version {__APP_VERSION__}</p>
       </section>
     </>
   )

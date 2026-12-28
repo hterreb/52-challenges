@@ -17,7 +17,7 @@ interface Options {
 export function cardView({ runId = 'a', suit = 'body', title = 'Walk 20 minutes', corner = 3, cue = 'After lunch', pips = ['today', 'open', 'open', 'open', 'open', 'open', 'open'], doneToday = false, canCheckIn = true, opensAt }: Options = {}): CardView {
   const needed = 7
   const count = pips.filter((p) => p === 'done' || p === 'covered').length
-  const amount = { text: title, activeDays: needed } as const
+  const amount = { text: '20 minutes', activeDays: needed } as const
   return {
     runId,
     challenge: { id: `lib:${runId}`, source: 'library', suit, name: title, title, standard: amount, light: amount, checkType: 'tap', topics: [], food: false, workout: false, evening: false, boonCover: true },

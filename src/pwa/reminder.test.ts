@@ -90,6 +90,24 @@ describe('showReminder', () => {
     expect(showNotification.mock.calls[0]![1]).toMatchObject({ body: 'Your card is waiting.' })
   })
 
+  it('ends the subscription after the notification if reminders are off on this phone, and only then', async () => {
+    const { showNotification, registration } = setup()
+    const unsubscribe = vi.fn(async () => true)
+    Object.assign(registration, { pushManager: { getSubscription: async () => ({ unsubscribe }) } })
+    vi.mocked(engine.todayView).mockReturnValue(view('setup', []))
+    const reminders = { asked: true, showNames: false }
+    vi.mocked(loadDevice).mockResolvedValueOnce({ theme: 'system', reminders: { ...reminders, on: true } })
+    await showReminder(registration)
+    // Not when the setting cannot be read.
+    vi.mocked(loadDevice).mockRejectedValueOnce(new Error('no database'))
+    await showReminder(registration)
+    expect(unsubscribe).not.toHaveBeenCalled()
+    vi.mocked(loadDevice).mockResolvedValueOnce({ theme: 'system', reminders: { ...reminders, on: false } })
+    await showReminder(registration)
+    expect(unsubscribe).toHaveBeenCalledOnce()
+    expect(showNotification).toHaveBeenCalledTimes(3)
+  })
+
   it('sets the badge while today is open and clears it when done', async () => {
     const { badge, registration } = setup()
     vi.mocked(loadDevice).mockResolvedValue({ theme: 'system', reminders: { on: true, asked: true, showNames: false } })

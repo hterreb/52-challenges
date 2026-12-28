@@ -26,7 +26,13 @@ function specRows() {
             activeDays: Number(days),
             check: /\bCheck\b/.test(notes),
             food: /\bFood\b/.test(notes),
-            note: notes.replace(/\b(Check|Food)\b,?|\*\*\[D\d+\]\*\*/g, '').trim() || undefined,
+            note:
+              notes
+                .replace(/\b(Check|Food)\b,?|\*\*\[D\d+\]\*\*/g, '')
+                // Two notes of the table are for the makers. The card says the first one in words for the person.
+                .replace('Suggest eight weeks', 'Benefits show after eight weeks.')
+                .replace('One active day a week after week 1', '')
+                .trim() || undefined,
           }
         })
     })

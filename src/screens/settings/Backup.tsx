@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
-import { SECOND_RELEASE } from '../../config'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { addDays, localDate } from '../../domain/engine/dates'
 import type { AppState, Instant } from '../../domain/types'
 import { useNav } from '../../nav'
@@ -22,7 +21,7 @@ const REFUSALS: Record<BackupProblem, string> = {
 }
 const UNCHANGED = ' What’s on your phone hasn’t changed.'
 
-export const FILE_WARNING = 'Anyone who has a backup file can read it.'
+export const FILE_WARNING = 'Anyone who has the file can read it, journal entries too.'
 
 const day = (at: Instant) =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(at)
@@ -66,8 +65,8 @@ function summary(data: AppState) {
     count(data.runs.filter((r) => r.state !== 'finished'), 'card on the go or kept', 'cards on the go or kept'),
     count(data.checkIns, 'check-in'),
     count(data.own, 'card of your own', 'cards of your own'),
-    // The first release has neither (D43).
-    ...(SECOND_RELEASE ? [count(data.people, 'person', 'people'), count(data.outings, 'outing')] : []),
+    // Parts of a later release show only where the file holds some (D43).
+    ...[count(data.people, 'person', 'people'), count(data.outings, 'outing')].filter((line) => !line.startsWith('0 ')),
   ]
 }
 
@@ -167,7 +166,7 @@ export function LoadBackup() {
   )
 }
 
-export function Backup({ startOn }: { startOn?: string }) {
+export function Backup({ startOn, children }: { startOn?: string; children: ReactNode }) {
   const device = useDevice()
   const at = useNow()
   const [message, setMessage] = useState<string>()
@@ -191,19 +190,17 @@ export function Backup({ startOn }: { startOn?: string }) {
     <>
       <section className="ui-stackv" aria-labelledby="st-backup">
         <h3 id="st-backup">Backup</h3>
-        {kept !== undefined && (
-          <p>
-            {kept
-              ? 'Your phone protects your data from being cleared to free space.'
-              : 'Your phone doesn’t protect your data from being cleared, so a backup is your safety net.'}
-          </p>
-        )}
+        <p>Everything stays on this phone. A backup file brings it to a new one.</p>
         <p>{last ? `Last backup: ${day(last)}.` : 'No backup yet.'}</p>
         {old && <p className="ui-quiet">It’s been more than 30 days. A new one only takes a moment.</p>}
         <Button onClick={() => void save()}>Save a backup</Button>
         <p className="ui-quiet">{FILE_WARNING}</p>
         <p role="status">{message}</p>
         <LoadBackup />
+        {kept !== undefined && (
+          <p>{kept ? 'This phone protects the app’s data.' : 'This phone may clear the app’s data if it runs out of space.'}</p>
+        )}
+        {children}
       </section>
       {(install === 'iosSafari' || install === 'iosOther') && <MoveToApp safari={install === 'iosSafari'} />}
     </>

@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/cloudflare'
 import { addDays, isDate } from '../src/domain/engine/dates'
 import { MAX_QUIET_DAYS, MAX_REMINDER_TIMES, REMINDER_EXPIRY_MONTHS, type ReminderRequest } from '../src/net/contract'
 import { bearer, fail, hash, isObject, json, matches, randomId, readJson, type Env } from './http'
@@ -132,8 +133,12 @@ export async function sendDue(env: Env, now: number): Promise<void> {
     }),
   )
   // Never log the reason: it can hold the push address.
-  const errors = statuses.filter((s) => s.status === 'rejected').length
-  if (errors) console.error(`${errors} reminders could not be sent`)
+  const errors = statuses.filter((s) => s.status === 'rejected')
+  if (errors.length) {
+    console.error(`${errors.length} reminders could not be sent`)
+    // One report for the run is enough to find the fault. The message is dropped before it is sent.
+    Sentry.captureException(errors[0].reason)
+  }
 }
 
 /**

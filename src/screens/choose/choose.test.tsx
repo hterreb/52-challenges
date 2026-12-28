@@ -1,8 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Challenge } from '../../domain/types'
+import { engine } from '../../domain/engine'
 import { NavProvider, useNav } from '../../nav'
 import { App } from '../../App'
+import { library } from '../../domain/library'
 import { safetyChecks } from '../../domain/safety'
 import { countUsage } from '../../net/usage'
 import { dispatch, eraseEverything, loadState, observeCommands, saveDevice } from '../../store'
@@ -144,6 +146,60 @@ describe('a week of the plan', () => {
     await isPlanned({ challengeId: first }, '2027-01-11')
   })
 
+  it('fills in the time of a ready-made cue, and never overwrites a typed one', async () => {
+    await openWeek()
+    await tap('Amount and cue')
+    const time = () => screen.getByLabelText<HTMLInputElement>('Reminder time (optional)')
+    for (const [place, at] of [['Breakfast', '08:00'], ['Lunch', '13:00'], ['Work', '18:00'], ['Dinner', '19:30'], ['Something else', '']] as const) {
+      fireEvent.click(await screen.findByRole('radio', { name: place }))
+      expect(time().value).toBe(at)
+    }
+    fireEvent.change(time(), { target: { value: '07:15' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Lunch' }))
+    expect(time().value).toBe('07:15')
+    await tap('Put it in week 1')
+    await isPlanned({ cue: { text: 'After lunch', time: '07:15' } })
+    // Opened again, another cue still leaves it.
+    await tap('Amount and cue')
+    fireEvent.click(await screen.findByRole('radio', { name: 'Dinner' }))
+    expect(time().value).toBe('07:15')
+  })
+
+  it('asks for the bedtime with a time field', async () => {
+    await amountFor('lib:same-bedtime')
+    expect(screen.getByLabelText<HTMLInputElement>('What time is your bedtime?').type).toBe('time')
+  })
+
+  it('asks no “after what?” for an own “go without” card (D39)', async () => {
+    show(<OwnSheet />)
+    await screen.findByRole('radio', { name: 'Breakfast' })
+    fireEvent.click(screen.getByRole('radio', { name: 'Go without' }))
+    expect(screen.queryByRole('radio', { name: 'Breakfast' })).toBeNull()
+  })
+
+  it('goes back from “Write your own” to the cards for that week', async () => {
+    await openWeek()
+    await tap('Choose a card')
+    await tap('Write your own card')
+    await tap('Back')
+    await heading('Choose for week 1', 2)
+  })
+
+  it('offers to change a pause that covers next week', async () => {
+    await dispatch({ type: 'startPause', kind: 'holiday', from: MONDAY, backOn: '2027-01-11' })
+    render(<App />)
+    await tap('Change the pause')
+    await heading(/boon/i, 2)
+  })
+
+  it('says so when every card is hidden, and brings them back from there', async () => {
+    for (const { id } of library) await dispatch({ type: 'hideChallenge', challengeId: id })
+    show(<ChooseSheet />)
+    await screen.findByText('Every card is hidden. Bring some back below.')
+    await tap('Unhide Go for a walk')
+    await waitFor(() => expect(rows()).toEqual(['Go for a walk']))
+  })
+
   it('hides a card for good, and can undo it', async () => {
     const { challengeId } = await planned()
     await openWeek()
@@ -206,7 +262,7 @@ describe('planning a card', () => {
   it('offers no more than four days for an own workout (D30)', async () => {
     show(<OwnSheet />)
     fireEvent.change(await screen.findByLabelText('What will you do, or go without?'), { target: { value: 'Gym workout' } })
-    expect(await screen.findByText('A workout card has four active days at most.')).toBeTruthy()
+    expect(await screen.findByText('The other days are days off. Workouts: four at most.')).toBeTruthy()
     expect(screen.queryByRole('radio', { name: '5' })).toBeNull()
   })
 
@@ -259,14 +315,21 @@ describe('safety checks for a planned card (D24)', () => {
     await askFromToday()
     const before = location.href
     await tap('Yes, or I’m not sure')
-    await heading('Talk to a doctor first', 3)
+    await heading('Talk to a doctor first', 2)
     expect(screen.getByRole('link', { name: 'Call 999' }).getAttribute('href')).toBe('tel:999')
     expect(screen.getByText('Drinkline')).toBeTruthy()
     await waitFor(async () => expect((await loadState()).settings.hiddenChallenges).toEqual(['lib:alcohol']))
-    expect((await planned()).challengeId).not.toBe('lib:alcohol')
+    const instead = (await planned()).challengeId
+    expect(instead).not.toBe('lib:alcohol')
     expect(JSON.stringify(await loadState())).not.toMatch(/answer|symptom|not sure/i)
     expect(location.href).toBe(before)
     expect(log).not.toHaveBeenCalled()
+    // The week shows which card came instead, and lets the person choose another one.
+    await tap('Choose another card')
+    await heading('Week 1', 2)
+    const { title } = engine.allChallenges(await loadState()).find((c) => c.id === instead)!
+    expect(within(screen.getByRole('dialog')).getByRole('img', { name: new RegExp(title) })).toBeTruthy()
+    screen.getByRole('button', { name: 'Choose a card' })
   })
 
   it('uses general advice and no number for other countries', async () => {
@@ -282,7 +345,7 @@ describe('safety checks for a planned card (D24)', () => {
     await plan('lib:work-out')
     await askFromToday()
     await tap('Yes, or I’m not sure')
-    await heading('Speak to a doctor first', 3)
+    await heading('Speak to a doctor first', 2)
     await tap('Take this card')
     await isPlanned({ challengeId: 'lib:work-out', cleared: true })
     expect((await loadState()).settings.hiddenChallenges).toEqual([])

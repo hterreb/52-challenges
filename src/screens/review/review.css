@@ -1,16 +1,7 @@
-.rv-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
 .rv-result {
   display: flex;
   gap: var(--space-3);
   align-items: center;
-}
-.rv-result > div {
-  display: grid;
-  gap: var(--space-3);
 }
 .rv-result p {
   margin: 0;
@@ -21,12 +12,9 @@
   flex: none;
 }
 .rv-badges {
-  display: grid;
-  gap: var(--space-2);
-}
-.rv-badge-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
 .rv-summary {

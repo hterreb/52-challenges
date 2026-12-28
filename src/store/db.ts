@@ -49,18 +49,24 @@ export async function writeChanges(changes: Change[]): Promise<void> {
   }
 }
 
-/** The live records, as the last command left them. */
-export async function loadRecords(): Promise<AppState> {
-  const state = await loadStored()
+const liveRecords = (stored: AppState): AppState => {
+  const state = { ...stored }
   for (const name of TABLES) {
-    if (name !== 'settings') (state[name] as Synced[]) = state[name].filter((record) => !record.deleted)
+    if (name !== 'settings') (state[name] as Synced[]) = stored[name].filter((record) => !record.deleted)
   }
   return state
 }
 
 /** The live records, with what time has done to the plan since the last command. */
+export const currentState = (stored: AppState): AppState => engine.catchUp(liveRecords(stored), now())
+
+/** The live records, as the last command left them. */
+export async function loadRecords(): Promise<AppState> {
+  return liveRecords(await loadStored())
+}
+
 export async function loadState(): Promise<AppState> {
-  return engine.catchUp(await loadRecords(), now())
+  return currentState(await loadStored())
 }
 
 export async function loadDevice(): Promise<DeviceSettings> {

@@ -1,29 +1,19 @@
 /** One week of the plan: swap, choose, move or hide its card (D23). */
-import { useCallback, useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { engine } from '../../domain/engine'
-import type { CardView, Command, LocalDate, PlannedCard, Refusal } from '../../domain/types'
+import type { CardView, Challenge, Command, LocalDate, PlannedCard, Refusal, Restore } from '../../domain/types'
 import { useNav } from '../../nav'
 import { countSwap } from '../../net'
-import { dispatch } from '../../store'
-import { Button, CardStrip, Notice, Sheet } from '../../ui'
+import { dispatch, now } from '../../store'
+import { Button, Card, Notice, Sheet } from '../../ui'
 import { AmountStep } from './Amount'
 import { Library } from './Library'
 import { OwnForm } from './OwnForm'
 import type { CueDraft } from './CuePicker'
 import { preview } from './preview'
 import { Rows } from './rows'
-import { longDate, Refused, shortDate } from './text'
+import { longDate, Refused, shortDate, Step } from './text'
 import { usePlan, type Plan } from './usePlan'
-
-/** A new step is read out from its top. */
-export function Step({ children }: { children: ReactNode }) {
-  const focus = useCallback((el: HTMLDivElement | null) => el?.focus(), [])
-  return (
-    <div className="ch-step" ref={focus} tabIndex={-1}>
-      {children}
-    </div>
-  )
-}
 
 export const putLine = (title: string, week: number, needsCheck: boolean) =>
   `${title} is in week ${week}.${needsCheck ? ' There’s a short safety check before its Monday.' : ''}`
@@ -64,7 +54,11 @@ export function WeekSheet({ week }: { week: LocalDate }) {
           </>
         )}
         {view.name === 'own' && (
-          <OwnForm country={plan.state.settings.country} onSaved={(id, cue) => setView({ name: 'amount', id, cue })} />
+          <OwnForm
+            country={plan.state.settings.country}
+            onBack={() => setView({ name: 'library' })}
+            onSaved={(id, cue) => setView({ name: 'amount', id, cue })}
+          />
         )}
         {view.name === 'amount' && picked && (
           <AmountStep
@@ -84,29 +78,26 @@ export function WeekSheet({ week }: { week: LocalDate }) {
   )
 }
 
+type Hidden = { challenge: Challenge; restore: Restore }
+
 function Overview({ plan, week, planned, onView }: { plan: Plan; week: LocalDate; planned?: PlannedCard; onView: (view: View) => void }) {
   const { close, open } = useNav()
-  const [hidden, setHidden] = useState<PlannedCard>()
+  const [hidden, setHidden] = useState<Hidden>()
   const [problem, setProblem] = useState<Refusal | 'notSaved'>()
   const [busy, setBusy] = useState(false)
   // A card in its first week runs already, and can still be swapped (D23).
   const running = !planned && week === plan.thisMonday ? plan.today.cards.find((c) => c.canSwap) : undefined
   const canChange = planned ? planned.canChange : week > plan.thisMonday
-  const card: CardView | undefined = planned ? preview(planned.challenge, planned.amount) : running
+  const card: CardView | undefined = planned ? preview(planned.challenge, planned.amount, planned.cue) : running
   const ask = plan.today.askSafety.find((a) => a.startsOn === week)
 
-  const send = async (...commands: Command[]) => {
+  const send = async (command: Command) => {
     setBusy(true)
     setProblem(undefined)
     try {
-      for (const command of commands) {
-        const result = await dispatch(command)
-        if (!result.ok) {
-          setProblem(result.reason)
-          return false
-        }
-      }
-      return true
+      const result = await dispatch(command)
+      if (!result.ok) setProblem(result.reason)
+      return result.ok
     } catch {
       setProblem('notSaved')
       return false
@@ -121,15 +112,13 @@ function Overview({ plan, week, planned, onView }: { plan: Plan; week: LocalDate
     void countSwap(card!.challenge.id).catch(() => {})
   }
   const hide = async () => {
-    if (await send({ type: 'hideChallenge', challengeId: planned!.challenge.id })) setHidden(planned)
+    // What the plan is now, for “Undo”.
+    const { plan: weeks, saved } = engine.catchUp(plan.state, now())
+    const { challenge } = planned!
+    if (await send({ type: 'hideChallenge', challengeId: challenge.id })) setHidden({ challenge, restore: { plan: weeks, saved } })
   }
-  const undo = async ({ challenge, level, amount, cue, detail }: PlannedCard) => {
-    const { text, target, unit } = amount
-    const done = await send(
-      { type: 'unhideChallenge', challengeId: challenge.id },
-      { type: 'planCard', week, challengeId: challenge.id, level, ...(level === 'own' && { ownAmount: { text, target, unit } }), cue, detail },
-    )
-    if (done) setHidden(undefined)
+  const undo = async ({ challenge, restore }: Hidden) => {
+    if (await send({ type: 'unhideChallenge', challengeId: challenge.id, restore })) setHidden(undefined)
   }
 
   return (
@@ -148,10 +137,7 @@ function Overview({ plan, week, planned, onView }: { plan: Plan; week: LocalDate
         </Notice>
       )}
       {card ? (
-        <div className="ch-preview">
-          <CardStrip card={card} />
-          <p>{card.amount.text}</p>
-        </div>
+        <Card card={card} compact />
       ) : (
         <p>{canChange ? 'No card in this week yet.' : 'This week has started, so its card stays.'}</p>
       )}

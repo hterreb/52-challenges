@@ -1,7 +1,7 @@
 /** The reminder notification: what it says, showing it, and what a tap on it does. No React: the service worker uses it. */
 import { APP_NAME } from '../config'
 import { engine } from '../domain/engine'
-import type { CardView, TodayView } from '../domain/types'
+import type { CardView, DeviceSettings, TodayView } from '../domain/types'
 import { loadDevice, loadState } from '../store/db'
 import { setIconBadge } from './badge'
 
@@ -26,19 +26,22 @@ export function reminderText(today: TodayView | undefined, showNames: boolean): 
   return 'Your card is waiting.'
 }
 
-/** iPhone needs a visible notification for every push, so this shows one whatever happens. */
+/**
+ * iPhone needs a visible notification for every push, so this shows one whatever happens. If reminders are off here,
+ * because the data was erased or replaced, it is the last one: the server drops an address that has ended.
+ */
 export async function showReminder(registration: ServiceWorkerRegistration): Promise<void> {
   let today: TodayView | undefined
-  let showNames = false
+  let reminders: DeviceSettings['reminders'] | undefined
   try {
     today = engine.todayView(await loadState(), new Date())
-    showNames = (await loadDevice()).reminders.showNames
+    reminders = (await loadDevice()).reminders
   } catch {
     // Show the general text.
   }
   // `renotify` is not in the TypeScript types. It lets a new reminder be noticed although it replaces the old one.
   const options = {
-    body: reminderText(today, showNames),
+    body: reminderText(today, !!reminders?.showNames),
     tag: 'reminder',
     renotify: true,
     icon: '/pwa-192x192.png',
@@ -46,6 +49,7 @@ export async function showReminder(registration: ServiceWorkerRegistration): Pro
   }
   await registration.showNotification(APP_NAME, options)
   if (today) await setIconBadge(isTodayOpen(today))
+  if (reminders && !reminders.on) await (await registration.pushManager.getSubscription())?.unsubscribe()
 }
 
 const OPEN_TODAY = 'OPEN_TODAY'
@@ -64,7 +68,7 @@ export async function openApp(clients: {
 }
 
 /** The page’s side of a tap on a reminder. Returns a function that stops listening. */
-export function onReminderTap(showToday: () => void): () => void {
+export function onReminderTap(showToday: () => unknown): () => void {
   const worker = navigator.serviceWorker
   if (!worker) return () => {}
   const listen = (event: MessageEvent) => {

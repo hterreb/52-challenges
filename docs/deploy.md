@@ -26,6 +26,18 @@ For local development, copy `.dev.vars.example` to `.dev.vars`, fill it in, and 
 
 Steps 1 to 6 were done on 28 December 2026. For an update, repeat step 6. If there is a new file in `worker/migrations`, do step 5 first.
 
+## Error reports
+
+Errors go to Sentry, organisation `ainabler`, project `52-chaser` (EU region). Three values control this. Without them, the app works and reports nothing.
+
+| Name | Where | Secret | Effect |
+| --- | --- | --- | --- |
+| `SENTRY_DSN` | `vars` in `wrangler.jsonc` | No | The server reports its own faults, and passes on those of the app |
+| `VITE_SENTRY_DSN` | Environment of `npm run build` | No | The settings show “Send error reports”. Use the same value as `SENTRY_DSN` |
+| `SENTRY_AUTH_TOKEN` | Environment of `npm run build` | Yes | Source maps are uploaded, so reports name the right place in the code |
+
+In the Sentry project, turn on “Prevent Storing of IP Addresses” (Settings, Security & Privacy).
+
 ## Private sync
 
 Sync is off: `SYNC_ENABLED` is `"false"` in `wrangler.jsonc`. Do not set it to `"true"` before a legal review (D14).
@@ -37,6 +49,7 @@ Sync is off: `SYNC_ENABLED` is `"false"` in `wrangler.jsonc`. Do not set it to `
 | Reminders | Push address, times, time zone, next send time, hash of the secret | When the person turns reminders off, or the push service says the address is gone (404 or 410) |
 | Sync | Sync ID, hash of the token, encrypted blob, version, time of last use | When the person deletes it, or after 12 months without a read or a write |
 | Usage counts | One number for each day (UTC) and counter | Not deleted. It holds no personal data |
+| Error reports (kept by Sentry, not by our server) | Kind of error, place in the code, app version, browser, and for the server the method and API area. No message, ID, card, text, name or IP address | By Sentry after its retention time |
 
 D1 keeps its own restore history (Time Travel) for up to 30 days. Deleted rows stay in it for that time.
 

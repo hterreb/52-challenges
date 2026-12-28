@@ -1,12 +1,14 @@
-import type { Amount, CardView, Challenge } from '../../domain/types'
+import { amountText } from '../../domain/engine/views'
+import type { Amount, CardView, Challenge, Cue } from '../../domain/types'
 
 /** A card that has not started, drawn like a real one. */
-export function preview(challenge: Challenge, amount: Amount): CardView {
+export function preview(challenge: Challenge, amount: Amount, cue?: Cue): CardView {
   return {
     runId: challenge.id,
     challenge,
     level: 'standard',
     amount,
+    cue,
     corner: 1,
     goodWeeks: 0,
     stage: 'new',
@@ -28,6 +30,6 @@ export function preview(challenge: Challenge, amount: Amount): CardView {
     lightCostsBoon: false,
     waitsForSafety: false,
     journal: [],
-    label: `${challenge.title}. ${amount.activeDays} ${amount.activeDays === 1 ? 'day' : 'days'} a week.`,
+    label: `${challenge.title}. ${amountText(amount)}.`,
   }
 }

@@ -4,14 +4,14 @@ import type { BadgeKind, Challenge, LocalDate, PlannedCard, WeekResult, YearDeta
 import { useNav } from '../../nav'
 import { useYear } from '../../store'
 import { Button, ChipGroup, Notice, Screen, SUIT_NAMES, SuitIcon, WeekChip, WeekPips, YearGrid } from '../../ui'
-import { daysText } from '../choose/Amount'
+import { amountText } from '../cards/text'
 import { Rows } from '../choose/rows'
-import { longDate as weekDate, shortDate } from '../choose/text'
+import { longDate as weekDate, shortDate, weekRange } from '../choose/text'
 import { usePlan, type Plan } from '../choose/usePlan'
 import { BADGES } from './badges'
 import './year.css'
 
-const STATE_WORDS = { full: 'Full week', covered: 'Week covered', short: 'Short week', empty: 'Empty', paused: 'Paused', review: 'To look back on', now: 'This week', open: 'To come' }
+const STATE_WORDS = { full: 'Full week', covered: 'Week covered', short: 'Short week', empty: 'Empty', paused: 'Paused', review: 'To look back on', now: 'This week', open: 'Coming' }
 const RESULT_WORDS: Record<WeekResult, string> = { full: 'Full week', covered: 'Week covered', short: 'Short week', empty: 'Nothing checked in', paused: 'Paused' }
 /** How many coming cards are listed. The others are a tap away in the year. */
 const SHOWN = 3
@@ -19,12 +19,6 @@ const SHOWN = 3
 const longDate = (date: LocalDate) => {
   const [y, m, d] = date.split('-').map(Number)
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(y!, m! - 1, d))
-}
-
-/** '5–11 April', or '29 March – 4 April' */
-function range(from: LocalDate) {
-  const to = addDays(from, 6)
-  return from.slice(5, 7) === to.slice(5, 7) ? `${Number(from.slice(8))}–${shortDate(to)}` : `${shortDate(from)} – ${shortDate(to)}`
 }
 
 interface WeekProps {
@@ -61,9 +55,7 @@ function WeekDetail({ index, monday, state, detail, planned, plan }: WeekProps) 
         <div className="yr-row">
           <SuitIcon suit={planned.challenge.suit} label={SUIT_NAMES[planned.challenge.suit]} />
           <b>{planned.challenge.title}</b>
-          <span className="yr-sub">
-            {planned.amount.text}, {daysText(planned.amount)}
-          </span>
+          <span className="yr-sub">{amountText(planned.amount)}</span>
         </div>
       )}
       {planned?.paused && <p>Your pause covers this week, so this card moves on.</p>}
@@ -113,13 +105,14 @@ export function YearScreen() {
   /** One sentence for a cell of the grid. */
   const cellText = (i: number) => {
     const { state, suit } = view.cells[i]!
-    const from = view.details[i]?.from
-    const card = plan.coming.find((w) => w.week === mondayOf(i))
+    const monday = mondayOf(i)
+    const ran = view.details[i]?.cards.map((card) => card.title) ?? []
+    const card = plan.coming.find((w) => w.week === monday)
     return [
       `Week ${i + 1}: ${STATE_WORDS[state]}`,
+      ...(ran.length ? ran : [card?.challenge.title]),
       suit && SUIT_NAMES[suit],
-      state === 'open' && card?.challenge.title,
-      from && `from ${longDate(from)}`,
+      `${shortDate(monday)} to ${longDate(addDays(monday, 6))}`,
     ]
       .filter(Boolean)
       .join(', ')
@@ -148,7 +141,7 @@ export function YearScreen() {
         <p aria-live="polite">
           <b>Week {index + 1}</b>
           <span className="ui-quiet">
-            {monday > plan.thisMonday ? `from ${weekDate(monday)}` : `${range(monday)}${monday === plan.thisMonday ? ' · this week' : ''}`}
+            {monday > plan.thisMonday ? `from ${weekDate(monday)}` : `${weekRange(monday)}${monday === plan.thisMonday ? ' · this week' : ''}`}
           </span>
         </p>
         <button type="button" className="ui-close" aria-label="Week after" disabled={index === 51} onClick={() => setSelected(index + 1)}>
@@ -176,6 +169,11 @@ export function YearScreen() {
           Saved for later ({current.saved.length})
         </Button>
       )}
+
+      {/* Above the lists, which grow every week. */}
+      <Button variant="outline" onClick={() => open('settings')}>
+        Settings
+      </Button>
 
       <section className="ui-stackv" aria-labelledby="yr-cards">
         <h2 id="yr-cards">Your challenges</h2>
@@ -226,9 +224,6 @@ export function YearScreen() {
           </>
         )}
       </section>
-      <Button variant="outline" onClick={() => open('settings')}>
-        Settings
-      </Button>
     </Screen>
   )
 }

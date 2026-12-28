@@ -66,7 +66,7 @@ export interface Challenge {
   note?: string
   /** Counts for the day the person wakes up: the evening rule skips it (D38). */
   morning?: true
-  /** Active days a week after the first good week, without a question (D40). */
+  /** Active days a week from the second week on, without a question (D40). */
   thenDays?: DayCount
   /** The review says once that benefits showed at eight weeks. */
   eightWeeks?: true
@@ -296,6 +296,8 @@ export interface DeviceSettings {
     problem?: 'notSetUp' | 'unreachable'
   }
   usageConsent?: boolean
+  /** “Send error reports” (D56). */
+  errorReports?: boolean
   /** Counts not yet sent, and the once-only counters this phone has counted (D13). */
   usage?: { queue: Record<string, number>; once: string[] }
   sync?: {
@@ -316,6 +318,9 @@ export interface DeviceSettings {
 
 /* ---------- Commands ---------- */
 
+/** The plan as it was before a card was hidden. */
+export type Restore = Pick<AppState, 'plan' | 'saved'>
+
 export type Command =
   /** Plans all 52 weeks at once (D23). `seed` is for tests: without it, the time of set-up is the seed. */
   | { type: 'completeSetup'; hiddenTopics: Topic[]; country: string; seed?: number }
@@ -332,7 +337,8 @@ export type Command =
   /** A kept habit from `TodayView.bringBack` gets its card back next Monday (D34). */
   | { type: 'bringBack'; runId: string }
   | { type: 'hideChallenge'; challengeId: string }
-  | { type: 'unhideChallenge'; challengeId: string }
+  /** With `restore`, for “Undo” right after hiding: the coming weeks and the saved cards are as they were again. */
+  | { type: 'unhideChallenge'; challengeId: string; restore?: Restore }
   | { type: 'saveOwn'; challenge: Omit<Challenge, 'id' | 'source'>; id?: string }
   | { type: 'deleteOwn'; id: string }
   | { type: 'checkIn'; runId: string; date: LocalDate; rest?: boolean; value?: number; text?: string; person?: string }
@@ -583,7 +589,7 @@ export interface TodayView {
 export interface YearCell {
   /** 'review': over, with check-ins, and not answered yet. 'open': still to come. */
   state: WeekResult | 'review' | 'now' | 'open'
-  /** Suit of that week's newest card. */
+  /** Suit of that week's newest card, or else of the planned one. */
   suit?: Suit
 }
 

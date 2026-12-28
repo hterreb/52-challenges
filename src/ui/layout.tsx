@@ -53,8 +53,12 @@ export function BottomBar({ current, onSelect }: { current: Tab; onSelect: (tab:
   )
 }
 
+/** True while an open sheet shows text that somebody typed. Closing it could lose that. */
+export const sheetHoldsText = () =>
+  [...document.querySelectorAll<HTMLInputElement>('.ui-sheet [data-typed]')].some((field) => field.value.trim() !== '')
+
 /** A full-screen dialog that is open for as long as it is mounted. */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, right, onClose, children }: { title: string; right?: ReactNode; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   useEffect(() => {
@@ -63,7 +67,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     // jsdom has no showModal.
     if (dialog.showModal) dialog.showModal()
     else dialog.setAttribute('open', '')
-    dialog.querySelector('button')!.focus()
+    dialog.querySelector<HTMLElement>('.ui-close')!.focus()
     return () => {
       if (dialog.close) dialog.close()
       if (before instanceof HTMLElement) before.focus()
@@ -74,6 +78,10 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       ref={ref}
       className="ui-sheet"
       aria-labelledby={id}
+      onInput={(e) => {
+        const field = e.target as HTMLElement
+        if (field.matches('textarea, input:not([type="radio"], [type="checkbox"])')) field.dataset.typed = ''
+      }}
       onKeyDown={(e) => {
         if (e.key !== 'Escape') return
         e.preventDefault()
@@ -89,6 +97,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     >
       <header className="ui-bar">
         <h2 id={id}>{title}</h2>
+        {right}
         <button type="button" className="ui-close" onClick={onClose}>
           Close
         </button>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
@@ -93,12 +93,12 @@ it('erasing leaves nothing behind: stored records, screen memory, push, badge an
 
 it('says next to saving that anyone with the file can read it', async () => {
   await openSettings()
-  screen.getByText('Anyone who has a backup file can read it.')
+  screen.getByText('Anyone who has the file can read it, journal entries too.')
 })
 
 it.each([
-  [true, /^Your phone protects your data/],
-  [false, /^Your phone doesn’t protect your data/],
+  [true, /^This phone protects the app’s data/],
+  [false, /^This phone may clear the app’s data/],
 ])('says whether the phone protects the data (%s)', async (persisted, sentence) => {
   const persist = vi.fn(async () => false)
   Object.defineProperty(navigator, 'storage', { configurable: true, value: { persisted: async () => persisted, persist } })
@@ -114,7 +114,7 @@ it('asks for protection in the installed app', async () => {
   Object.defineProperty(navigator, 'storage', { configurable: true, value: { persisted: async () => false, persist } })
   Object.assign(navigator, { standalone: true })
   await openSettings()
-  await screen.findByText(/^Your phone protects your data/)
+  await screen.findByText(/^This phone protects the app’s data/)
   expect(persist).toHaveBeenCalled()
   delete (navigator as { storage?: unknown }).storage
   delete (navigator as { standalone?: unknown }).standalone
@@ -148,6 +148,27 @@ it('a tap on a reminder shows Today, even from another tab with a sheet open', a
   delete (navigator as { serviceWorker?: unknown }).serviceWorker
 })
 
+it('a tap on a reminder closes no sheet that holds typed text', async () => {
+  const worker = Object.assign(new EventTarget(), { getRegistration: async () => undefined })
+  Object.assign(navigator, { serviceWorker: worker })
+  render(<App />)
+  await click('Cards')
+  await click(/Write your own/)
+  const field = await screen.findByLabelText<HTMLInputElement>('What will you do, or go without?')
+  const tapped = () => act(async () => {
+    worker.dispatchEvent(new MessageEvent('message', { data: { type: 'OPEN_TODAY' } }))
+    await new Promise((done) => setTimeout(done, 50))
+  })
+  await userEvent.type(field, 'Sketch')
+  await tapped()
+  expect(field.isConnected).toBe(true)
+  expect(field.value).toBe('Sketch')
+  await userEvent.clear(field)
+  await tapped()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  delete (navigator as { serviceWorker?: unknown }).serviceWorker
+})
+
 it('keeps the browser bar in the colour of a forced theme', async () => {
   document.head.insertAdjacentHTML(
     'beforeend',
@@ -178,9 +199,9 @@ it('shows what a file holds before anything is replaced', async () => {
 
   await load(text)
   const notice = await screen.findByRole('region', { name: 'Replace what’s on this phone?' })
-  expect(notice.textContent).toContain('0 check-ins')
-  // People and outings wait for the second release (D43), so the list does not name them.
-  expect(notice.textContent).not.toMatch(/person|people|outing/)
+  expect(notice.textContent).toContain('1 person')
+  // What the file holds none of, from a later release, is not named (D43).
+  expect(notice.textContent).not.toContain('outing')
   expect((await loadState()).people).toHaveLength(2)
 
   await click('Replace with this backup')

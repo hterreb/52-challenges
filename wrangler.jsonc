@@ -22,7 +22,8 @@
   // Per client address and API area.
   "ratelimits": [{ "name": "RATE_LIMIT", "namespace_id": "5201", "simple": { "limit": 60, "period": 60 } }],
   // Sync stays off until the legal review (D14). Push keys are secrets, never set here.
-  "vars": { "SYNC_ENABLED": "false" },
+  // SENTRY_DSN is public, not a secret: the same value as VITE_SENTRY_DSN. Empty = no error reports.
+  "vars": { "SYNC_ENABLED": "false", "SENTRY_DSN": "" },
   // Request logs would hold IP addresses.
   "observability": { "enabled": false },
   // Every minute: a reminder can be set to any HH:MM.

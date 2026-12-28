@@ -33,7 +33,7 @@ it('reaches the first card on the third screen, with the choices saved', async (
   await tap('Use this plan')
   // On a Monday the first card starts at once.
   await title('Monday')
-  expect(screen.queryByRole('dialog')).toBeNull()
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
   const { settings, runs, plan } = await loadState()
   expect(runs).toHaveLength(1)
@@ -131,6 +131,14 @@ it('loads a backup on a new phone, instead of the rest of set-up', async () => {
   await tap('Replace with this backup')
   await title('Monday')
   expect((await loadState()).settings.hiddenTopics).toEqual(['money'])
+})
+
+it('offers the backup on the first screen of the installed app (D42)', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('standalone'), addEventListener() {}, removeEventListener() {} }))
+  render(<App />)
+  await title('Are you 18 or over?')
+  await screen.findByRole('button', { name: 'Load a backup' })
+  vi.unstubAllGlobals()
 })
 
 it('can only swap the first week when set up on its Monday (D23)', async () => {
