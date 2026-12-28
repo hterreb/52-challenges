@@ -102,12 +102,15 @@ export function read(state: AppState, library: Challenge[], now: Date) {
 
   /* ---------- Weeks ---------- */
 
-  const rowId = (runId: string, date: LocalDate) => `${mondayOf(date)}:${runId}`
   const covers = boons.filter((b) => b.kind === 'cover')
   const checkInOn = new Map(checkIns.map((c) => [`${c.runId}:${c.date}`, c]))
   const coverOn = new Set(covers.map((b) => `${b.runId}:${b.date}`))
-  /** Weeks with a check-in or a cover, by row ID. */
-  const used = new Set([...checkIns, ...covers].map((r) => rowId(r.runId!, r.date)))
+  /** The weeks of each run with a check-in or a cover, up to now. */
+  const usedWeeks = new Map<string, Set<LocalDate>>()
+  for (const { runId, date } of [...checkIns, ...covers]) {
+    const weekId = mondayOf(date)
+    if (weekId <= thisWeek) usedWeeks.set(runId!, (usedWeeks.get(runId!) ?? new Set()).add(weekId))
+  }
 
   const progress = (row: RunWeek): Progress => {
     const days = weekDays(row.weekId).map((date): Filled | undefined => {
@@ -142,18 +145,19 @@ export function read(state: AppState, library: Challenge[], now: Date) {
    * Every card in every week, oldest week first. A card carries on unchanged each Monday, so a missing record is worked
    * out here. The week in which a card ended counts only if it was used or written down.
    */
-  const rows: RunWeek[] = runs
-    .flatMap((run) => {
-      const found = [...recorded.values()].filter((rw) => rw.runId === run.id)
-      const { level } = run
-      const amount = amountFor(challengeOf(run.challengeId)!, run)
-      for (let weekId = run.startedOn; weekId <= thisWeek; weekId = addDays(weekId, WEEK_DAYS)) {
-        const id = rowId(run.id, weekId)
-        const lived = run.endedOn === undefined || addDays(weekId, WEEK_DAYS) <= run.endedOn
-        if (!recorded.has(id) && (lived || used.has(id))) found.push({ id, weekId, runId: run.id, level, amount, updatedAt: 0 })
-      }
-      return found
-    })
+  const worked = (run: Run): RunWeek[] => {
+    const { id: runId, level, endedOn } = run
+    const amount = amountFor(challengeOf(run.challengeId)!, run)
+    const weekIds = new Set(usedWeeks.get(runId))
+    for (let id = run.startedOn; id <= thisWeek && (!endedOn || addDays(id, WEEK_DAYS) <= endedOn); id = addDays(id, WEEK_DAYS)) {
+      weekIds.add(id)
+    }
+    return [...weekIds].map((weekId) => ({ id: `${weekId}:${runId}`, weekId, runId, level, amount, updatedAt: 0 }))
+  }
+  const rows: RunWeek[] = [
+    ...[...recorded.values()].filter((rw) => runById.has(rw.runId)),
+    ...runs.flatMap(worked).filter((rw) => !recorded.has(rw.id)),
+  ]
     // A good week stays good. Anything else follows the check-ins, which another phone can bring in later.
     .map((rw) => (closed.has(rw.weekId) && !isGood(rw.result) ? { ...rw, result: resultOf(rw) } : rw))
     .sort((a, b) => a.weekId.localeCompare(b.weekId) || byNewest(runOf(a), runOf(b)))
@@ -163,8 +167,9 @@ export function read(state: AppState, library: Challenge[], now: Date) {
 
   const openRows = (runId: string) => rows.filter((rw) => rw.runId === runId && !closed.has(rw.weekId))
 
+  const rowById = new Map(rows.map((rw) => [rw.id, rw]))
   /** The card's row in the week that holds this day. */
-  const rowOn = (runId: string, date: LocalDate) => rows.find((rw) => rw.id === rowId(runId, date))
+  const rowOn = (runId: string, date: LocalDate) => rowById.get(`${mondayOf(date)}:${runId}`)
 
   /** A day can be changed until the review of its week is answered (D47). */
   const isOpen = (row: RunWeek, date: LocalDate) => {
@@ -190,13 +195,14 @@ export function read(state: AppState, library: Challenge[], now: Date) {
   const goodWeeks = (runId: string, among = closedRows) =>
     among.filter((rw) => rw.runId === runId && isGood(rw.result)).length
 
-  /** A check-in on the day after a missed one, pauses aside. A covered day was missed too. */
+  /** A check-in on the day after a missed one, pauses aside. Missed: still empty when the review is answered (D52). */
   const isComeback = (row: RunWeek) =>
     weekDays(row.weekId).some((date) => {
       if (!checkInOn.has(`${row.runId}:${date}`)) return false
       let before = addDays(date, -1)
       for (let pause = pauseOn(before); pause; pause = pauseOn(before)) before = addDays(pause.from, -1)
-      return rowOn(row.runId, before) !== undefined && !checkInOn.has(`${row.runId}:${before}`)
+      const rowBefore = rowOn(row.runId, before)
+      return rowBefore !== undefined && !progress(rowBefore).days[daysBetween(rowBefore.weekId, before)]
     })
 
   /** Badges that are earned but not held. `closing`: rows with a result that the review is about to close. */

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { localDate } from '../domain/engine/dates'
 import { NavProvider, useNav } from '../nav'
 import { dispatch, eraseEverything, loadDevice, loadState, now, saveDevice } from '../store'
+import { setClock } from '../test/clock'
 import { startNet, useAskForReminders } from '.'
 
 vi.mock('../pwa', async (original) => ({
@@ -14,18 +15,20 @@ vi.mock('../pwa', async (original) => ({
 const fetched = vi.fn(async () => new Response('<!doctype html>', { status: 200 }))
 let stop: (() => void) | undefined
 beforeEach(async () => {
+  setClock()
   await eraseEverything()
   fetched.mockClear()
   vi.stubGlobal('fetch', fetched)
 })
 afterEach(() => {
   stop?.()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 100))
 const use = async () => {
-  await dispatch({ type: 'completeSetup', hiddenTopics: [], startOn: localDate(now()), country: 'GB' })
+  await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
   await dispatch({ type: 'takeCard', challengeId: 'lib:walk', level: 'standard', cue: { text: 'x', time: '08:00' } })
   await dispatch({ type: 'checkIn', runId: (await loadState()).runs[0].id, date: localDate(now()) })
 }
@@ -43,7 +46,7 @@ describe('startNet', () => {
   it('counts saved commands once the person agrees, and copes with a site that has no server', async () => {
     await saveDevice({ usageConsent: true })
     stop = startNet()
-    await dispatch({ type: 'completeSetup', hiddenTopics: [], startOn: localDate(now()), country: 'GB' })
+    await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
     await dispatch({ type: 'hideChallenge', challengeId: 'lib:walk' })
     await waitFor(async () => expect((await loadDevice()).usage?.queue).toEqual({ 'hidden:lib:walk': 1 }))
     expect(fetched).not.toHaveBeenCalled()

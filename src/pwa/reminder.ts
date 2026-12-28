@@ -5,12 +5,12 @@ import type { CardView, TodayView } from '../domain/types'
 import { loadDevice, loadState } from '../store/db'
 import { setIconBadge } from './badge'
 
-const openCards = (today: TodayView): CardView[] =>
-  today.mode === 'running' ? today.cards.filter((card) => !card.doneToday && card.count < card.needed) : []
+/** A card that waits for the evening counts too: it can still be checked in today. */
+const openCards = (today: TodayView): CardView[] => today.cards.filter((card) => card.canCheckIn || card.opensAt)
 
 /** True while something can still be done today. A waiting weekly review counts. */
 export function isTodayOpen(today: TodayView): boolean {
-  return today.mode === 'review' || openCards(today).length > 0
+  return today.mode !== 'paused' && (today.review !== undefined || openCards(today).length > 0)
 }
 
 /** Lock-screen text. It names a challenge only if the person turned that on. `today` is missing if reading failed. */

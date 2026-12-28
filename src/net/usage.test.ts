@@ -20,25 +20,31 @@ const hidden = (state: AppState, ...hiddenChallenges: string[]): AppState => ({
 })
 
 describe('countUsage', () => {
-  it('counts the first week once it is reviewed, and the second week', () => {
+  it('counts the first week once it is reviewed, and the second week with its first check-in', () => {
     const sim = new Sim()
     const run = sim.take('walk')
     for (let n = 1; n <= 7; n++) {
       expect(counted(sim, () => sim.check(run, n))).toEqual({})
     }
     sim.day(8)
-    expect(counted(sim, () => sim.review())).toEqual({ 'week1.done': 1, 'week1.good': 1, 'week2.started': 1 })
+    expect(counted(sim, () => sim.review())).toEqual({ 'week1.done': 1, 'week1.good': 1 })
+    expect(counted(sim, () => sim.check(run, 9))).toEqual({ 'week2.started': 1 })
+    expect(counted(sim, () => sim.check(run, 10))).toEqual({})
+  })
+
+  it('counts the second week with a late review if it has a check-in by then', () => {
+    const sim = new Sim()
+    const run = sim.take('walk')
+    sim.live(run)
+    expect(counted(sim, () => sim.check(run, 9))).toEqual({})
+    expect(counted(sim, () => sim.review())).toMatchObject({ 'week1.done': 1, 'week2.started': 1 })
   })
 
   it('does not call a short week good, and counts its open misses', () => {
     const sim = new Sim()
-    sim.take('walk')
+    sim.check(sim.take('walk'), 1, 3)
     sim.day(8)
-    const counts = counted(sim, () => sim.review())
-    expect(counts['week1.good']).toBeUndefined()
-    expect(counts['week1.done']).toBe(1)
-    expect(counts['miss.open']).toBeGreaterThan(0)
-    expect(counts['miss.open.next']).toBeUndefined()
+    expect(counted(sim, () => sim.review())).toEqual({ 'week1.done': 1, 'miss.open': 4, 'miss.open.next': 1 })
   })
 
   it('counts becoming steady once', () => {

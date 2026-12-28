@@ -8,7 +8,7 @@ vi.mock('../store/db', () => ({ loadState: vi.fn(), loadDevice: vi.fn() }))
 vi.mock('../domain/engine', () => ({ engine: { todayView: vi.fn() } }))
 
 const card = (title: string, patch: Partial<CardView> = {}) =>
-  ({ challenge: { title }, doneToday: false, count: 1, needed: 4, ...patch }) as CardView
+  ({ challenge: { title }, canCheckIn: true, ...patch }) as CardView
 const view = (mode: TodayView['mode'], cards: CardView[] = []) => ({ mode, cards }) as TodayView
 
 afterEach(() => {
@@ -17,7 +17,7 @@ afterEach(() => {
 })
 
 describe('reminderText', () => {
-  const open = view('running', [card('No alcohol'), card('Walk', { doneToday: true })])
+  const open = view('running', [card('No alcohol'), card('Walk', { canCheckIn: false })])
 
   it('never names a challenge unless that is turned on', () => {
     expect(reminderText(open, false)).toBe('Your card is waiting.')
@@ -30,10 +30,19 @@ describe('reminderText', () => {
     )
   })
 
-  it('is calm when everything is done, today or for the week', () => {
-    const done = view('running', [card('Walk', { doneToday: true }), card('Read', { count: 4 })])
+  it('is calm when everything is done today', () => {
+    const done = view('running', [card('Walk', { canCheckIn: false }), card('Read', { canCheckIn: false })])
     expect(reminderText(done, true)).toBe('Done for today.')
     expect(isTodayOpen(done)).toBe(false)
+  })
+
+  it('counts a card that opens in the evening, and a review that waits', () => {
+    const evening = view('running', [card('No alcohol', { canCheckIn: false, opensAt: '18:00' })])
+    expect(reminderText(evening, true)).toBe('Your card is waiting: No alcohol.')
+    expect(isTodayOpen(evening)).toBe(true)
+    const review = { weeks: [], items: [], newBadges: [] }
+    expect(isTodayOpen({ ...view('choose'), review })).toBe(true)
+    expect(isTodayOpen({ ...view('paused'), review })).toBe(false)
   })
 
   it('does not call for a card during a pause or before the first week', () => {
@@ -78,7 +87,7 @@ describe('showReminder', () => {
     vi.mocked(engine.todayView).mockReturnValue(view('running', [card('Walk')]))
     await showReminder(registration)
     expect(badge.setAppBadge).toHaveBeenCalledWith(1)
-    vi.mocked(engine.todayView).mockReturnValue(view('running', [card('Walk', { doneToday: true })]))
+    vi.mocked(engine.todayView).mockReturnValue(view('running', [card('Walk', { canCheckIn: false })]))
     await showReminder(registration)
     expect(badge.clearAppBadge).toHaveBeenCalledOnce()
   })

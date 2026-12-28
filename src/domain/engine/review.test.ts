@@ -70,10 +70,10 @@ describe('comeback in the review (D48)', () => {
       sim.check(id, 1, 3)
       sim.ok({ type: 'checkIn', runId: id, date: day(2) })
     }, 'walk', false],
-    ['a day after a covered one', (sim: Sim, id: string) => {
+    ['a day after a covered one, which is not empty (D52)', (sim: Sim, id: string) => {
       sim.check(id, 1, 3)
       sim.ok(sim.cover(id, 2))
-    }, 'walk', true],
+    }, 'walk', false],
     ['paused days are not missed', (sim: Sim, id: string) => {
       sim.check(id, 1)
       sim.day(2).ok({ type: 'startPause', kind: 'health', from: day(2), backOn: day(4) })

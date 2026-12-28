@@ -12,7 +12,7 @@ const backupOf = async (edit: (json: any) => void = () => {}) => {
   edit(json)
   return file(json)
 }
-const setUp = () => dispatch({ type: 'completeSetup', hiddenTopics: [], startOn: '2027-01-04', country: 'GB' })
+const setUp = () => dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
 
 beforeEach(async () => {
   vi.restoreAllMocks()
@@ -127,8 +127,8 @@ describe('backup', () => {
     ['a value out of range', (d) => (d.runWeeks[0].amount.activeDays = 8)],
     ['a negative time', (d) => (d.runs[0].updatedAt = -1)],
     ['an unknown choice', (d) => (d.runs[0].state = 'paused')],
-    ['a date that does not exist', (d) => (d.weeks[0].startedOn = '2027-02-30')],
-    ['a date with a time', (d) => (d.weeks[0].startedOn = '2027-01-04T00:00:00Z')],
+    ['a date that does not exist', (d) => (d.weeks[0].reviewedOn = '2027-02-30')],
+    ['a date with a time', (d) => (d.weeks[0].reviewedOn = '2027-01-04T00:00:00Z')],
     ['a wrong time of day', (d) => (d.settings.eveningTime = '24:00')],
     ['an empty ID', (d) => (d.people[0].id = '')],
     ['a repeated ID', (d) => d.people.push(d.people[0])],
@@ -136,10 +136,13 @@ describe('backup', () => {
     ['an unknown badge', (d) => (d.badges[0].id = 'streak')],
     ['a run of a missing own challenge', (d) => (d.runs[0].challengeId = 'own:none')],
     ['a check-in of a missing run', (d) => Object.assign(d.checkIns[0], { runId: 'no', id: 'no:2027-01-04' })],
-    ['a check-in of a missing week', (d) => (d.checkIns[0].weekId = 'no')],
-    ['a check-in ID that does not fit', (d) => (d.checkIns[0].id = 'r1:2027-01-07')],
-    ['a week record of a missing run', (d) => Object.assign(d.runWeeks[0], { runId: 'no', id: 'w1:no' })],
-    ['a kept check of a missing week', (d) => Object.assign(d.keptChecks[0], { weekId: 'no', id: 'r1:no' })],
+    ['a week that does not start on a Monday', (d) => (d.weeks[0].id = '2027-01-05')],
+    ['a run that does not start on a Monday', (d) => (d.runs[0].startedOn = '2027-01-05')],
+    ['a run from a thousand years ago', (d) => (d.runs[0].startedOn = '1027-01-01')],
+    ['a rest day that is not one', (d) => (d.checkIns[0].rest = false)],
+    ['a check-in ID that does not fit', (d) => (d.checkIns[0].id = 'r1:2027-01-08')],
+    ['a week record of a missing run', (d) => Object.assign(d.runWeeks[0], { runId: 'no', id: '2027-01-04:no' })],
+    ['a kept check filed under another week', (d) => (d.keptChecks[0].id = 'r1:2027-01-04')],
     ['a boon of a missing pause', (d) => (d.boons[1].pauseId = 'no')],
     ['a huge text', (d) => (d.people[0].name = 'x'.repeat(10_001))],
   ]

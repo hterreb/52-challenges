@@ -20,7 +20,7 @@ beforeEach(async () => {
   server.seen.length = 0
 })
 
-const setUp = () => dispatch({ type: 'completeSetup', hiddenTopics: [], startOn: localDate(now()), country: 'GB' })
+const setUp = () => dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
 const addPerson = (name: string) => dispatch({ type: 'savePerson', person: { name, kind: 'friend' } })
 const names = async () => (await loadState()).people.map((p) => p.name).sort()
 const stored = async () => (await server.DB.prepare('SELECT * FROM sync').all()).results as { data: string; version: number }[]

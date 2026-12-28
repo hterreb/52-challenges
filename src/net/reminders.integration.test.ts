@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays, localDate } from '../domain/engine/dates'
 import { dispatch, eraseEverything, loadDevice, loadState, now } from '../store'
+import { setClock } from '../test/clock'
 import { fakeServer } from '../test/server'
 import { MAX_QUIET_DAYS } from './contract'
 import { eraseWithReminders, quietUntil, reminderTimes, setShowNames, syncReminders, takeOffer, turnRemindersOff, turnRemindersOn } from './reminders'
@@ -31,6 +32,7 @@ beforeAll(async () => {
 afterAll(() => server.stop())
 afterEach(() => void vi.useRealTimers())
 beforeEach(async () => {
+  setClock()
   Object.assign(server.env, VAPID)
   server.online = true
   await server.DB.prepare('DELETE FROM reminders').run()
@@ -55,7 +57,7 @@ const rows = async () =>
 const reminders = async () => (await loadDevice()).reminders
 
 async function running(time = '08:00') {
-  await dispatch({ type: 'completeSetup', hiddenTopics: [], startOn: localDate(now()), country: 'GB' })
+  await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
   await dispatch({ type: 'takeCard', challengeId: 'lib:walk', level: 'standard', cue: { text: 'After breakfast', time } })
   return (await loadState()).runs[0].id
 }
@@ -105,10 +107,9 @@ describe('reminders', () => {
     await syncReminders()
     expect(await rows()).toMatchObject([{ times: '["08:00"]', quiet_until: addDays(today, MAX_QUIET_DAYS) }])
 
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date(now().getTime() + 3 * 86_400_000) })
+    setClock(addDays(today, 3))
     await syncReminders()
     expect((await rows())[0].quiet_until).toBe(addDays(today, 3 + MAX_QUIET_DAYS))
-    vi.useRealTimers()
 
     await dispatch({ type: 'endPause' })
     await syncReminders()
@@ -163,7 +164,7 @@ describe('reminders', () => {
     const run = state.runs[0]
     const at = now()
     const today = localDate(at)
-    const checkIn = (runId: string) => ({ id: `${runId}:${today}`, updatedAt: 1, runId, weekId: 'week:1', date: today })
+    const checkIn = (runId: string) => ({ id: `${runId}:${today}`, updatedAt: 1, runId, date: today })
     const pause = (id: string, from: string, backOn?: string) => ({ id, updatedAt: 1, kind: 'holiday' as const, from, backOn })
 
     state.runs = [run, { ...run, id: 'b' }]
@@ -207,10 +208,13 @@ describe('reminders', () => {
     const at = (id: string, time: string, extra = {}) => ({ ...run, id, cue: { text: 'x', time }, ...extra })
     state.runs = [
       at('a', '20:00'), at('b', '08:00'), at('c', '20:00'),
-      at('d', '09:00', { state: 'finished' as const }),
+      at('d', '09:00', { state: 'finished' as const, endedOn: today }),
       at('e', '10:00', { startedOn: addDays(today, 3) }),
     ]
     expect(reminderTimes(state, today)).toEqual(['08:00', '20:00'])
+    // A finished card still counts while its last week goes on (D52).
+    state.runs = [at('f', '07:00', { state: 'finished' as const, endedOn: addDays(today, 7) })]
+    expect(reminderTimes(state, today)).toEqual(['07:00'])
   })
 
   it('erases the server entry and the subscription before the data', async () => {

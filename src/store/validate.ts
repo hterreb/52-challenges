@@ -2,6 +2,7 @@ import type {
   Amount, AppState, Badge, BadgeKind, BoonEntry, CheckIn, Cue, KeptCheck, Outing, OwnChallenge, Pause, Person,
   Run, RunWeek, Settings, Synced, TableName, Topic, Week,
 } from '../domain/types'
+import { mondayOf } from '../domain/engine/dates'
 import { TABLES } from './db'
 
 /*
@@ -61,7 +62,7 @@ const integer = <T extends number = number>(min: number, max: number): Check<T> 
   return number(min, max)(value) as T
 }
 
-const oneOf = <const T extends string | number>(...allowed: T[]): Check<T> => (value) => {
+const oneOf = <const T extends string | number | boolean>(...allowed: T[]): Check<T> => (value) => {
   ensure(allowed.includes(value as T), 'choice')
   return value as T
 }
@@ -75,6 +76,13 @@ const date: Check<string> = (value) => {
   const day = text(10, /^\d{4}-\d{2}-\d{2}$/)(value)
   const parsed = new Date(`${day}T00:00:00Z`)
   ensure(!Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(day), 'date')
+  return day
+}
+
+/** A week is named after its Monday. The limit keeps a damaged date from filling thousands of years with weeks. */
+const monday: Check<string> = (value) => {
+  const day = date(value)
+  ensure(day >= '1970' && mondayOf(day) === day, 'Monday')
   return day
 }
 
@@ -125,26 +133,26 @@ const checks: { [K in Exclude<TableName, 'settings'>]: Check<AppState[K][number]
     level,
     ownAmount: optional(amount),
     cue: optional(object<Cue>({ text: short, time: optional(time) })),
-    startedOn: date,
+    startedOn: monday,
     state: oneOf('active', 'finished', 'kept'),
     endedOn: optional(date),
     askHabitAt: integer(0, 1e6),
   }),
-  weeks: object<Week>({ ...record, index: integer(1, 1e6), startedOn: date, reviewedOn: optional(date) }),
+  weeks: object<Week>({ ...record, id: monday, reviewedOn: date }),
   runWeeks: object<RunWeek>({
     ...record,
-    weekId: id,
+    weekId: monday,
     runId: id,
     amount,
     level,
     switchedToLight: optional(bool),
-    result: optional(oneOf('full', 'covered', 'short')),
+    result: optional(oneOf('full', 'covered', 'short', 'empty', 'paused')),
   }),
   checkIns: object<CheckIn>({
     ...record,
     runId: id,
-    weekId: id,
     date,
+    rest: optional(oneOf(true)),
     value: optional(quantity),
     text: optional(long),
     person: optional(short),
@@ -155,12 +163,11 @@ const checks: { [K in Exclude<TableName, 'settings'>]: Check<AppState[K][number]
     amount: integer(-1000, 1000),
     date,
     runId: optional(id),
-    weekId: optional(id),
     pauseId: optional(id),
   }),
   pauses: object<Pause>({ ...record, kind: oneOf('holiday', 'health'), from: date, backOn: optional(date) }),
   badges: object<Badge>({ ...record, id: badgeKind, earnedOn: date }),
-  keptChecks: object<KeptCheck>({ ...record, runId: id, weekId: id, date, stillDoing: bool }),
+  keptChecks: object<KeptCheck>({ ...record, runId: id, date, stillDoing: bool }),
   people: object<Person>({ ...record, name: short, kind: oneOf('friend', 'relative', 'other'), phone: optional(short) }),
   outings: object<Outing>({ ...record, what: short, date, time: optional(time), withWhom: optional(short) }),
 }
@@ -169,7 +176,7 @@ const settings = object<Settings>({
   id: oneOf('settings'),
   updatedAt: instant,
   adult: bool,
-  startOn: optional(date),
+  startOn: optional(monday),
   country: text(5, /^([A-Za-z]{2}|other)$/),
   hiddenTopics: list(topic),
   hiddenChallenges: list(id),
@@ -208,24 +215,20 @@ function checkReferences(state: AppState) {
   const ids = (rows: Synced[]) => new Set(rows.map((row) => row.id))
   const own = ids(state.own)
   const runs = ids(state.runs)
-  const weeks = ids(state.weeks)
   const pauses = ids(state.pauses)
   const live = <T extends Synced>(rows: T[]) => rows.filter((row) => !row.deleted)
 
   for (const run of live(state.runs)) ensure(!run.challengeId.startsWith('own:') || own.has(run.challengeId), 'challenge')
   for (const row of live(state.runWeeks)) {
-    ensure(runs.has(row.runId) && weeks.has(row.weekId) && row.id === `${row.weekId}:${row.runId}`, 'run week')
+    ensure(runs.has(row.runId) && row.id === `${row.weekId}:${row.runId}`, 'run week')
   }
   for (const row of live(state.checkIns)) {
-    ensure(runs.has(row.runId) && weeks.has(row.weekId) && row.id === `${row.runId}:${row.date}`, 'check-in')
+    ensure(runs.has(row.runId) && row.id === `${row.runId}:${row.date}`, 'check-in')
   }
   for (const row of live(state.keptChecks)) {
-    ensure(runs.has(row.runId) && weeks.has(row.weekId) && row.id === `${row.runId}:${row.weekId}`, 'kept check')
+    ensure(runs.has(row.runId) && row.id === `${row.runId}:${mondayOf(row.date)}`, 'kept check')
   }
   for (const row of live(state.boons)) {
-    ensure(
-      (!row.runId || runs.has(row.runId)) && (!row.weekId || weeks.has(row.weekId)) && (!row.pauseId || pauses.has(row.pauseId)),
-      'boon',
-    )
+    ensure((!row.runId || runs.has(row.runId)) && (!row.pauseId || pauses.has(row.pauseId)), 'boon')
   }
 }

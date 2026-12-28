@@ -1,4 +1,5 @@
 /** Usage counts (D13): off until agreed, plain counters, sent in batches. */
+import { mondayOf } from '../domain/engine/dates'
 import { weekMisses } from '../domain/engine/misses'
 import { library } from '../domain/library'
 import type { AppState, Challenge } from '../domain/types'
@@ -33,11 +34,17 @@ export function countUsage(before: AppState, after: AppState, challenges: Challe
   const add = (key: UsageKey) => (counts[key] = (counts[key] ?? 0) + 1)
   const live = <T extends { deleted?: true }>(records: T[]) => records.filter((r) => !r.deleted)
 
+  // The review writes down every card of the weeks it closes, so the first week is there once it counts.
+  const [firstWeek] = live(after.runWeeks).map((rw) => rw.weekId).sort()
+  const isClosed = (state: AppState, id: string) => live(state.weeks).some((w) => w.id === id)
+  /** The first week is closed, and a later one has a check-in. */
+  const goesOn = (state: AppState) =>
+    isClosed(state, firstWeek) && live(state.checkIns).some((c) => mondayOf(c.date) > firstWeek)
+  if (goesOn(after) && !goesOn(before)) add('week2.started')
+
   for (const week of live(after.weeks)) {
-    const old = live(before.weeks).find((w) => w.id === week.id)
-    if (!old && week.index === 2) add('week2.started')
-    if (!week.reviewedOn || old?.reviewedOn) continue
-    if (week.index === 1) {
+    if (isClosed(before, week.id)) continue
+    if (week.id === firstWeek) {
       add('week1.done')
       const rows = live(after.runWeeks).filter((rw) => rw.weekId === week.id)
       if (rows.length && rows.every((rw) => rw.result === 'full' || rw.result === 'covered')) add('week1.good')
