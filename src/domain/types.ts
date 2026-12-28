@@ -66,7 +66,7 @@ export interface Challenge {
   note?: string
   /** Counts for the day the person wakes up: the evening rule skips it (D38). */
   morning?: true
-  /** Active days a week after the first good week, without a question (D40). */
+  /** Active days a week from the second week on, without a question (D40). */
   thenDays?: DayCount
   /** The review says once that benefits showed at eight weeks. */
   eightWeeks?: true

@@ -70,7 +70,7 @@ const BOONS_FULL = 'You’re holding four, the most you can. Use one whenever yo
 /** 'Full week, one boon' */
 const resultOf = (week: ReviewWeek) => `${RESULT[week.result]}${week.earnsBoon ? ', one boon' : ''}`
 
-/** Days a week, as they will be: from the first good week some cards need fewer, whatever the amount (D40). */
+/** Days a week, as they will be: from their second week on some cards need fewer, whatever the amount (D40). */
 const daysOf = ({ challenge, nextAmount }: CardView, amount: Amount) =>
   nextAmount.activeDays === challenge.thenDays ? challenge.thenDays : amount.activeDays
 
