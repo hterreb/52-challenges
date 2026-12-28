@@ -1,11 +1,36 @@
 # Deploy
 
-> summary: How a person deploys 52 Chaser to Cloudflare: D1 database, migrations, VAPID keys, secrets, and what the server stores and for how long.
-> The app runs at `52.chaser.page`. Nothing is deployed automatically.
+> summary: How 52 Chaser goes online: every push to `main` deploys by itself after all tests pass. Secrets, first set-up, and what the server stores and for how long.
+> The app runs at `52.chaser.page`. There is no other way to deploy (D57).
 
-## Steps
+## Automatic deploy
 
-Use Node 24. Run all commands in the repository folder.
+The `deploy` job in `.github/workflows/ci.yml` runs for a push to `main`, after the jobs `check` and `e2e` have passed. It runs `npm run deploy`: build, apply the new D1 migrations, deploy. Then it checks that `https://52.chaser.page/api/health` answers 200. Do not run `npm run deploy` or `wrangler deploy` by hand.
+
+A failed run leaves the old version online, except when only the last check fails. If migrations were applied and the deploy then failed, the old Worker runs with the new tables. So a migration must work with the Worker before it.
+
+The GitHub environment `production` holds these values. Limit the environment to the branch `main`.
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Secret | A custom token, see below |
+| `CLOUDFLARE_ACCOUNT_ID` | Secret | The ID of the Cloudflare account |
+| `SENTRY_AUTH_TOKEN` | Secret | A Sentry organisation token, for the source maps. Without it the deploy still works |
+| `VITE_SENTRY_DSN` | Variable | The same value as `SENTRY_DSN` in `wrangler.jsonc`. It is not secret |
+
+The Cloudflare token needs these permissions and no more. Do not use the template “Edit Cloudflare Workers”, which gives more.
+
+| Permission | Resource | For |
+| --- | --- | --- |
+| Account, Workers Scripts, Edit | The one account | Upload the Worker and the files, custom domain, cron trigger |
+| Account, D1, Edit | The one account | Apply migrations |
+| Zone, Workers Routes, Edit | The zone `chaser.page` only | `routes` in `wrangler.jsonc` |
+
+The Worker’s own secrets (the push keys) stay in Cloudflare. A deploy does not change them.
+
+## First set-up
+
+All nine steps are done. They are needed again only for a new Cloudflare account. Use Node 24. Run all commands in the repository folder.
 
 1. Install the packages: `npm ci`.
 2. Log in: `npx wrangler login`.
@@ -23,8 +48,6 @@ Use Node 24. Run all commands in the repository folder.
 Without the secrets, the app works and reminders answer “not set up”.
 
 For local development, copy `.dev.vars.example` to `.dev.vars`, fill it in, and run `npx wrangler d1 migrations apply 52-challenges --local`.
-
-Steps 1 to 6 were done on 28 December 2026. For an update, repeat step 6. If there is a new file in `worker/migrations`, do step 5 first.
 
 ## Error reports
 

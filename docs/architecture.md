@@ -58,4 +58,4 @@ screen <- view model        <- engine.todayView(state, now) ...   <- state   <- 
 
 ## Hosting
 
-Nothing is deployed from this repository yet. `wrangler.jsonc` holds placeholder IDs. Push keys are Worker secrets and are never committed.
+A push to `main` deploys to Cloudflare after all tests have passed (D57, see `deploy.md`). Push keys are Worker secrets and are never committed.
