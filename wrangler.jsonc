@@ -26,7 +26,7 @@
     { "name": "REPORT_LIMIT", "namespace_id": "5203", "simple": { "limit": 5, "period": 60 } }
   ],
   // Sync stays off until the legal review (D14). Push keys are secrets, never set here.
-  // SENTRY_DSN is public, not a secret: the same value as VITE_SENTRY_DSN. Empty = no error reports.
+  // SENTRY_DSN stays empty here, so that tests report nothing. The deploy job sets it from VITE_SENTRY_DSN.
   "vars": { "SYNC_ENABLED": "false", "SENTRY_DSN": "" },
   // Request logs would hold IP addresses.
   "observability": { "enabled": false },

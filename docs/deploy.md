@@ -25,7 +25,7 @@ The GitHub environment `production` holds these values. Limit the environment to
 | `CLOUDFLARE_API_TOKEN` | Secret | A custom token, see below |
 | `CLOUDFLARE_ACCOUNT_ID` | Secret | The ID of the Cloudflare account |
 | `SENTRY_AUTH_TOKEN` | Secret | A Sentry organisation token, for the source maps. Optional |
-| `VITE_SENTRY_DSN` | Variable | The same value as `SENTRY_DSN` in `wrangler.jsonc`. It is not secret. Optional |
+| `VITE_SENTRY_DSN` | Variable | The Sentry address (DSN) for the app and the server. It is not secret. Optional |
 | `VITE_IMPRINT` | Secret | The Impressum: name, street, town and email, each on its own line. The app shows it to everyone. It is a secret only to keep it out of this public repository and its logs. Without it, the app shows no Impressum, and a build with an “Ad” link stops |
 
 The Cloudflare token needs these permissions and no more. Do not use the template “Edit Cloudflare Workers”, which gives more.
@@ -61,12 +61,12 @@ For local development, copy `.dev.vars.example` to `.dev.vars`, fill it in, and 
 
 ## Error reports
 
-Errors go to Sentry, organisation `ainabler`, project `52-chaser` (EU region). Three values control this. Without them, the app works and reports nothing.
+Errors go to Sentry, organisation `ainabler`, project `52-chaser` (EU region). Three values control this. Without them, the app works and reports nothing. In GitHub, set only `VITE_SENTRY_DSN` and `SENTRY_AUTH_TOKEN`: the deploy job also gives `VITE_SENTRY_DSN` to the server as `SENTRY_DSN`.
 
 | Name | Where | Secret | Effect |
 | --- | --- | --- | --- |
-| `SENTRY_DSN` | `vars` in `wrangler.jsonc` | No | The server reports its own faults, and passes on those of the app |
-| `VITE_SENTRY_DSN` | Environment of `npm run build` | No | The settings show “Send error reports”. Use the same value as `SENTRY_DSN` |
+| `SENTRY_DSN` | Set by the deploy job. Empty in `wrangler.jsonc`, so that tests report nothing | No | The server reports its own faults, and passes on those of the app |
+| `VITE_SENTRY_DSN` | Environment of `npm run build` | No | The settings show “Send error reports”. `SENTRY_DSN` gets the same value |
 | `SENTRY_AUTH_TOKEN` | Environment of `npm run build` | Yes | Source maps are uploaded, so reports name the right place in the code |
 
 In the Sentry project, turn on “Prevent Storing of IP Addresses” (Settings, Security & Privacy).
