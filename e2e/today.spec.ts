@@ -16,7 +16,7 @@ function stateWith(challenges: string[]): AppState {
     if (!result.ok) throw new Error(result.reason)
     state = engine.apply(state, result.changes)
   }
-  run({ type: 'completeSetup', hiddenTopics: [], startOn: '2027-01-04', country: 'GB' })
+  run({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
   for (const challengeId of challenges) {
     run({ type: 'takeCard', challengeId, level: 'standard', safetyPassed: true, cue: { text: 'After lunch' } })
   }
@@ -122,6 +122,28 @@ test('the day after a miss offers a way on without blocking today', async ({ pag
   await expect(page.getByRole('button', { name: '0 boons. Open boons' })).toBeVisible()
 })
 
+test('several open days are listed, and a workout offers a rest day (D47, D50)', async ({ page }) => {
+  await open(page, ['lib:work-out'], at(4))
+  await expect(page.getByText('Three days are open')).toBeVisible()
+  await shot(page, 'open-days')
+  await reachable(page, 'Done for today')
+  await accessible(page)
+  await noSidewaysScroll(page)
+  await page.getByRole('button', { name: 'Tuesday' }).click()
+  await expect(page.getByText('How was Tuesday?')).toBeVisible()
+  await shot(page, 'open-day')
+  await accessible(page)
+  await noSidewaysScroll(page)
+  await page.getByRole('region', { name: 'How was Tuesday?' }).getByRole('button', { name: 'Rest day' }).click()
+  await expect(page.getByText('Tuesday is filled in')).toBeVisible()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByRole('button', { name: 'Leave them' }).click()
+  await page.getByRole('button', { name: 'Rest day' }).click()
+  await expect(page.getByText('Rest day. 2 of 7.')).toBeVisible()
+  await shot(page, 'rest-day')
+  await accessible(page)
+})
+
 test('a timer survives a reload', async ({ page }) => {
   await open(page, ['lib:meditate'], at(1))
   await page.getByRole('button', { name: 'Start 13-minute timer' }).click()
@@ -157,9 +179,7 @@ test('the stack shows the older card as a strip with its own check', async ({ pa
   // A second card needs four good weeks, so it is written onto the device directly.
   await open(page, ['lib:walk'], at(1), (state) => {
     const run = state.runs[0]!
-    const row = state.runWeeks[0]!
-    state.runs.push({ ...run, id: 'run:second', challengeId: 'lib:journal' })
-    state.runWeeks.push({ ...row, id: `${row.weekId}:run:second`, runId: 'run:second' })
+    state.runs.push({ ...run, id: 'run:2027-01-04:lib:journal', challengeId: 'lib:journal' })
   })
   await expect(page.getByRole('button', { name: /Show this card/ })).toBeVisible()
   await shot(page, 'stack')

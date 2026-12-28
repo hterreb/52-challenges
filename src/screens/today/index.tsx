@@ -134,14 +134,12 @@ export function TodayScreen({ today }: { today: TodayView }) {
   const older = today.cards.filter((c) => c !== front).reverse()
 
   const reminders = paused ? [] : today.cards.filter((c) => c.showSafetyReminder)
-  // The review lists the days of the weeks before, so here are only yesterday and the days since Monday.
+  // The review lists the days of the weeks before, so here are only the days since Monday.
   const monday = addDays(today.date, 1 - today.dayOfWeek)
   const dayId = (d: { card: CardView; date: string }) => `day:${d.card.runId}:${d.date}`
   const missed = paused
     ? []
-    : openDays(front ? [front, ...older] : []).filter(
-        (d) => (d.date >= monday || d.date === addDays(today.date, -1)) && !closed.includes(dayId(d)),
-      )
+    : openDays(front ? [front, ...older] : []).filter((d) => d.date >= monday && !closed.includes(dayId(d)))
   const lightId = `light:${today.weekIndex}`
   const heavy = today.suggestLightAfterPause && !closed.includes(lightId) && front && front.nextLevel !== 'light'
 
@@ -204,7 +202,7 @@ export function TodayScreen({ today }: { today: TodayView }) {
           {news}
         </OpenDays>
       </div>
-      {front && !missed.length && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
+      {front && !missed.length && !today.review && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
       <div className="ui-grow" />
       {paused ? (
         <Button onClick={() => run({ type: 'endPause' }, 'Good to have you back.')}>Come back early</Button>

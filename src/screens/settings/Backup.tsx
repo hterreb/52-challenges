@@ -59,7 +59,8 @@ function summary(data: AppState) {
     return `${n} ${n === 1 ? one : many}`
   }
   return [
-    count(data.weeks, 'week'),
+    // The rows name every week with something in it. `weeks` holds only those that were looked back on.
+    count([...new Map(data.runWeeks.filter((r) => !r.deleted).map((r) => [r.weekId, r])).values()], 'week'),
     count(data.runs.filter((r) => r.state !== 'finished'), 'card on the go or kept', 'cards on the go or kept'),
     count(data.checkIns, 'check-in'),
     count(data.own, 'card of your own', 'cards of your own'),

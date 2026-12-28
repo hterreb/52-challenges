@@ -51,14 +51,15 @@ async function seed(page: Page) {
     })
     put('boons', { id: 'start', kind: 'start', amount: 1, date: '2027-01-04' })
     put('badges', { id: 'firstFullWeek', earnedOn: '2027-01-11' })
-    put('runs', { id: 'r1', challengeId: 'lib:walk', level: 'standard', startedOn: '2027-01-04', state: 'active', askHabitAt: 10 })
+    const run = 'run:2027-01-04:lib:walk'
+    put('runs', { id: run, challengeId: 'lib:walk', level: 'standard', startedOn: '2027-01-04', state: 'active', askHabitAt: 10 })
     const results = ['full', 'covered', 'short', 'full', 'full', undefined]
     const starts = ['01-04', '01-11', '01-18', '01-25', '02-01', '02-08']
     results.forEach((result, i) => {
-      const id = `week:${i + 1}`
-      put('weeks', { id, index: i + 1, startedOn: `2027-${starts[i]}`, ...(result && { reviewedOn: `2027-${starts[i + 1]}` }) })
+      const id = `2027-${starts[i]}`
+      if (result) put('weeks', { id, reviewedOn: `2027-${starts[i + 1]}` })
       put('runWeeks', {
-        id: `${id}:r1`, weekId: id, runId: 'r1', level: 'standard', amount: { text: '20 minutes', activeDays: 7 }, result,
+        id: `${id}:${run}`, weekId: id, runId: run, level: 'standard', amount: { text: '20 minutes', activeDays: 7 }, result,
       })
     })
     await new Promise((resolve) => (tx.oncomplete = resolve))

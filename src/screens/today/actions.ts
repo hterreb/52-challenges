@@ -79,7 +79,7 @@ export function useActions() {
       saveTimer(card.runId, undefined)
       const filled = card.pips.filter((pip) => pip === 'done' || pip === 'rest' || pip === 'covered' || pip === 'paused').length + 1
       const done = `${entry.rest ? restWord(card) : 'Done'}. ${filled} of 7.`
-      toast(missedBefore(card, date) ? `Good to have you back. ${done}` : done)
+      toast(!entry.rest && missedBefore(card, date) ? `Good to have you back. ${done}` : done)
       askForReminders()
       return outcome
     },
