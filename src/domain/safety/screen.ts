@@ -54,7 +54,7 @@ const fastNot: RegExp[] = [
 
 const fasting: RegExp[] = [
   /\bfasting\b|\bfasted\b|\bfasts\b|(^|\| )(fast|fast daily|daily fast)( \||$)/,
-  /\b(a|an|the|my|overnight|water|juice|dry|food|intermittent|daily|weekly|sunrise|sunset|lent|lenten|monday|friday|day|days|hour|hours|hr|hrs|\d+ ?h)[- ]fast\b/,
+  /\b(a|an|the|my|overnight|water|juice|dry|food|intermittent|daily|weekly|morning|evening|night|nightly|weekend|sunrise|sunset|lent|lenten|monday|friday|day|days|hour|hours|hr|hrs|\d+ ?h)[- ]fast\b/,
   /\bfast (for|until|till|from|after|before|between|every|on|overnight|once|twice|one|two|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|\d)/,
   /\b(no|without|skip|skipping|stop) (food|eating)\b(?! (in front|at (my|the) desk|out\b|meat|sugar))|\b(don't|do not|not) eat(ing)? (for|until|till|after)\b/,
   /\beating window\b|\bskip(ping)? (breakfast|lunch|dinner|supper|meals?)\b/,
@@ -93,7 +93,8 @@ function over12Hours(text: string): boolean {
   if (wordHours.test(text)) return true
   if (/\b(\d+|a|one|two|three|four|five|whole|full|entire|all)[- ]?days?[- ](water |juice |dry )?fast\b/.test(text)) return true
   if (/\bfast(ing)? (for )?(a|one|two|three|four|five|\d+|the whole|all)[- ]days?\b|\ball[- ]day fast/.test(text)) return true
-  const m = span.exec(text)
+  // “12 noon” is noon, and “12 midnight” is midnight.
+  const m = span.exec(text.replace(/\b12 ?(noon|midday|midnight)\b/g, '$1'))
   if (!m) return false
   const [, from, fromMinutes, fromHalf, to, toMinutes, toHalf] = m
   // A bare '7' could be morning or evening. '07:00' and '20' are on the 24-hour clock.

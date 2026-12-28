@@ -47,6 +47,12 @@ describe('badges', () => {
 describe('the year view', () => {
   const states = (sim: Sim, n: number) => sim.year().cells.slice(0, n).map((c) => c.state)
 
+  it('gives each coming week the suit of its planned card', () => {
+    const sim = new Sim()
+    sim.ok({ type: 'planCard', week: day(8), challengeId: 'lib:read' })
+    expect(sim.year().cells[1]).toEqual({ state: 'open', suit: 'mind' })
+  })
+
   it('has 52 cells and fills one for each calendar week (D22)', () => {
     const sim = new Sim()
     expect(sim.year()).toMatchObject({ position: 1, year: 1 })
@@ -85,6 +91,10 @@ describe('the year view', () => {
     sim.review()
     expect(states(sim, 5)).toEqual(['full', 'empty', 'paused', 'now', 'open'])
     expect(sim.year().details[2]).toMatchObject({ from: day(15), pause: 'health', cards: [{ runId: walk, result: 'paused' }] })
+    // The year shows the seven days of each card.
+    const [paused] = sim.year().details[2]!.cards
+    expect(paused!.pips).toHaveLength(7)
+    expect(paused!.pips.slice(0, 2)).toEqual(['paused', 'paused'])
   })
 
   it('takes the colour and result of the week’s newest card', () => {

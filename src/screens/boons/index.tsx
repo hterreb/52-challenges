@@ -5,6 +5,7 @@ import type { AppState, BoonsView, Command, LocalDate, Pause, Refusal } from '..
 import { useNav } from '../../nav'
 import { dispatch, useAppState, useNow } from '../../store'
 import { BoonRow, Button, ChoiceGroup, ChoiceRow, Field, Sheet } from '../../ui'
+import { COVERED } from '../today/OpenDays'
 import './boons.css'
 
 /** 'Saturday 9 January', from a local calendar day. */
@@ -140,7 +141,7 @@ function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; a
     setBusy(false)
     setProblem(failed)
     if (failed) return
-    if (choice.kind === 'cover') return toast('Covered. That day counts.')
+    if (choice.kind === 'cover') return toast(COVERED)
     toast(backOn ? `Paused until ${longDay(backOn)}. Nothing counts against you.` : 'Paused. Nothing counts against you.')
     close()
   }

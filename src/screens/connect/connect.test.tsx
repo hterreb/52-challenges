@@ -110,7 +110,7 @@ describe('reminders sheet', () => {
   })
 
   it.each([
-    ['needsInstall', /Home Screen/],
+    ['needsInstall', /installed app starts empty, so take your data along with a backup file/],
     ['denied', /blocked/],
     ['unsupported', /can’t show reminders/],
   ])('says plainly why they cannot work: %s', async (support, text) => {

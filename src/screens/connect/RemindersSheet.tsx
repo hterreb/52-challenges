@@ -10,7 +10,8 @@ import { dispatch, useAppState, useDevice, useNow } from '../../store'
 import { Button, CheckRow, Field, Sheet } from '../../ui'
 
 const CANNOT: Record<Exclude<TurnOnResult, 'ok'>, string> = {
-  needsInstall: 'On iPhone and iPad, reminders work only once the app is on your Home Screen.',
+  needsInstall:
+    'On iPhone and iPad, reminders work only once the app is on your Home Screen. The installed app starts empty, so take your data along with a backup file. Settings shows how.',
   denied: 'Notifications are blocked for this app. You can allow them in your browser or phone settings.',
   unsupported: 'This browser can’t show reminders.',
   dismissed: 'Nothing was allowed yet. You can try again.',
@@ -124,7 +125,7 @@ export function RemindersSheet({ offer }: { offer?: boolean }) {
         checked={reminders.showNames}
         onChange={(e) => void attempt(() => setShowNames(e.target.checked))}
       />
-      {message && <p role="alert">{message}</p>}
+      {message && message !== blocked && <p role="alert">{message}</p>}
       {reminders.on ? (
         <Button variant="outline" onClick={() => void attempt(turnRemindersOff)}>
           Turn reminders off

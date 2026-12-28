@@ -94,6 +94,15 @@ describe('Today', () => {
     expect((await loadState()).runWeeks[0]).toMatchObject({ level: 'light', switchedToLight: true })
   })
 
+  it('does not warn about a boon that going lighter would not cost (D33)', async () => {
+    await take('lib:walk')
+    await ok({ type: 'startPause', kind: 'health', from: date(1), backOn: date(8) })
+    at(8)
+    render(<App />)
+    await press('Not today')
+    expect((await button(/^Go lighter/)).textContent).toBe('Go lighter10 minutes.')
+  })
+
   it('leads from “Not today” to the pauses', async () => {
     await take('lib:walk')
     render(<App />)
@@ -366,7 +375,7 @@ describe('past days that are still open (D47)', () => {
     await says('Tuesday is filled in')
     fireEvent.click(sheet().getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await says('Monday and Yesterday are open')
+    await says('Monday and yesterday are open')
     none('Tuesday')
     expect((await checkIns()).map((c) => c.date)).toEqual([date(2)])
   })
@@ -434,6 +443,66 @@ describe('safety', () => {
     render(<App />)
     await button('Done for today')
     expect(screen.queryByText(/withdrawal/)).toBeNull()
+  })
+
+  it('holds the warning back while its question is open, and makes support the way out', async () => {
+    await take('lib:alcohol')
+    await ok({ type: 'startPause', kind: 'health', from: date(2), backOn: date(3) })
+    at(3)
+    render(<App />)
+    await press('Answer the safety question')
+    expect(screen.queryByText('Please keep an eye out')).toBeNull()
+    await press('Yes, or I’m not sure')
+    const solid = () => [...document.querySelectorAll('dialog .ui-button--solid')].map((b) => b.textContent)
+    expect(solid()).toEqual(['Find support near me'])
+  })
+
+  it('warns once the question is answered', async () => {
+    await take('lib:alcohol')
+    await ok({ type: 'startPause', kind: 'health', from: date(2), backOn: date(3) })
+    at(3)
+    render(<App />)
+    await press('Answer the safety question')
+    await press('None of these')
+    await says('Please keep an eye out')
+  })
+
+  it('names the card that made room until “OK” is pressed (D54, D55)', async () => {
+    const walk = await take('lib:walk')
+    await ok({ type: 'planCard', week: date(8), challengeId: 'lib:alcohol' })
+    for (let d = 1; d <= 7; d++) {
+      at(d)
+      await ok({ type: 'checkIn', runId: walk, date: date(d) })
+    }
+    await ok({ type: 'reviewWeek', weeks: [date(1)], decisions: [{ runId: walk, next: 'finish' }] })
+    // Its safety question had no answer, so another card started.
+    at(8)
+    const first = render(<App />)
+    // The question for its new week comes first.
+    expect((await button('Answer the safety question')).closest('.ui-notice')?.textContent).toContain('No alcohol')
+    await press('Answer the safety question')
+    await press('None of these')
+    await says(/^No alcohol waits until Monday/)
+    await press('OK')
+    expect(screen.queryByText(/waits until Monday/)).toBeNull()
+    first.unmount()
+    render(<App />)
+    await button('Card details')
+    expect(screen.queryByText(/waits until Monday/)).toBeNull()
+  })
+
+  it('does not say again what the review said about it', async () => {
+    const walk = await take('lib:walk')
+    await ok({ type: 'planCard', week: date(8), challengeId: 'lib:read' })
+    for (let d = 1; d <= 7; d++) {
+      at(d)
+      await ok({ type: 'checkIn', runId: walk, date: date(d) })
+    }
+    await ok({ type: 'reviewWeek', weeks: [date(1)], decisions: [{ runId: walk, next: 'keepGoing' }] })
+    at(8)
+    render(<App />)
+    await button('Done for today')
+    expect(screen.queryByText(/waits until Monday/)).toBeNull()
   })
 
   it('says that stop-smoking medicines are fine', async () => {
@@ -530,6 +599,17 @@ describe('card details (D40)', () => {
       JSON.stringify([reminderText(today, true), reminderTimes(after, now()), countUsage(before, after)]),
     ).not.toContain('Compline')
   })
+})
+
+it('asks for a bedtime with a time field', async () => {
+  await take('lib:same-bedtime')
+  render(<App />)
+  await says('One thing first')
+  const field = await screen.findByLabelText<HTMLInputElement>('What time is your bedtime?')
+  expect(field.type).toBe('time')
+  fireEvent.change(field, { target: { value: '22:30' } })
+  await press('Save time')
+  await vi.waitFor(async () => expect((await loadState()).runs[0]!.detail).toBe('22:30'))
 })
 
 describe('a deleted own card', () => {

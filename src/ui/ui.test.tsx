@@ -32,14 +32,22 @@ describe('Card', () => {
     expect(screen.getAllByText('3')).toHaveLength(2) // both corners
   })
 
-  it('writes the goal under the title (D50)', () => {
-    const { rerender } = render(<Card card={cardView()} />)
-    expect(screen.getByText('Every day')).toBeTruthy()
-    const workout = cardView()
-    rerender(<Card card={{ ...workout, needed: 4, challenge: { ...workout.challenge, workout: true } }} />)
-    expect(screen.getByText('4 workouts, 3 rest days')).toBeTruthy()
-    rerender(<Card card={{ ...cardView(), needed: 1 }} />)
-    expect(screen.getByText('1 active day, 6 days off')).toBeTruthy()
+  it.each([
+    ['20 minutes', 7, false, '20 minutes, every day'],
+    ['30 minutes', 4, true, '30 minutes, 4 workouts, 3 rest days'],
+    ['Pick a date', 1, false, 'Pick a date, 1 active day, 6 days off'],
+    // The title says it: “No alcohol”.
+    ['None', 7, false, 'Every day'],
+    // Never the same number or rhythm twice.
+    ['Once a day', 7, false, 'Once a day'],
+    ['Every evening', 7, false, 'Every evening'],
+    ['One a day', 5, false, 'One a day, 5 active days, 2 days off'],
+    ['Four evenings', 4, false, 'Four evenings, 3 days off'],
+    ['Two this week', 2, false, 'Two this week, 5 days off'],
+  ] as const)('writes “%s” under the title, on %i days (D50)', (text, needed, workout, goal) => {
+    const card = cardView()
+    const { container } = render(<Card card={{ ...card, needed, amount: { text, activeDays: needed }, challenge: { ...card.challenge, workout } }} />)
+    expect(container.querySelector('.ui-card-goal')!.textContent).toBe(goal)
   })
 
   it('shows no “after what” line on a card that lasts all day (D39)', () => {
@@ -100,6 +108,14 @@ describe('CardStrip', () => {
     expect(check.disabled).toBe(false)
   })
 
+  it('shows the amount, unless the title says it', () => {
+    const card = cardView()
+    const { container, rerender } = render(<CardStrip card={card} />)
+    expect(container.querySelector('.ui-card-goal')!.textContent).toBe('20 minutes')
+    rerender(<CardStrip card={{ ...card, amount: { text: 'None', activeDays: 7 } }} />)
+    expect(container.querySelector('.ui-card-goal')).toBeNull()
+  })
+
   it('is off before the evening, and says when it opens', () => {
     render(<CardStrip card={cardView({ canCheckIn: false, opensAt: '18:00' })} onCheck={() => {}} />)
     expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true)
@@ -139,7 +155,7 @@ describe('marks', () => {
   it('sums up the year in words and shows the key', () => {
     render(<YearGrid cells={[{ state: 'full', suit: 'body' }, { state: 'paused' }, { state: 'now', suit: 'mind' }, { state: 'open' }]} />)
     expect(screen.getByRole('img', { name: 'Your year: 1 full, 0 covered, 0 short, 0 empty, 1 paused, this is week 3.' })).toBeTruthy()
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Full week', 'Covered', 'Short week', 'Empty', 'Paused', 'To look back on', 'This week', 'To come'])
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Full week', 'Covered', 'Short week', 'Empty', 'Paused', 'To look back on', 'This week', 'Coming'])
   })
 })
 

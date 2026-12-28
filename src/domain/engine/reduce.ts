@@ -203,7 +203,10 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
     case 'unhideChallenge': {
       need(m.all.some((c) => c.id === command.challengeId), 'unknownChallenge')
       if (command.type === 'hideChallenge') hide(command.challengeId)
-      else patchSettings({ hiddenChallenges: settings.hiddenChallenges.filter((id) => id !== command.challengeId) })
+      else {
+        patchSettings({ hiddenChallenges: settings.hiddenChallenges.filter((id) => id !== command.challengeId) })
+        if (command.restore) plan.restore(command.restore)
+      }
       break
     }
 

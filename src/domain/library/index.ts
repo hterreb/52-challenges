@@ -71,9 +71,9 @@ export const library: Challenge[] = [
   c('without', 'impulse-buys', 'Impulse buys', a('None'), a('Wait 24 hours before buying'), { title: 'No impulse buys', topics: ['money'], evening: true }),
 
   /* Mind */
-  c('mind', 'meditate', 'Meditate', a('13 minutes', 7, 13, 'minutes'), a('5 minutes', 7, 5, 'minutes'), { checkType: 'timer', note: 'Suggest eight weeks', eightWeeks: true }),
+  c('mind', 'meditate', 'Meditate', a('13 minutes', 7, 13, 'minutes'), a('5 minutes', 7, 5, 'minutes'), { checkType: 'timer', note: 'Benefits show after eight weeks.', eightWeeks: true }),
   c('mind', 'pray', 'Pray', asks('prayer', a('At a set time each day')), asks('prayer', a('One short prayer')), { topics: ['prayer'] }),
-  c('mind', 'gratitude', 'Gratitude journal', a('Three good things'), a('One good thing'), { checkType: 'write', note: 'One active day a week after week 1', thenDays: 1 }),
+  c('mind', 'gratitude', 'Gratitude journal', a('Three good things'), a('One good thing'), { checkType: 'write', thenDays: 1 }),
   c('mind', 'breathing', 'Breathing break', a('5 minutes', 7, 5, 'minutes'), a('1 minute', 7, 1, 'minutes'), { checkType: 'timer' }),
   c('mind', 'journal', 'Journal', a('One page'), a('Three lines'), { title: 'Write a journal', checkType: 'write' }),
   c('mind', 'read', 'Read', a('20 minutes', 7, 20, 'minutes'), a('Five pages'), { checkType: 'timer' }),

@@ -1,17 +1,16 @@
 /** Words that the Cards and Settings screens share. */
-import type { Amount, Challenge, Command, DetailKind, Refusal, Suit } from '../../domain/types'
+import type { Challenge, Command, DetailKind, Refusal, Suit } from '../../domain/types'
 import { dispatch } from '../../store'
+
+export { amountText } from '../../domain/engine/views'
 
 export const SUITS: Suit[] = ['body', 'without', 'mind', 'people']
 
 /** The words for the detail a card asks for (D40). */
-export const DETAIL_LABELS: Record<DetailKind, string> = { limit: 'Your limit', time: 'Your time', prayer: 'Which prayer' }
+export const DETAIL_LABELS: Record<DetailKind, string> = { limit: 'Your limit', time: 'Your bedtime', prayer: 'Which prayer' }
 
 /** The kind of detail any amount of this challenge asks for. */
 export const detailKind = ({ standard, light }: Challenge) => standard.asks ?? light.asks
-
-export const amountText = ({ text, activeDays }: Amount) =>
-  `${text}, ${activeDays === 7 ? 'every day' : `${activeDays} ${activeDays === 1 ? 'day' : 'days'} a week`}`
 
 /** Why a card cannot be taken, hidden or deleted now. */
 export function refusalText(reason: Refusal): string {

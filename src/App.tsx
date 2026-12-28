@@ -5,16 +5,17 @@ import { NavProvider, useNav, type OpenSheet } from './nav'
 import { isTodayOpen, onReminderTap, setIconBadge, useUpdate } from './pwa'
 import { BoonsSheet } from './screens/boons'
 import { CardSheet, CardsScreen } from './screens/cards'
-import { ChooseScreen, ChooseSheet, OwnSheet, WaitingScreen } from './screens/choose'
+import { ChooseScreen, ChooseSheet, OwnSheet, WaitingScreen, WeekSheet } from './screens/choose'
 import { RemindersSheet, SyncSheet, UsageSheet } from './screens/connect'
 import { OutingsSheet, PeopleSheet } from './screens/people'
 import { ReviewSheet } from './screens/review'
 import { CrashGuard, PrivacySheet, SettingsSheet, StorageProblemScreen, SupportSheet } from './screens/settings'
-import { SetupFlow } from './screens/setup'
+import { PlanSheet, SetupFlow } from './screens/setup'
 import { DaySheet, KeptChecks, NotTodaySheet, ReviewEntry, RunSheet, SafetyNotice, SafetySheet, TodayScreen } from './screens/today'
 import { YearScreen } from './screens/year'
+import { SavedSheet } from './screens/year/Saved'
 import { useDevice, useStorageProblem, useToday } from './store'
-import { BottomBar, Button, Notice } from './ui'
+import { BottomBar, Button, Notice, sheetHoldsText } from './ui'
 
 /** One notice at a time above the choice of a card: the question after a pause, the review, the question for a planned card, a kept habit. */
 function NewsAbove({ today }: { today: TodayView }) {
@@ -79,6 +80,12 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <DaySheet day={param!} />
     case 'safety':
       return <SafetySheet runId={param!} />
+    case 'week':
+      return <WeekSheet week={param!} />
+    case 'plan':
+      return <PlanSheet />
+    case 'saved':
+      return <SavedSheet />
   }
 }
 
@@ -103,7 +110,8 @@ function Main() {
   const problem = useStorageProblem()
   const theme = useDevice()?.theme
 
-  useEffect(() => onReminderTap(() => goTo('today')), [goTo])
+  // Typed text is worth more than the way to Today.
+  useEffect(() => onReminderTap(() => sheetHoldsText() || goTo('today')), [goTo])
   useEffect(() => {
     if (!theme || theme === 'system') delete document.documentElement.dataset.theme
     else document.documentElement.dataset.theme = theme

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
@@ -22,15 +22,19 @@ it('gives all 52 weeks a text, and shows the one you tap', async () => {
   await user.click(await screen.findByRole('button', { name: 'Year' }))
   const weeks = await screen.findAllByRole('button', { name: /^Week \d+:/ })
   expect(weeks).toHaveLength(52)
-  expect(weeks[0]!.getAttribute('aria-label')).toMatch(/^Week 1: This week, Body, from \d/)
-  expect(weeks[1]!.getAttribute('aria-label')).toBe('Week 2: To come')
+  expect(weeks[0]!.getAttribute('aria-label')).toBe('Week 1: This week, Go for a walk, Body, 4 January to 10 January 2027')
+  expect(weeks[1]!.getAttribute('aria-label')).toMatch(/^Week 2: Coming, \S/)
+  // This week is shown at first.
+  screen.getByRole('region', { name: 'Week 1: This week' })
 
   await user.click(weeks[0]!)
   expect(screen.getByRole('region', { name: 'Week 1: This week' }).textContent).toContain(
-    'Go for a walk, 20 minutes. 1 of 7 days so far.',
+    '20 minutes. 1 of 7 days so far.',
   )
   await user.click(weeks[1]!)
-  expect(screen.getByRole('region', { name: 'Week 2: To come' }).textContent).toContain('Nothing here yet.')
+  expect(screen.getByRole('region', { name: 'Week 2: Coming' }).textContent).toContain('Change this week')
+  await user.click(screen.getByRole('button', { name: 'Week before' }))
+  screen.getByRole('region', { name: 'Week 1: This week' })
 })
 
 it('lists the challenges and the badges still to come, with how to earn them', async () => {
@@ -49,11 +53,43 @@ it('says what is open, empty and waiting for its review', async () => {
   await user.click(await screen.findByRole('button', { name: 'Year' }))
   const labels = (await screen.findAllByRole('button', { name: /^Week \d+:/ })).map((b) => b.getAttribute('aria-label'))
   expect(labels.slice(0, 4)).toEqual([
-    'Week 1: To look back on, Body, from 4 January 2027',
-    'Week 2: Empty, Body, from 11 January 2027',
-    'Week 3: This week, Body, from 18 January 2027',
-    'Week 4: To come',
+    'Week 1: To look back on, Go for a walk, Body, 4 January to 10 January 2027',
+    'Week 2: Empty, Go for a walk, Body, 11 January to 17 January 2027',
+    'Week 3: This week, Go for a walk, Body, 18 January to 24 January 2027',
+    expect.stringMatching(/^Week 4: Coming, /),
   ])
   await user.click(screen.getByRole('button', { name: /^Week 2:/ }))
   expect(screen.getByRole('region', { name: 'Week 2: Empty' }).textContent).toContain('0 of 7 days')
+})
+
+it('lists the next coming cards, and a week is changed from there', async () => {
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Year' }))
+  const list = await screen.findByRole('region', { name: 'Coming cards' })
+  const rows = within(list).getAllByRole('button')
+  expect(rows).toHaveLength(3)
+  expect(rows[0]!.textContent).toContain('Week 2 · 11 January')
+  await user.click(rows[0]!)
+  await screen.findByRole('dialog', { name: 'Week 2' })
+  screen.getByRole('button', { name: 'Move to another week' })
+})
+
+it('shows a past week with its result and its seven days', async () => {
+  setClock('2027-01-11')
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Year' }))
+  await user.click(await screen.findByRole('button', { name: /^Week 1:/ }))
+  const week = screen.getByRole('region', { name: /^Week 1:/ })
+  expect(week.querySelectorAll('.ui-pip')).toHaveLength(7)
+  expect(week.querySelectorAll('.ui-pip--done')).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: 'Change this week' })).toBeNull()
+})
+
+it('offers next year once it is planned (D49)', async () => {
+  // The last week of the first year.
+  setClock('2027-12-27')
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Year' }))
+  await user.click(await screen.findByRole('radio', { name: 'Year 2' }))
+  await screen.findByRole('button', { name: /^Week 1: Coming, / })
 })

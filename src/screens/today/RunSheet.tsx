@@ -26,7 +26,8 @@ function Amounts({ card }: { card: CardView }) {
   const [target, setTarget] = useState(card.nextAmount.target ?? standard.target ?? 0)
 
   // A goal of 0 means something only for 'stay under'.
-  const lightDays = card.nextAmount.activeDays === challenge.thenDays ? challenge.thenDays : challenge.light.activeDays
+  const { activeDays } = card.lightNow ? card.amount : card.nextAmount
+  const lightDays = activeDays === challenge.thenDays ? activeDays : challenge.light.activeDays
   const own: OwnAmount = { text: text.trim(), ...(counted && (target > 0 || checkType === 'atMost') && { target, unit }) }
   const save = () =>
     run({ type: 'changeLevel', runId, level, ...(level === 'own' && { ownAmount: own }) }, 'Saved.')

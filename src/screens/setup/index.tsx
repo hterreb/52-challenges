@@ -1,14 +1,17 @@
-/** Set-up: install first on iPhone and iPad, then age and topics. The first card is the next screen. */
+/** Set-up: install first on iPhone and iPad, then age, topics and the year plan, which is filled already. */
 import { useState, type ReactNode } from 'react'
 import { APP_NAME } from '../../config'
 import { guessCountry } from '../../domain/safety'
 import type { Topic } from '../../domain/types'
 import { useInstall } from '../../pwa'
 import { dispatch, saveDevice, useDevice } from '../../store'
+import { useNav } from '../../nav'
 import { Button, Screen, ToggleRow } from '../../ui'
 import { LoadBackup } from '../settings'
 import { InstallScreen } from './Install'
 import './setup.css'
+
+export { PlanSheet } from './Plan'
 
 export const TOPIC_LABELS: Record<Topic, string> = {
   alcohol: 'Alcohol',
@@ -31,6 +34,7 @@ function guessHere() {
 export function SetupFlow() {
   const device = useDevice()
   const install = useInstall()
+  const { open } = useNav()
   const [step, setStep] = useState<Step>('age')
   // Also kept here, so that looking around works when the choice cannot be saved.
   const [skipped, setSkipped] = useState(false)
@@ -57,13 +61,24 @@ export function SetupFlow() {
     setProblem(undefined)
     try {
       const result = await dispatch({ type: 'completeSetup', hiddenTopics: hidden, country: guessHere() })
-      if (!result.ok) setProblem('That didn’t work. Please reload the app.')
+      if (result.ok) open('plan')
+      else setProblem('That didn’t work. Please reload the app.')
     } catch {
       setProblem('That didn’t save. Please try again.')
     } finally {
       setBusy(false)
     }
   }
+
+  // The installed app starts empty, so it offers the file on its first screen (D42).
+  const installed = install.state === 'installed'
+  const backup = (
+    <section className="ui-stackv" aria-labelledby="su-backup">
+      <h2 id="su-backup">Used the app before?</h2>
+      <p>Load your backup file and carry on where you were.</p>
+      <LoadBackup />
+    </section>
+  )
 
   const screen = (title: string, children: ReactNode) => (
     <Screen key={title} title={title}>
@@ -77,6 +92,7 @@ export function SetupFlow() {
         'Are you 18 or over?',
         <>
           <p>Each week you get one small challenge. Some are about alcohol, smoking or fasting, so this app is for adults only.</p>
+          {installed && backup}
           <div className="ui-grow" />
           <div className="ui-stackv">
             <Button onClick={() => setStep('topics')}>Yes, I’m 18 or over</Button>
@@ -117,16 +133,12 @@ export function SetupFlow() {
           <div className="ui-grow" />
           {problem && <p role="alert">{problem}</p>}
           <Button disabled={busy} onClick={finish}>
-            Show my first card
+            Next
           </Button>
           <Button variant="quiet" onClick={() => setStep('age')}>
             Back
           </Button>
-          <section className="ui-stackv" aria-labelledby="su-backup">
-            <h2 id="su-backup">Used the app before?</h2>
-            <p>Load your backup file and carry on where you were.</p>
-            <LoadBackup />
-          </section>
+          {!installed && backup}
         </>,
       )
   }

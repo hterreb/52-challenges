@@ -1,10 +1,8 @@
 /* Today and card details. */
-/* The three answers about yesterday share one row where they fit. */
 .td-news:not(:has(*)) {
   display: none;
 }
 .td-news .ui-actions .ui-button {
-  flex-basis: 5.5rem;
   padding-inline: var(--space-1);
 }
 .td-say {
@@ -100,10 +98,14 @@
 .ui-body:has(.td-dense) {
   gap: var(--space-2);
 }
-.td-dense .ui-card-name :is(.ui-card-sub, .ui-card-goal) {
-  display: inline;
-  margin-right: var(--space-2);
-}
 .td-dense .ui-card {
+  padding-block: var(--space-2);
+}
+.td-dense .ui-card-name,
+.td-dense .ui-card-body {
+  padding-top: var(--space-1);
+}
+/* The warning stands above the stack (D19), so it gives up a little room too. */
+.ui-body:has(.td-dense) > .ui-notice {
   padding-block: var(--space-2);
 }

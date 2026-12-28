@@ -1,7 +1,7 @@
 /** The safety check of a planned card (D24), or of a running one after a pause (D32). The answer is kept nowhere. */
 import { useState } from 'react'
 import { safetyChecks } from '../../domain/safety'
-import type { Command, SafetyAsk, TodayView } from '../../domain/types'
+import type { Command, SafetyAsk, SafetyKind, TodayView } from '../../domain/types'
 import { useNav } from '../../nav'
 import { leaveUncounted } from '../../net'
 import { useAppState, useToday } from '../../store'
@@ -37,27 +37,37 @@ export function SafetyNotice({ today }: { today: TodayView }) {
 }
 
 export function SafetySheet({ runId }: { runId: string }) {
-  const { close } = useNav()
+  const { close, replace } = useNav()
   const today = useToday()
   const [ask, setAsk] = useState<SafetyAsk>()
+  /** The check that was answered with “Yes, or I’m not sure”. */
+  const [advice, setAdvice] = useState<SafetyKind>()
   // Kept from the start: the question leaves the view as soon as it is answered, and the advice stays.
   const open = today?.askSafety.find((a) => a.runId === runId)
   if (open && !ask) setAsk(open)
 
+  const ahead = ask?.startsOn && today && ask.startsOn > today.date
+  const title = advice ? safetyChecks[advice].advice!.title : !ask?.startsOn ? 'Welcome back' : ahead ? 'Before Monday' : 'Before you start'
+  // Its week has another card already. The week names it, and the person can choose one there.
+  const onDone = (away?: boolean) => (away && ask?.startsOn ? replace('week', ask.startsOn) : close())
   return (
-    <Sheet title={ask?.startsOn ? 'Before you start' : 'Welcome back'} onClose={close}>
-      {ask ? <Questions ask={ask} onDone={close} /> : today && <p>There’s nothing to answer for this card.</p>}
+    <Sheet title={title} onClose={close}>
+      {ask ? <Questions ask={ask} advice={advice} onAdvice={setAdvice} onDone={onDone} /> : today && <p>There’s nothing to answer for this card.</p>}
     </Sheet>
   )
 }
 
-/** `onDone` says what became of the card: 'away' means that it was put away or swapped. */
-export function Questions({ ask, onDone }: { ask: SafetyAsk; onDone: (result: 'passed' | 'later' | 'away') => void }) {
+/** `onDone(true)`: the card was put away or swapped. */
+function Questions({ ask, advice, onAdvice, onDone }: {
+  ask: SafetyAsk
+  advice?: SafetyKind
+  onAdvice: (kind?: SafetyKind) => void
+  onDone: (away?: boolean) => void
+}) {
   const { toast } = useNav()
   const today = useToday()
   const state = useAppState()
   const [step, setStep] = useState(0)
-  const [advice, setAdvice] = useState(false)
   const [busy, setBusy] = useState(false)
   // The support and the emergency number depend on the country, so nothing shows before it is known.
   if (!state) return null
@@ -79,18 +89,18 @@ export function Questions({ ask, onDone }: { ask: SafetyAsk; onDone: (result: 'p
     return run({ type: 'answerSafety', runId: ask.runId, suitable })
   }
   const pass = async () => {
-    setAdvice(false)
+    onAdvice(undefined)
     if (step + 1 < kinds.length) setStep(step + 1)
-    else if (await answer(true)) onDone('passed')
+    else if (await answer(true)) onDone()
   }
   const stop = async () => {
     // Advice alone hides nothing: the week gets another card.
-    if (await (startsOn ? run({ type: 'swapWeek', week: startsOn }) : answer(false))) onDone('away')
+    if (await (startsOn ? run({ type: 'swapWeek', week: startsOn }) : answer(false))) onDone(true)
   }
 
   const shared = { kind, country, busy, problem: null, running: !startsOn, onPass: pass }
   // A blocking check has put the card away already, so there is only the way out.
-  if (advice) return <SafetyAdvice key="advice" {...shared} onOther={blocks ? () => onDone('away') : stop} />
+  if (advice) return <SafetyAdvice key="advice" {...shared} onOther={blocks ? () => onDone(true) : stop} />
   // The workout check only advises, so its card starts without an answer too.
   const waits = kinds.some((k) => k !== 'workout')
   return (
@@ -109,10 +119,10 @@ export function Questions({ ask, onDone }: { ask: SafetyAsk; onDone: (result: 'p
           : waits
             ? 'Without an answer by Monday, another card takes the week and this one waits for later.'
             : undefined,
-        onLater: () => onDone('later'),
+        onLater: () => onDone(),
       }}
       onSome={() => {
-        setAdvice(true)
+        onAdvice(kind)
         if (blocks) void answer(false)
       }}
     />

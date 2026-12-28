@@ -108,6 +108,15 @@ test('one tap checks in, and the card has its details behind it', async ({ page 
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
+test('a check-in in one tab shows in another one', async ({ page, context }) => {
+  await open(page, ['lib:walk'], at(1))
+  const other = await context.newPage()
+  await other.goto(`/?now=${at(1)}`)
+  await expect(other.getByRole('button', { name: 'Done for today' })).toBeVisible()
+  await page.getByRole('button', { name: 'Done for today' }).click()
+  await expect(other.getByText('Done for today. See you tomorrow.')).toBeVisible()
+})
+
 test('the day after a miss offers a way on without blocking today', async ({ page }) => {
   await open(page, ['lib:walk'], at(2, '09:00'))
   await expect(page.getByText('Yesterday is open')).toBeVisible()
@@ -228,7 +237,7 @@ test('a card asks its safety question again after a pause', async ({ page }) => 
 
 test('a past day has its own sheet, and “Not today” its three choices (D36, D47)', async ({ page }) => {
   await open(page, ['lib:walk'], at(3))
-  await expect(page.getByText('Monday and Yesterday are open')).toBeVisible()
+  await expect(page.getByText('Monday and yesterday are open')).toBeVisible()
   await page.getByRole('button', { name: 'Monday' }).click()
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'How was Monday?' })).toBeVisible()
   await shot(page, 'past-day')
@@ -280,6 +289,19 @@ test('in a stack of three, the check-in of a writing card is on the first screen
   })
   await expect(page.getByLabel('Write it here')).toBeVisible()
   await shot(page, 'stack-write')
+  await reachable(page, /^Done for today$/)
+  await accessible(page)
+  await noSidewaysScroll(page)
+})
+
+test('with the alcohol warning and a stack of two, the check-in is on the first screen (D19)', async ({ page }) => {
+  await open(page, ['lib:journal'], at(1), (state) => {
+    const run = state.runs[0]!
+    // Started today, so the warning shows. The older card is written onto the device directly.
+    state.runs.push({ ...run, id: 'run:2027-01-04:lib:alcohol', challengeId: 'lib:alcohol' })
+  })
+  await expect(page.getByText('Please keep an eye out')).toBeVisible()
+  await shot(page, 'stack-alcohol')
   await reachable(page, /^Done for today$/)
   await accessible(page)
   await noSidewaysScroll(page)

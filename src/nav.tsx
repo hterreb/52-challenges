@@ -6,11 +6,11 @@ import { Toast, type Tab } from './ui'
 export type SheetName =
   | 'boons' | 'choose' | 'own' | 'settings' | 'support' | 'privacy'
   | 'people' | 'outings' | 'reminders' | 'sync' | 'usage' | 'card' | 'run' | 'review' | 'safety'
-  | 'notToday' | 'day'
+  | 'notToday' | 'day' | 'week' | 'plan' | 'saved'
 
 export interface OpenSheet {
   name: SheetName
-  /** What the sheet is about, such as a challenge ID for 'card' and 'own', or a run ID for 'run'. */
+  /** What the sheet is about, such as a Monday for 'week', a challenge ID for 'card', 'choose' and 'own', or a run ID for 'run'. */
   param?: string
 }
 
@@ -20,6 +20,8 @@ interface Nav {
   /** Sheets lie on top of each other. The last one is in front. */
   sheets: OpenSheet[]
   open(name: SheetName, param?: string): void
+  /** Shows another sheet in the place of the front one. */
+  replace(name: SheetName, param?: string): void
   /** Closes the front sheet. The phone's back button does the same. */
   close(): void
   /** Closes every sheet and shows a tab. */
@@ -84,6 +86,7 @@ export function NavProvider({ children }: { children: ReactNode }) {
     history.pushState({ depth: depthOf(history.state) + 1 }, '')
     setSheets((all) => [...all, { name, param }])
   }, [])
+  const replace = useCallback((name: SheetName, param?: string) => setSheets((all) => [...all.slice(0, -1), { name, param }]), [])
   const close = useCallback(() => {
     if (depthOf(history.state)) history.back()
   }, [])
@@ -94,8 +97,8 @@ export function NavProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const nav = useMemo(
-    () => ({ tab, setTab, sheets, open, close, goTo, toast: setMessage }),
-    [tab, sheets, open, close, goTo],
+    () => ({ tab, setTab, sheets, open, replace, close, goTo, toast: setMessage }),
+    [tab, sheets, open, replace, close, goTo],
   )
   return (
     <NavContext value={nav}>

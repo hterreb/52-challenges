@@ -10,7 +10,7 @@ import { useActions } from './actions'
 import { CheckInControls } from './CheckInControls'
 import { DetailAsk } from './DetailForm'
 import { DETAIL_LABELS } from '../cards/text'
-import { inWords, longDate, restWord, restWords, weekday } from './format'
+import { inWords, longDate, restWord, restWords, weekday, whereTo } from './format'
 import { KeptChecks } from './KeptChecks'
 import { loadClosed, saveClosed } from './local'
 import { OpenDays, openDays } from './OpenDays'
@@ -129,7 +129,8 @@ export function TodayScreen({ today }: { today: TodayView }) {
   // Newest first, so the oldest lies at the top of the pile.
   const older = today.cards.filter((c) => c !== front).reverse()
 
-  const reminders = paused ? [] : today.cards.filter((c) => c.showSafetyReminder)
+  // Not while its question is open: that holds the same signs.
+  const reminders = paused ? [] : today.cards.filter((c) => c.showSafetyReminder && !today.askSafety.some((a) => a.runId === c.runId))
   // The review lists the days of the weeks before, so here are only the days since Monday.
   const monday = addDays(today.date, 1 - today.dayOfWeek)
   const dayId = (d: { card: CardView; date: string }) => `day:${d.card.runId}:${d.date}`
@@ -150,8 +151,12 @@ export function TodayScreen({ today }: { today: TodayView }) {
     if (!outcome.ok) toast(outcome.message)
   }
 
+  // The planned card that made room is named once: “OK” closes it for good (D54, D55).
+  const roomId = `room:${monday}`
+  const madeRoom = !paused && !today.madeRoom?.told && !closed.includes(roomId) ? today.madeRoom : undefined
+
   // One piece of news at a time, after the safety question and the open days: the review, the light version, the
-  // question for a planned card, a kept habit.
+  // question for a planned card, a kept habit, the card that made room.
   let news = today.askSafety.length ? <SafetyNotice today={today} /> : <KeptChecks today={today} />
   if (today.review) {
     news = <ReviewEntry today={today} />
@@ -174,15 +179,28 @@ export function TodayScreen({ today }: { today: TodayView }) {
         {front.lightCostsBoon && ' This week then earns no boon.'}
       </Notice>
     )
+  } else if (madeRoom && !today.askSafety.length && !today.keptDue.length) {
+    news = (
+      <Notice
+        title={whereTo(madeRoom)}
+        actions={
+          <Button variant="outline" onClick={() => leave([roomId])}>
+            OK
+          </Button>
+        }
+      >
+        It made room for something else this week.
+      </Notice>
+    )
   }
 
   // A smaller card keeps the check-in on the first screen when something else needs the room.
   const crowded =
-    older.length > 0 || reminders.length > 0 || today.askSafety.length > 0 || missed.length > 0 || today.review !== undefined || !!heavy || today.keptDue.length > 0 || today.bringBack.length > 0 ||
+    older.length > 0 || reminders.length > 0 || today.askSafety.length > 0 || missed.length > 0 || today.review !== undefined || !!heavy || !!madeRoom || today.keptDue.length > 0 || today.bringBack.length > 0 ||
     (front !== undefined && !front.doneToday && (front.challenge.checkType !== 'tap' || front.needed < 7 || front.amount.asks !== undefined))
 
-  // A stack under a card that has something to fill in: its days go in one line.
-  const dense = older.length > 0 && front !== undefined && !front.doneToday && front.challenge.checkType !== 'tap'
+  // A stack under a card with something to fill in, or with open days below it: its days go in one line.
+  const dense = older.length > 0 && front !== undefined && !front.doneToday && (front.challenge.checkType !== 'tap' || missed.length > 0)
 
   return (
     <Screen title={paused ? 'Paused' : weekday(today.date)} right={<BoonBalance balance={today.boons} onClick={() => open('boons')} />}>
@@ -202,7 +220,9 @@ export function TodayScreen({ today }: { today: TodayView }) {
       ))}
       {paused && (
         <p>
-          {paused.backOn ? `Paused until ${longDate(paused.backOn)}.` : 'Paused for as long as you need.'} No reminders until then,
+          {paused.backOn
+            ? `Paused until ${longDate(paused.backOn)}. No reminders until then, `
+            : 'Paused for as long as you need. No reminders until you come back, '}
           and nothing counts against you.
         </p>
       )}
@@ -230,7 +250,9 @@ export function TodayScreen({ today }: { today: TodayView }) {
       {front && !older.length && !missed.length && !today.review && !today.askSafety.length && !asks && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
       <div className="ui-grow" />
       {paused ? (
-        <Button onClick={() => run({ type: 'endPause' }, 'Good to have you back.')}>Come back early</Button>
+        <Button variant="outline" onClick={() => run({ type: 'endPause' }, 'Good to have you back.')}>
+          Come back early
+        </Button>
       ) : (
         front && (
           <>

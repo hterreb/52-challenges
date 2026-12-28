@@ -1,20 +1,10 @@
 /** The safety check and what follows it. The answer is passed on as a callback and kept nowhere. */
-import { useCallback, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { emergencyNumber, safetyChecks } from '../../domain/safety'
 import type { SafetyKind, Suit } from '../../domain/types'
 import { useNav } from '../../nav'
 import { Button, SuitIcon } from '../../ui'
-import { Support } from './text'
-
-/** A new step is read out from its top. */
-function Step({ children }: { children: ReactNode }) {
-  const focus = useCallback((el: HTMLDivElement | null) => el?.focus(), [])
-  return (
-    <div className="ch-step" ref={focus} tabIndex={-1}>
-      {children}
-    </div>
-  )
-}
+import { Step, Support } from './text'
 
 interface CheckProps {
   kind: SafetyKind
@@ -88,14 +78,16 @@ export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onS
   )
 }
 
+/** The sheet around it has `advice.title` as its title. */
 export function SafetyAdvice({ kind, country, busy, problem, onPass, onOther, running }: Omit<CheckProps, 'suit' | 'onSome' | 'about'>) {
   const { open } = useNav()
   const check = safetyChecks[kind]
   const advice = check.advice!
   const number = emergencyNumber(country)
+  // Where the card cannot go on, finding support is the main way out.
+  const leads = check.support && check.blocks
   return (
     <Step>
-      <h3>{advice.title}</h3>
       <p>{advice.body}</p>
       {advice.emergency && (
         <div className="ch-box">
@@ -110,12 +102,12 @@ export function SafetyAdvice({ kind, country, busy, problem, onPass, onOther, ru
       {problem}
       <div className="ui-stackv">
         {check.support && (
-          <Button variant="outline" onClick={() => open('support')}>
+          <Button variant={leads ? 'solid' : 'outline'} onClick={() => open('support')}>
             Find support near me
           </Button>
         )}
         {check.blocks ? (
-          <Button onClick={onOther}>{running ? 'Back to today' : 'Choose another card'}</Button>
+          <Button variant={leads ? 'outline' : 'solid'} onClick={onOther}>{running ? 'Back to today' : 'Choose another card'}</Button>
         ) : (
           <>
             <Button disabled={busy} onClick={onPass}>

@@ -106,6 +106,12 @@ describe('planning the year (D23, D24)', () => {
     expect(running(sunday.on(week(2)))).toEqual([first.challenge.id])
   })
 
+  it('names an own amount in the label of a card that waits', () => {
+    const sunday = new Sim({ random: true, today: day(7) })
+    plan(sunday, 2, 'walk', { level: 'own', ownAmount: { text: '45 minutes' } })
+    expect(sunday.view().cards[0]).toMatchObject({ amount: { text: '45 minutes' }, label: expect.stringContaining('45 minutes') })
+  })
+
   it('says so when no card is left', () => {
     const sim = new Sim()
     expect(sim.view()).toMatchObject({ mode: 'choose', next: { what: 'nothing' }, cards: [] })
@@ -227,6 +233,23 @@ describe('changing the plan (D23)', () => {
     }
   })
 
+  it('puts every week back after “Undo”, and random cards stay random', () => {
+    const { sim } = started()
+    plan(sim, 3, 'read')
+    plan(sim, 7, 'read')
+    const random = [...planned(sim).values()].find((c) => c.week > week(3) && c.challenge.id !== lib('read'))!.challenge.id
+    for (const id of [lib('read'), random]) {
+      const before = sim.state
+      sim.ok({ type: 'hideChallenge', challengeId: id })
+      sim.ok({ type: 'unhideChallenge', challengeId: id, restore: { plan: before.plan, saved: before.saved } })
+      const cards = (plan: typeof before.plan) =>
+        plan.filter((w) => !w.deleted).map(({ updatedAt: _, ...w }) => w).sort((a, b) => a.id.localeCompare(b.id))
+      expect(cards(sim.state.plan)).toEqual(cards(before.plan))
+      expect(sim.state.saved.filter((s) => !s.deleted)).toEqual(before.saved.filter((s) => !s.deleted))
+      expect(sim.state.settings.hiddenChallenges).toEqual([])
+    }
+  })
+
   it('replaces a hidden topic too, but lets the person plan such a card afterwards', () => {
     const { sim } = started()
     plan(sim, 3, 'veg')
@@ -284,10 +307,20 @@ describe('Monday (D25)', () => {
     expect(sim.view().next).toMatchObject({ week: week(2), what: 'makesRoom', makesRoom: { challenge: { id: next }, to: 'saved' } })
     on(sim, 2)
     expect(running(sim)).toEqual([lib('walk')])
-    expect(sim.view().madeRoom).toMatchObject({ challenge: { id: next }, to: 'saved' })
+    expect(sim.view().madeRoom).toMatchObject({ challenge: { id: next }, to: 'saved', told: true })
     expect(savedIds(sim)).toEqual([next])
     // Said in this week only.
     expect(on(sim, 3).view().madeRoom?.challenge.id).not.toBe(next)
+  })
+
+  it('knows that no review has said it yet when a check-in took the week', () => {
+    const { sim, walk } = started()
+    sim.live(walk)
+    sim.on(week(2)).check(walk, 8)
+    expect(sim.view().madeRoom).toBeDefined()
+    expect(sim.view().madeRoom?.told).toBeUndefined()
+    sim.review()
+    expect(sim.view().madeRoom?.told).toBe(true)
   })
 
   it('answers what Monday brings for each answer to the review, and changes nothing', () => {

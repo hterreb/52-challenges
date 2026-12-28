@@ -4,7 +4,7 @@
  * the next command writes it down. It never depends on when or how often the app was opened.
  */
 import type {
-  CardSetup, Challenge, Change, LocalDate, MakesRoom, NextWeek, PlannedCard, PlanWeek, Run, SavedCard, Synced,
+  CardSetup, Challenge, Change, LocalDate, MakesRoom, NextWeek, PlannedCard, PlanWeek, Restore, Run, SavedCard, Synced,
 } from '../types'
 import { addDays, dayStart, daysBetween, later, weekDays } from './dates'
 import { WEEK_DAYS, inStack, live, type Model } from './model'
@@ -304,10 +304,14 @@ export function openPlan(m: Model, at = 0) {
     coming().filter((w) => (w.id === thisWeek || w.id === m.nextMonday) && isUnanswered(w) && !isPaused(w.id))
 
   /** The card that had to make room this week, if the app says so. */
-  const madeRoom = (): MakesRoom | undefined => {
-    const challenge = byId.get(weeks.get(thisWeek)?.gaveWay ?? '')
+  const madeRoom = (): (MakesRoom & { told?: true }) | undefined => {
+    const w = weeks.get(thisWeek)
+    const challenge = byId.get(w?.gaveWay ?? '')
     const to = challenge && placeOf(challenge.id, thisWeek)
-    return to ? { challenge: challenge!, to } : undefined
+    if (!to) return
+    // Not if the person added the card: then the review said that it joins, and its safety check had no answer.
+    const told = w!.outcome === 'madeRoom' && !w!.joins && m.closed.has(addDays(thisWeek, -WEEK_DAYS))
+    return { challenge: challenge!, to, ...(told && { told }) }
   }
 
   const savedCards = () =>
@@ -319,6 +323,15 @@ export function openPlan(m: Model, at = 0) {
         const challenge = byId.get(challengeId)!
         return { challenge, ...card, amount: m.amountOf(challenge, s) }
       })
+
+  /** Puts the coming weeks and the saved cards back as they were. A week that was decided since stays. */
+  const restore = (before: Restore) => {
+    for (const { id, updatedAt, deleted, ...week } of before.plan) {
+      const now = weeks.get(id)
+      if (!deleted && !week.outcome && now && !now.outcome && now.updatedAt !== updatedAt) put(id, week)
+    }
+    for (const card of live(before.saved)) if (!saved.has(card.id)) saved.set(card.id, { ...card, updatedAt: at })
+  }
 
   /* ---------- What to write ---------- */
 
@@ -344,7 +357,7 @@ export function openPlan(m: Model, at = 0) {
     week: (monday: LocalDate) => weeks.get(monday),
     covers: (monday: LocalDate) => monday >= settings.startOn! && monday < endFrom(later(settings.startOn!, thisWeek)),
     put, clear, coming, savedSetup, pick, join, mustAnswer, settle, changes,
-    openMonday, runsOn, next, asking, madeRoom, view, savedCards,
+    openMonday, runsOn, next, asking, madeRoom, view, savedCards, restore,
   }
 }
 

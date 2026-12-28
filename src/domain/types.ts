@@ -66,7 +66,7 @@ export interface Challenge {
   note?: string
   /** Counts for the day the person wakes up: the evening rule skips it (D38). */
   morning?: true
-  /** Active days a week after the first good week, without a question (D40). */
+  /** Active days a week from the second week on, without a question (D40). */
   thenDays?: DayCount
   /** The review says once that benefits showed at eight weeks. */
   eightWeeks?: true
@@ -318,6 +318,9 @@ export interface DeviceSettings {
 
 /* ---------- Commands ---------- */
 
+/** The plan as it was before a card was hidden. */
+export type Restore = Pick<AppState, 'plan' | 'saved'>
+
 export type Command =
   /** Plans all 52 weeks at once (D23). `seed` is for tests: without it, the time of set-up is the seed. */
   | { type: 'completeSetup'; hiddenTopics: Topic[]; country: string; seed?: number }
@@ -334,7 +337,8 @@ export type Command =
   /** A kept habit from `TodayView.bringBack` gets its card back next Monday (D34). */
   | { type: 'bringBack'; runId: string }
   | { type: 'hideChallenge'; challengeId: string }
-  | { type: 'unhideChallenge'; challengeId: string }
+  /** With `restore`, for “Undo” right after hiding: the coming weeks and the saved cards are as they were again. */
+  | { type: 'unhideChallenge'; challengeId: string; restore?: Restore }
   | { type: 'saveOwn'; challenge: Omit<Challenge, 'id' | 'source'>; id?: string }
   | { type: 'deleteOwn'; id: string }
   | { type: 'checkIn'; runId: string; date: LocalDate; rest?: boolean; value?: number; text?: string; person?: string }
@@ -568,8 +572,8 @@ export interface TodayView {
   newCardStartsOn: LocalDate
   /** What the next Monday brings if every running card goes on. `Engine.nextWeek` answers it for other decisions. */
   next?: NextWeek
-  /** The planned card that had to make room this week. Not set again when the same card moves on (D55). */
-  madeRoom?: MakesRoom
+  /** The planned card that had to make room this week. Not set again when the same card moves on (D55). `told`: the review said it. */
+  madeRoom?: MakesRoom & { told?: true }
   /** Good weeks still needed on the newest card before another can join. */
   goodWeeksToAdd?: number
   /** Kept habits whose weekly check is due, with or without a running week (D21). */
@@ -585,7 +589,7 @@ export interface TodayView {
 export interface YearCell {
   /** 'review': over, with check-ins, and not answered yet. 'open': still to come. */
   state: WeekResult | 'review' | 'now' | 'open'
-  /** Suit of that week's newest card. */
+  /** Suit of that week's newest card, or else of the planned one. */
   suit?: Suit
 }
 
@@ -596,7 +600,17 @@ export interface YearDetail {
   /** A pause touched the week. */
   pause?: Pause['kind']
   /** The cards of that week, newest first. `result` is set once the week is closed. */
-  cards: { runId: string; title: string; suit: Suit; amount: string; count: number; needed: number; result?: WeekResult }[]
+  cards: {
+    runId: string
+    title: string
+    suit: Suit
+    amount: string
+    count: number
+    needed: number
+    result?: WeekResult
+    /** The seven days of that week. */
+    pips: Pip[]
+  }[]
 }
 
 export interface YearView {

@@ -1,6 +1,8 @@
-/** Dates and the sentences for what the app says no to. */
+/** Dates, the sentences for what the app says no to, and the steps of a sheet. */
+import { useCallback, type ReactNode } from 'react'
 import { generalAdvice, supportFor, type SupportKind } from '../../domain/safety'
-import type { LocalDate, Refusal, TodayView } from '../../domain/types'
+import type { LocalDate, Refusal } from '../../domain/types'
+import { addDays } from '../../domain/engine/dates'
 
 function dateParts(date: LocalDate, options: Intl.DateTimeFormatOptions) {
   const [y, m, d] = date.split('-').map(Number)
@@ -8,22 +10,22 @@ function dateParts(date: LocalDate, options: Intl.DateTimeFormatOptions) {
   return (type: string) => parts.find((p) => p.type === type)?.value
 }
 
+/** '11 January' */
+export function shortDate(date: LocalDate): string {
+  const get = dateParts(date, { day: 'numeric', month: 'long' })
+  return `${get('day')} ${get('month')}`
+}
+
+/** A week as '5–11 April' or '29 March – 4 April'. `last` is the Monday of the last week, if there are several. */
+export function weekRange(monday: LocalDate, last = monday): string {
+  const to = addDays(last, 6)
+  return monday.slice(0, 7) === to.slice(0, 7) ? `${Number(monday.slice(8))}–${shortDate(to)}` : `${shortDate(monday)} – ${shortDate(to)}`
+}
+
 /** 'Thursday 28 December' */
 export function longDate(date: LocalDate): string {
   const get = dateParts(date, { weekday: 'long', day: 'numeric', month: 'long' })
   return `${get('weekday')} ${get('day')} ${get('month')}`
-}
-
-/** When a card chosen now starts. While another card runs, that depends on the review. */
-export function startLine({ newCardStartsOn, next }: TodayView): string {
-  const date = longDate(newCardStartsOn)
-  return !next || next.what === 'starts' || next.what === 'nothing'
-    ? `It starts on ${date}.`
-    : `It’s planned for ${date}. If it can’t start then, it moves to a later week.`
-}
-
-export function moreGoodWeeks(n: number): string {
-  return `${n} more good ${n === 1 ? 'week' : 'weeks'} with your newest card and you can add another.`
 }
 
 export function refusalSentence(reason: Refusal): string {
@@ -51,6 +53,22 @@ export function refusalSentence(reason: Refusal): string {
     default:
       return 'That didn’t work. Please try again.'
   }
+}
+
+/** A new step of a sheet is read out, and seen, from its top. */
+export function Step({ children }: { children: ReactNode }) {
+  const focus = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    // Focus alone would scroll a long step and leave the title and Close above the screen.
+    el.focus({ preventScroll: true })
+    const sheet = el.closest('dialog')
+    if (sheet) sheet.scrollTop = 0
+  }, [])
+  return (
+    <div className="ch-step" ref={focus} tabIndex={-1}>
+      {children}
+    </div>
+  )
 }
 
 export const NOT_SAVED = 'That didn’t save. Please try again.'

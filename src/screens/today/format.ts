@@ -1,4 +1,4 @@
-import type { CardView, LocalDate } from '../../domain/types'
+import type { CardView, LocalDate, MakesRoom } from '../../domain/types'
 
 function parts(date: LocalDate, options: Intl.DateTimeFormatOptions) {
   const [y, m, d] = date.split('-').map(Number)
@@ -18,7 +18,7 @@ export function longDate(date: LocalDate) {
 /** What a day without the challenge is called on this card (D50). */
 export const restWord = (card: CardView) => (card.challenge.workout ? 'Rest day' : 'Day off')
 
-const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six']
+const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
 export const inWords = (n: number) => WORDS[n] ?? String(n)
 
 const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1)
@@ -34,3 +34,7 @@ export function restWords(card: CardView): string | undefined {
   if (card.challenge.workout && used > 0) return `${capital(inWords(used).toLowerCase())} ${used === 1 ? one : many} used, ${inWords(left).toLowerCase()} left.`
   return `${inWords(left)} ${left === 1 ? one : many} left.`
 }
+
+/** 'Read is saved for later', or 'Read waits until Monday 18 January' */
+export const whereTo = ({ challenge, to }: MakesRoom) =>
+  `${challenge.title} ${to === 'saved' ? 'is saved for later' : `waits until ${longDate(to)}`}`

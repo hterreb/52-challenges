@@ -205,26 +205,25 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
     }
     return [...weekIds].map((weekId) => ({ id: `${weekId}:${runId}`, weekId, runId, level, amount, updatedAt: 0 }))
   }
-  /** Challenges with `thenDays` that have had a good week. From then on their weeks need that many days (D40). */
-  const eased = new Set<string>()
+  /** Challenges that had their first week. From the second on, one with `thenDays` needs that many days (D40). */
+  const begun = new Set<string>()
   const ease = (challenge: Challenge, amount: Amount): Amount =>
-    challenge.thenDays && eased.has(challenge.id) ? { ...amount, activeDays: challenge.thenDays } : amount
+    challenge.thenDays && begun.has(challenge.id) ? { ...amount, activeDays: challenge.thenDays } : amount
 
   const rows: RunWeek[] = [
     ...[...recorded.values()].filter((rw) => runById.has(rw.runId)),
     ...runs.flatMap(worked).filter((rw) => !recorded.has(rw.id)),
   ]
     .sort((a, b) => a.weekId.localeCompare(b.weekId) || byNewest(runOf(a), runOf(b)))
-    // One week after the other, because a good week changes what the later ones need.
+    // One week after the other, because the first one changes what the later ones need.
     .map((stored) => {
       const challenge = challengeOf(runOf(stored).challengeId)!
       const done = closed.has(stored.weekId)
       // A reviewed record stays as it was answered.
-      let row = done && recorded.has(stored.id) ? stored : { ...stored, amount: ease(challenge, stored.amount) }
+      const row = done && recorded.has(stored.id) ? stored : { ...stored, amount: ease(challenge, stored.amount) }
+      begun.add(challenge.id)
       // A good week stays good. Anything else follows the check-ins, which another phone can bring in later.
-      if (done && !isGood(row.result)) row = { ...row, result: resultOf(row) }
-      if (challenge.thenDays && isGood(done ? row.result : resultOf(row))) eased.add(challenge.id)
-      return row
+      return done && !isGood(row.result) ? { ...row, result: resultOf(row) } : row
     })
   const amountOf = (challenge: Challenge, run: CardSetup) => ease(challenge, amountFor(challenge, run))
 
