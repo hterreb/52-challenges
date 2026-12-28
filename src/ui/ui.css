@@ -294,7 +294,7 @@ button.ui-strip-info {
   min-width: 0;
 }
 .ui-strip-name .ui-card-title,
-.ui-strip-name .ui-card-sub { display: block; }
+.ui-strip-name .ui-card-goal { display: block; }
 .ui-strip-name .ui-card-title { font-size: 1.375rem; }
 .ui-strip-pips {
   display: flex;

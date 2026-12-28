@@ -473,13 +473,13 @@ describe('safety', () => {
     expect((await button('Answer the safety question')).closest('.ui-notice')?.textContent).toContain('No alcohol')
     await press('Answer the safety question')
     await press('None of these')
-    await says(/^No alcohol moves to Monday/)
+    await says(/^No alcohol waits until Monday/)
     await press('OK')
-    expect(screen.queryByText(/moves to Monday/)).toBeNull()
+    expect(screen.queryByText(/waits until Monday/)).toBeNull()
     first.unmount()
     render(<App />)
     await button('Card details')
-    expect(screen.queryByText(/moves to Monday/)).toBeNull()
+    expect(screen.queryByText(/waits until Monday/)).toBeNull()
   })
 
   it('does not say again what the review said about it', async () => {
@@ -493,7 +493,7 @@ describe('safety', () => {
     at(8)
     render(<App />)
     await button('Done for today')
-    expect(screen.queryByText(/moves to Monday/)).toBeNull()
+    expect(screen.queryByText(/waits until Monday/)).toBeNull()
   })
 
   it('says that stop-smoking medicines are fine', async () => {

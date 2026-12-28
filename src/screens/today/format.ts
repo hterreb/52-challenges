@@ -35,6 +35,6 @@ export function restWords(card: CardView): string | undefined {
   return `${inWords(left)} ${left === 1 ? one : many} left.`
 }
 
-/** 'Read is saved for later', or 'Read moves to Monday 18 January' */
+/** 'Read is saved for later', or 'Read waits until Monday 18 January' */
 export const whereTo = ({ challenge, to }: MakesRoom) =>
-  `${challenge.title} ${to === 'saved' ? 'is saved for later' : `moves to ${longDate(to)}`}`
+  `${challenge.title} ${to === 'saved' ? 'is saved for later' : `waits until ${longDate(to)}`}`

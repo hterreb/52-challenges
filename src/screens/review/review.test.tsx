@@ -248,7 +248,7 @@ describe('weekly review', () => {
       await check(run, 7)
       await ok({ type: 'planCard', week: day(8), challengeId: next.id })
       await look()
-      await sees(new RegExp(`^${next.title} moves to Monday`))
+      await sees(new RegExp(`^${next.title} waits until Monday`))
       await sees('Next week’s card takes over')
       await sees('Go for a walk carries on and takes its place next week.')
       await choose(/^Finish it/)

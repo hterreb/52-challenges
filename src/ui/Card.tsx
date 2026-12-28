@@ -49,6 +49,17 @@ function shortDate(date: LocalDate): string {
   return `${get('weekday')} ${get('day')} ${get('month')}`
 }
 
+/**
+ * '20 minutes, every day'. An amount that says how often by itself, such as 'Once a day', is not followed by the same
+ * again, and 'None' is in the title already.
+ */
+function amountLine({ amount: { text }, needed, challenge }: CardView): string {
+  const goal = goalLine(needed, challenge.workout)
+  if (text === 'None') return goal
+  if (challenge.workout || !/\b(every|daily|days?|evenings|week)\b/i.test(text)) return `${text}, ${goal[0]!.toLowerCase()}${goal.slice(1)}`
+  return needed === 7 ? text : `${text}, ${goal.split(', ')[1]}`
+}
+
 interface CardProps {
   card: CardView
   compact?: boolean
@@ -68,7 +79,7 @@ export function Card({ card, compact, sub = card.challenge.evening ? undefined :
         <div className="ui-card-name">
           <div className="ui-card-title">{card.challenge.title}</div>
           {sub && <div className="ui-card-sub">{sub}</div>}
-          <div className="ui-card-goal">{goalLine(card.needed, card.challenge.workout)}</div>
+          <div className="ui-card-goal">{amountLine(card)}</div>
         </div>
       </div>
       <div className="ui-card-body">
@@ -122,7 +133,7 @@ export function CardStrip({ card, onCheck, onSelect }: { card: CardView; onCheck
             <PipShape key={`${i}${pip}`} card={card} pip={pip} stamp={stamp === i} />
           ))}
         </span>
-        {card.opensAt && <span className="ui-card-sub">From {card.opensAt}</span>}
+        <span className="ui-card-goal">{card.opensAt ? `From ${card.opensAt}` : amountLine(card)}</span>
       </span>
     </>
   )
