@@ -147,7 +147,7 @@ describe('marks', () => {
   it('sums up the year in words and shows the key', () => {
     render(<YearGrid cells={[{ state: 'full', suit: 'body' }, { state: 'paused' }, { state: 'now', suit: 'mind' }, { state: 'open' }]} />)
     expect(screen.getByRole('img', { name: 'Your year: 1 full, 0 covered, 0 short, 0 empty, 1 paused, this is week 3.' })).toBeTruthy()
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Full week', 'Covered', 'Short week', 'Empty', 'Paused', 'To look back on', 'This week', 'To come'])
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Full week', 'Covered', 'Short week', 'Empty', 'Paused', 'To look back on', 'This week', 'Coming'])
   })
 })
 

@@ -1,4 +1,5 @@
-/** Dates and the sentences for what the app says no to. */
+/** Dates, the sentences for what the app says no to, and the steps of a sheet. */
+import { useCallback, type ReactNode } from 'react'
 import { generalAdvice, supportFor, type SupportKind } from '../../domain/safety'
 import type { LocalDate, Refusal } from '../../domain/types'
 
@@ -45,6 +46,22 @@ export function refusalSentence(reason: Refusal): string {
     default:
       return 'That didn’t work. Please try again.'
   }
+}
+
+/** A new step of a sheet is read out, and seen, from its top. */
+export function Step({ children }: { children: ReactNode }) {
+  const focus = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    // Focus alone would scroll a long step and leave the title and Close above the screen.
+    el.focus({ preventScroll: true })
+    const sheet = el.closest('dialog')
+    if (sheet) sheet.scrollTop = 0
+  }, [])
+  return (
+    <div className="ch-step" ref={focus} tabIndex={-1}>
+      {children}
+    </div>
+  )
 }
 
 export const NOT_SAVED = 'That didn’t save. Please try again.'

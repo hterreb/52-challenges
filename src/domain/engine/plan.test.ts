@@ -227,6 +227,23 @@ describe('changing the plan (D23)', () => {
     }
   })
 
+  it('puts every week back after “Undo”, and random cards stay random', () => {
+    const { sim } = started()
+    plan(sim, 3, 'read')
+    plan(sim, 7, 'read')
+    const random = [...planned(sim).values()].find((c) => c.week > week(3) && c.challenge.id !== lib('read'))!.challenge.id
+    for (const id of [lib('read'), random]) {
+      const before = sim.state
+      sim.ok({ type: 'hideChallenge', challengeId: id })
+      sim.ok({ type: 'unhideChallenge', challengeId: id, restore: { plan: before.plan, saved: before.saved } })
+      const cards = (plan: typeof before.plan) =>
+        plan.filter((w) => !w.deleted).map(({ updatedAt: _, ...w }) => w).sort((a, b) => a.id.localeCompare(b.id))
+      expect(cards(sim.state.plan)).toEqual(cards(before.plan))
+      expect(sim.state.saved.filter((s) => !s.deleted)).toEqual(before.saved.filter((s) => !s.deleted))
+      expect(sim.state.settings.hiddenChallenges).toEqual([])
+    }
+  })
+
   it('replaces a hidden topic too, but lets the person plan such a card afterwards', () => {
     const { sim } = started()
     plan(sim, 3, 'veg')

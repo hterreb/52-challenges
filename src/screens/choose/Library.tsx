@@ -4,6 +4,7 @@ import { engine } from '../../domain/engine'
 import type { Challenge, Suit } from '../../domain/types'
 import { Button, ChipGroup, SUIT_NAMES } from '../../ui'
 import { browsable } from '../cards'
+import { HiddenCards } from '../cards/HiddenCards'
 import { SUITS, amountText } from '../cards/text'
 import { Rows, type Row } from './rows'
 import type { Plan } from './usePlan'
@@ -28,8 +29,9 @@ export function Library({ plan, onPick, onOwn }: Props) {
   const saved: Row[] = plan.year.saved
     .filter((s) => fits(s.challenge))
     .map((s) => ({ id: s.challenge.id, suit: s.challenge.suit, title: s.challenge.title, sub: amountText(s.amount), onClick: () => onPick(s.challenge.id) }))
-  const cards: Row[] = browsable(plan.state)
-    .kept.filter((c) => fits(c) && !saved.some((s) => s.id === c.id))
+  const { kept } = browsable(plan.state)
+  const cards: Row[] = kept
+    .filter((c) => fits(c) && !saved.some((s) => s.id === c.id))
     .map((c) => ({ id: c.id, suit: c.suit, title: c.title, sub: sub(c), onClick: () => onPick(c.id) }))
 
   return (
@@ -52,6 +54,12 @@ export function Library({ plan, onPick, onOwn }: Props) {
         </>
       )}
       <Rows rows={cards} />
+      {kept.length === 0 && (
+        <>
+          <p>Every card is hidden. Bring some back below.</p>
+          <HiddenCards state={plan.state} />
+        </>
+      )}
     </>
   )
 }

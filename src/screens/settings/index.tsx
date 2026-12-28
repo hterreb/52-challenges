@@ -190,7 +190,9 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
         )}
       </section>
 
-      <Backup startOn={startOn} />
+      <Backup startOn={startOn}>
+        <Erase />
+      </Backup>
 
       <section className="ui-stackv" aria-labelledby="st-about">
         <h3 id="st-about">About</h3>
@@ -203,7 +205,6 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
           National Park, under the SIL Open Font Licence.
         </p>
         <p className="ui-quiet">Version {__APP_VERSION__}</p>
-        <Erase />
       </section>
     </>
   )
