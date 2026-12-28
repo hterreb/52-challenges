@@ -2,7 +2,8 @@
  * Reminders (D12, D41): the server gets a push address, up to three times, a time zone and a date
  * before which it stays quiet. It never learns why.
  */
-import { addDays, localDate } from '../domain/engine/dates'
+import { engine } from '../domain/engine'
+import { addDays, later, localDate } from '../domain/engine/dates'
 import { inStack } from '../domain/engine/model'
 import type { AppState, DeviceSettings, LocalDate, LocalTime } from '../domain/types'
 import { currentSubscription, pushSupport, subscribePush, unsubscribePush, type PushSupport, type SubscribeResult } from '../pwa'
@@ -19,23 +20,19 @@ const inOrder = queue()
 export const isPaused = (state: AppState, today: LocalDate) =>
   state.pauses.some((p) => !p.deleted && p.from <= today && (p.backOn === undefined || today < p.backOn))
 
-const activeRuns = (state: AppState, today: LocalDate) => state.runs.filter((run) => !run.deleted && inStack(run, today))
-
-/**
- * One time for each card, the evening time for a card without one (D39). The same time is one reminder.
- * A card that has not started counts only while no card has.
- */
-export function reminderTimes(state: AppState, today: LocalDate): LocalTime[] {
-  const active = activeRuns(state, today)
-  const started = active.filter((run) => run.startedOn <= today)
-  const times = (started.length ? started : active).map((run) => run.cue?.time ?? state.settings.eveningTime)
-  return [...new Set(times)].sort().slice(0, MAX_REMINDER_TIMES)
+/** The running cards, and while there are none, the planned card that starts next. */
+function cards(state: AppState, at: Date) {
+  const today = localDate(at)
+  const running = state.runs.filter((run) => !run.deleted && run.startedOn <= today && inStack(run, today))
+  const next = running.length ? undefined : engine.nextWeek(state, at)
+  return { running, next: next?.what === 'nothing' ? undefined : next }
 }
 
-/** Every running card has a check-in today. A rest day is one too (D50). */
-function dayDone(state: AppState, today: LocalDate): boolean {
-  const running = activeRuns(state, today).filter((run) => run.startedOn <= today)
-  return running.length > 0 && running.every((run) => state.checkIns.some((c) => c.runId === run.id && c.date === today && !c.deleted))
+/** One time for each card, the evening time for a card without one (D39). The same time is one reminder. */
+export function reminderTimes(state: AppState, at: Date): LocalTime[] {
+  const { running, next } = cards(state, at)
+  const times = (next ? [next.card] : running).map((card) => card?.cue?.time ?? state.settings.eveningTime)
+  return [...new Set(times)].sort().slice(0, MAX_REMINDER_TIMES)
 }
 
 /**
@@ -46,13 +43,14 @@ function dayDone(state: AppState, today: LocalDate): boolean {
 export function quietUntil(state: AppState, at: Date): LocalDate | undefined {
   const today = localDate(at)
   const latest = addDays(today, MAX_QUIET_DAYS)
-  let day = dayDone(state, today) ? addDays(today, 1) : today
+  const { running, next } = cards(state, at)
+  // Every running card has a check-in today. A rest day is one too (D50).
+  const done = running.length > 0 && running.every((run) => state.checkIns.some((c) => c.runId === run.id && c.date === today && !c.deleted))
+  let day = done ? addDays(today, 1) : later(today, next?.week ?? today)
   // In date order, so that a pause which follows another is seen too.
   for (const pause of state.pauses.filter((p) => !p.deleted).sort((a, b) => a.from.localeCompare(b.from))) {
     if (pause.from <= day && (pause.backOn === undefined || day < pause.backOn)) day = pause.backOn ?? latest
   }
-  const [firstStart] = activeRuns(state, today).map((run) => run.startedOn).sort()
-  if (firstStart && firstStart > day) day = firstStart
   if (day > today) return day < latest ? day : latest
 }
 
@@ -88,7 +86,7 @@ async function run() {
     return
   }
   const state = await loadState()
-  const times = reminderTimes(state, localDate(now()))
+  const times = reminderTimes(state, now())
   if (!times.length) {
     if (server) await forget(server)
     return

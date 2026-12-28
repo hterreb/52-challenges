@@ -1,16 +1,16 @@
 import { useState } from 'react'
 import { engine } from '../../domain/engine'
 import type {
-  Amount, BadgeKind, CardView, LocalDate, Refusal, ReviewDecision, ReviewItem, ReviewWeek, TodayView,
+  Amount, BadgeKind, CardView, LocalDate, MakesRoom, NextWeek, Refusal, ReviewDecision, ReviewItem, ReviewWeek, TodayView,
 } from '../../domain/types'
 import { addDays, mondayOf } from '../../domain/engine/dates'
 import { useNav } from '../../nav'
-import { dispatch, loadState, now, useToday } from '../../store'
+import { dispatch, loadState, now, useAppState, useNow, useToday } from '../../store'
 import {
   Badge, BoonBalance, BoonSeal, Button, Card, ChoiceGroup, ChoiceRow, Field, Notice, ScalePicker, Sheet, WeekPips,
 } from '../../ui'
 import { OpenDays, openDays } from '../today'
-import { restWord, weekday } from '../today/format'
+import { longDate, restWord, weekday } from '../today/format'
 import './review.css'
 
 export const BADGE_NAMES: Record<BadgeKind, string> = {
@@ -118,8 +118,9 @@ function restDaysOpen(item: ReviewItem) {
 }
 
 /** Asked before the result, because these days can still be filled in (D47). */
-function RestQuestion({ item, days, last, onPick, onFinish }: {
+function RestQuestion({ item, next, days, last, onPick, onFinish }: {
   item: ReviewItem
+  next?: NextWeek
   days: ReturnType<typeof openDays>
   last: boolean
   onPick: () => void
@@ -168,6 +169,7 @@ function RestQuestion({ item, days, last, onPick, onFinish }: {
       >
         {`Fill ${one ? 'it' : 'them'} in and it’s a full week.`}
       </Notice>
+      <RoomNote next={next} title={card.challenge.title} />
       <div className="ui-grow" />
       <Button variant="quiet" disabled={busy} onClick={onFinish}>
         {`Leave ${one ? 'it' : 'them'} open and ${last ? 'finish' : 'go on'}`}
@@ -241,6 +243,15 @@ function Badges({ kinds }: { kinds: BadgeKind[] }) {
 
 type Answer = Omit<ReviewDecision, 'runId'>
 
+/** 'Read is saved for later' */
+const whereTo = ({ challenge, to }: MakesRoom) => `${challenge.title} ${to === 'saved' ? 'is saved for later' : `moves to ${longDate(to)}`}`
+
+/** Which planned card has to make room, said before the person decides (D25), and only the first time it moves on (D55). */
+function RoomNote({ next, title, undecided }: { next?: NextWeek; title: string; undecided?: boolean }) {
+  if (next?.what !== 'makesRoom' || !next.makesRoom || next.toldBefore) return null
+  return <Notice title={whereTo(next.makesRoom)}>{undecided ? `If ${title} carries on, it takes that place.` : `${title} carries on and takes its place.`}</Notice>
+}
+
 /** Light, standard or your own amount. The days a week stay as the card sets them (D30). */
 function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: (answer: Answer) => void; onBack: () => void }) {
   const { card } = item
@@ -300,19 +311,19 @@ function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: 
   )
 }
 
-type Next = 'keepGoing' | 'light' | 'change' | 'finish'
+type Choice = 'keepGoing' | 'light' | 'change' | 'finish'
 
 /** “What’s next?”: one choice, and one button that says it. */
-function WhatNext({ item, onAnswer, onChange }: { item: ReviewItem; onAnswer: (answer: Answer) => void; onChange: () => void }) {
+function WhatNext({ item, goesOn, onAnswer, onChange }: { item: ReviewItem; goesOn?: NextWeek; onAnswer: (answer: Answer) => void; onChange: () => void }) {
   const { card } = item
   const several = item.weeks.length > 1
   const canLighten = card.nextLevel !== 'light' && (several || item.suggestLight)
-  const [next, setNext] = useState<Next>(!several && canLighten ? 'light' : 'keepGoing')
-  const row = (value: Next, label: string, hint?: string) => (
+  const [next, setNext] = useState<Choice>(!several && canLighten ? 'light' : 'keepGoing')
+  const row = (value: Choice, label: string, hint?: string) => (
     <ChoiceRow key={value} name={`next-${card.runId}`} label={label} hint={hint} checked={next === value} onChange={() => setNext(value)} />
   )
   const light = canLighten && row('light', 'Go lighter', card.challenge.light.text)
-  const words: Record<Next, string> = { keepGoing: 'Keep going', light: 'Go lighter', change: 'Make it lighter or harder', finish: 'Finish it' }
+  const words: Record<Choice, string> = { keepGoing: 'Keep going', light: 'Go lighter', change: 'Make it lighter or harder', finish: 'Finish it' }
   const confirm = () => {
     if (next === 'change') return onChange()
     onAnswer(next === 'finish' ? { next: 'finish' } : { next: 'keepGoing', ...(next === 'light' && { level: 'light' }) })
@@ -323,15 +334,16 @@ function WhatNext({ item, onAnswer, onChange }: { item: ReviewItem; onAnswer: (a
         {!several && light}
         {row('keepGoing', 'Keep going')}
         {several ? light : row('change', 'Make it lighter or harder')}
-        {row('finish', 'Finish it', 'Then you pick a new card.')}
+        {row('finish', 'Finish it', 'Next week’s card takes over')}
       </ChoiceGroup>
+      {next !== 'finish' && <RoomNote next={goesOn} title={card.challenge.title} />}
       <Button onClick={confirm}>{several ? 'Done' : words[next]}</Button>
     </>
   )
 }
 
 /** One card of the review: what happened and what comes next. */
-function CardStep({ item, today, badges, last, onAnswer }: { item: ReviewItem; today: TodayView; badges: BadgeKind[]; last: boolean; onAnswer: (answer?: Answer) => void }) {
+function CardStep({ item, goesOn, today, badges, last, onAnswer }: { item: ReviewItem; goesOn?: NextWeek; today: TodayView; badges: BadgeKind[]; last: boolean; onAnswer: (answer?: Answer) => void }) {
   const { card } = item
   const [changing, setChanging] = useState(false)
   const [score, setScore] = useState<number>()
@@ -352,6 +364,7 @@ function CardStep({ item, today, badges, last, onAnswer }: { item: ReviewItem; t
       <ResultNote item={item} today={today} />
       <Badges kinds={badges} />
       <OpenDays days={openDays([card])} today={today.date} />
+      {(changing || item.askHabit || item.smokeFree) && <RoomNote next={goesOn} title={card.challenge.title} undecided={!changing} />}
       <div className="ui-grow" />
       {!item.decide ? (
         <Button onClick={() => onAnswer()}>{last ? (several ? 'Close these weeks' : 'Close the week') : 'Next'}</Button>
@@ -391,7 +404,7 @@ function CardStep({ item, today, badges, last, onAnswer }: { item: ReviewItem; t
           </Button>
         </>
       ) : (
-        <WhatNext item={item} onAnswer={answer} onChange={change} />
+        <WhatNext item={item} goesOn={goesOn} onAnswer={answer} onChange={change} />
       )}
     </>
   )
@@ -417,11 +430,14 @@ export function ReviewSheet() {
   const [answers, setAnswers] = useState<Record<string, Answer>>({})
   const [problem, setProblem] = useState<string>()
   const [busy, setBusy] = useState(false)
+  const [add, setAdd] = useState(false)
+  const state = useAppState()
+  const at = useNow()
   /** Cards whose open rest days are filled in one by one, or left. */
   const [picking, setPicking] = useState<string[]>([])
 
   const review = today?.review
-  if (!today || !review) {
+  if (!today || !state || !review) {
     return (
       <Sheet title="Your week" onClose={nav.close}>
         {today && !busy && <p>There’s nothing to look back on right now.</p>}
@@ -433,24 +449,22 @@ export function ReviewSheet() {
   const single = items.length === 1
   const several = weeks.length > 1
 
-  const close = async (all: Record<string, Answer>) => {
+  const decisionsOf = (all: Record<string, Answer>) =>
+    items.filter((i) => i.decide && all[i.card.runId]).map((i) => ({ runId: i.card.runId, ...all[i.card.runId]! }))
+  /** What Monday brings with these answers. */
+  const nextWith = (all: Record<string, Answer>) => engine.nextWeek(state, at, decisionsOf(all))
+
+  const close = async (all: Record<string, Answer>, added?: string) => {
     if (busy) return
     setBusy(true)
-    const asked = items.filter((i) => i.decide && all[i.card.runId])
-    const failed = await send({
-      type: 'reviewWeek',
-      weeks,
-      decisions: asked.map((i) => ({ runId: i.card.runId, ...all[i.card.runId]! })),
-    })
+    const decisions = decisionsOf(all)
+    const failed = await send({ type: 'reviewWeek', weeks, decisions, ...(added && { add: added }) })
     if (failed) {
       setBusy(false)
       return setProblem(failed)
     }
-    const kept = asked.some((i) => all[i.card.runId]!.next === 'keep')
+    const kept = decisions.some((d) => d.next === 'keep')
     nav.toast(kept ? 'This one’s kept. We’ll ask about it once a week.' : several ? 'Weeks closed.' : 'Week closed.')
-    // With no card left, Today already asks for a new one.
-    const after = engine.todayView(await loadState(), now())
-    if (!today.canAddCard && after.canAddCard && after.cards.length) addEventListener('popstate', () => nav.open('slot'), { once: true })
     nav.close()
   }
 
@@ -458,9 +472,23 @@ export function ReviewSheet() {
     const all = answer ? { ...answers, [runId]: answer } : answers
     setAnswers(all)
     setProblem(undefined)
-    if (single) void close(all)
+    if (single && nextWith(all)?.what !== 'offer') void close(all)
     else setStep(step + 1)
   }
+
+  // One card: said on its own page. Several: at the end, once every answer is known.
+  const goesOn = item && single ? nextWith({ [item.card.runId]: { next: 'keepGoing' } }) : undefined
+  const next = item ? undefined : nextWith(answers)
+  const offer = next?.what === 'offer' ? next.card : undefined
+  const finish = async () => {
+    if (!add || !offer) return close(answers)
+    // Its safety check comes first (D24). The workout check only advises. Read afresh, because the answer may be a moment old.
+    const { askSafety } = engine.todayView(await loadState(), now())
+    const ask = askSafety.find((a) => a.startsOn === offer.week && a.challenge.id === offer.challenge.id)
+    if (ask?.kinds.some((kind) => kind !== 'workout')) nav.open('safety', ask.runId)
+    else await close(answers, offer.challenge.id)
+  }
+  const goingOn = items.find((i) => answers[i.card.runId]?.next === 'keepGoing')
 
   const earned = items.slice(0, step + 1).flatMap((i) => i.weeks).filter((w) => w.earnsBoon).length
   const restDays = item && !picking.includes(item.card.runId) ? restDaysOpen(item) : undefined
@@ -492,6 +520,7 @@ export function ReviewSheet() {
           <RestQuestion
             key={item.card.runId}
             item={item}
+            next={goesOn}
             days={restDays}
             last={single}
             onPick={() => setPicking([...picking, item.card.runId])}
@@ -504,6 +533,7 @@ export function ReviewSheet() {
           <CardStep
             key={item.card.runId}
             item={item}
+            goesOn={goesOn}
             today={today}
             badges={single ? newBadges : []}
             last={single}
@@ -525,9 +555,28 @@ export function ReviewSheet() {
             ))}
           </ul>
           <Badges kinds={newBadges} />
+          <RoomNote next={next} title={goingOn?.card.challenge.title ?? 'Your card'} />
+          {offer && (
+            <ChoiceGroup legend="There’s room for another card">
+              <ChoiceRow
+                name="add"
+                label="Add next week’s card"
+                hint={offer.challenge.title}
+                checked={add}
+                onChange={() => setAdd(true)}
+              />
+              <ChoiceRow
+                name="add"
+                label="Not yet"
+                hint={next?.makesRoom && !next.toldBefore ? whereTo(next.makesRoom) : undefined}
+                checked={!add}
+                onChange={() => setAdd(false)}
+              />
+            </ChoiceGroup>
+          )}
           <div className="ui-grow" />
           {problem && <p role="alert">{problem}</p>}
-          <Button disabled={busy} onClick={() => void close(answers)}>
+          <Button disabled={busy} onClick={() => void finish()}>
             {several ? 'Close these weeks' : 'Close the week'}
           </Button>
           <Button
@@ -541,29 +590,6 @@ export function ReviewSheet() {
           </Button>
         </>
       )}
-    </Sheet>
-  )
-}
-
-/** Shown after a review that opened a slot. */
-export function AddCardOffer() {
-  const { close, open } = useNav()
-  return (
-    <Sheet title="Room for one more" onClose={close}>
-      <p>Your newest card is steady. You can add another now, or whenever you like.</p>
-      <div className="ui-grow" />
-      <Button
-        onClick={() => {
-          // Closing goes through the history, so the next sheet waits for it.
-          addEventListener('popstate', () => open('choose'), { once: true })
-          close()
-        }}
-      >
-        Add a card
-      </Button>
-      <Button variant="quiet" onClick={close}>
-        Not now
-      </Button>
     </Sheet>
   )
 }

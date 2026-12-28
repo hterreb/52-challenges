@@ -14,28 +14,28 @@ export function longDate(date: LocalDate): string {
   return `${get('weekday')} ${get('day')} ${get('month')}`
 }
 
-/** When a card taken now starts. */
-export function startLine(today: TodayView): string {
-  const date = today.newCardStartsOn
-  return date <= today.date ? 'It starts today.' : `It starts on ${longDate(date)}.`
+/** When a card chosen now starts. While another card runs, that depends on the review. */
+export function startLine({ newCardStartsOn, next }: TodayView): string {
+  const date = longDate(newCardStartsOn)
+  return !next || next.what === 'starts' || next.what === 'nothing'
+    ? `It starts on ${date}.`
+    : `It’s planned for ${date}. If it can’t start then, it moves to a later week.`
 }
 
 export function moreGoodWeeks(n: number): string {
   return `${n} more good ${n === 1 ? 'week' : 'weeks'} with your newest card and you can add another.`
 }
 
-export function refusalSentence(reason: Refusal, goodWeeksToAdd = 4): string {
+export function refusalSentence(reason: Refusal): string {
   switch (reason) {
     case 'unknownChallenge':
       return 'This card isn’t there any more.'
     case 'alreadyRunning':
       return 'This card is running. Finish it first.'
-    case 'stackFull':
-      return 'Three cards is the most. Finish one, or keep it as a habit, to make room.'
-    case 'newestNotSteady':
-      return moreGoodWeeks(goodWeeksToAdd)
-    case 'oneFoodAtATime':
-      return 'Only one food challenge runs at a time.'
+    case 'weekStarted':
+      return 'That week has started, so its card stays.'
+    case 'noOtherCard':
+      return 'That’s the only one left for now.'
     case 'fastAndWorkout':
       return 'The overnight fast never runs alongside a workout.'
     case 'needsSafetyCheck':
@@ -76,7 +76,7 @@ export function Support({ country, kind }: { country: string; kind: SupportKind 
 }
 
 /** The refusal of a long fast, or of a weight or calorie goal, gets a kind explanation. */
-export function Refused({ reason, country, goodWeeksToAdd }: { reason: Refusal | 'notSaved'; country: string; goodWeeksToAdd?: number }) {
+export function Refused({ reason, country }: { reason: Refusal | 'notSaved'; country: string }) {
   if (reason === 'notAllowed' || reason === 'fastTooLong') {
     return (
       <div className="ch-box" role="alert">
@@ -91,5 +91,5 @@ export function Refused({ reason, country, goodWeeksToAdd }: { reason: Refusal |
       </div>
     )
   }
-  return <p role="alert">{reason === 'notSaved' ? NOT_SAVED : refusalSentence(reason, goodWeeksToAdd)}</p>
+  return <p role="alert">{reason === 'notSaved' ? NOT_SAVED : refusalSentence(reason)}</p>
 }

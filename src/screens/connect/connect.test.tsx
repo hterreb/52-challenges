@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RemindersSheet, SyncSheet, UsageSheet } from '.'
 import { NavProvider } from '../../nav'
-import { dispatch, eraseEverything, loadDevice, loadState } from '../../store'
+import { eraseEverything, loadDevice, loadState } from '../../store'
 import { setClock } from '../../test/clock'
+import { setUpOnSunday, startCard } from '../../test/plan'
 
 const push = vi.hoisted(() => ({ support: 'supported' }))
 vi.mock('../../pwa', async (original) => ({
@@ -80,8 +81,8 @@ describe('usage sheet', () => {
 
 describe('reminders sheet', () => {
   const running = async () => {
-    await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
-    await dispatch({ type: 'takeCard', challengeId: 'lib:walk', level: 'standard' })
+    await setUpOnSunday()
+    await startCard('lib:walk')
   }
 
   it('offers with one line on why, and no is final', async () => {

@@ -1,31 +1,22 @@
-/** One card on offer: take, swap, hide or write your own, with the safety check in between. */
+/** The card for next week: take it, swap it, hide it or write your own. A safety check follows at once. */
 import { useId, useState, type ReactNode } from 'react'
 import { engine } from '../../domain/engine'
-import { safetyChecks, screenOwn } from '../../domain/safety'
-import type { Amount, OwnAmount, CardView, Challenge, Command, Level, Refusal, SafetyKind, TodayView } from '../../domain/types'
+import type { Amount, OwnAmount, CardView, Challenge, Command, Level, PlannedCard, Refusal, SafetyAsk, TodayView } from '../../domain/types'
 import { useNav } from '../../nav'
-import { countSwap, leaveUncounted } from '../../net'
-import { dispatch, useAppState, useNow, useToday } from '../../store'
+import { countSwap } from '../../net'
+import { dispatch, loadState, now, useAppState, useNow, useToday } from '../../store'
 import { Button, CardStrip, ChoiceGroup, ChoiceRow, Field, Notice, NumberStepper } from '../../ui'
 import { DETAIL_LABELS } from '../cards/text'
+import { Questions } from '../today/Safety'
 import { CuePicker, emptyCue, toCue, type CueDraft } from './CuePicker'
-import { SafetyAdvice, SafetyQuestion } from './Safety'
 import { moreGoodWeeks, refusalSentence, Refused, startLine } from './text'
 import './choose.css'
 
-type Take = Extract<Command, { type: 'takeCard' }>
-
-interface Check {
-  command: Take
-  challenge: Challenge
-  /** Checks still to answer, the one on screen first. */
-  kinds: SafetyKind[]
-  advice: boolean
-}
+type Take = Omit<Extract<Command, { type: 'planCard' }>, 'type' | 'week' | 'challengeId'>
 
 interface Props {
   title: string
-  /** A card the person picked. Without one, the app suggests. */
+  /** A card the person picked. Without one, it is the planned card of next week. */
   challengeId?: string
   initialCue?: CueDraft
   /** Puts the content in a screen or a sheet. */
@@ -35,28 +26,29 @@ interface Props {
 export function Chooser({ title, challengeId, initialCue, frame }: Props) {
   const state = useAppState()
   const today = useToday()
-  const now = useNow()
+  const at = useNow()
   const { open, goTo, toast } = useNav()
   const [picked, setPicked] = useState(challengeId)
-  const [skipped, setSkipped] = useState<string[]>([])
   const [hidden, setHidden] = useState<Challenge>()
-  const [check, setCheck] = useState<Check>()
+  const [ask, setAsk] = useState<SafetyAsk>()
   const [problem, setProblem] = useState<Refusal | 'notSaved'>()
   const [busy, setBusy] = useState(false)
 
   if (!state || !today) return frame(title, null)
   const { country } = state.settings
-  const challenge = picked ? engine.allChallenges(state).find((c) => c.id === picked) : engine.suggest(state, now, skipped)
-  const problemLine = problem && <Refused reason={problem} country={country} goodWeeksToAdd={today.goodWeeksToAdd} />
+  const week = today.newCardStartsOn
+  const planned = today.next?.card
+  const challenge = picked ? engine.allChallenges(state).find((c) => c.id === picked) : planned?.challenge
+  const problemLine = problem && <Refused reason={problem} country={country} />
 
   /** True if it was saved. Anything else is shown. */
-  const send = async (command: Command, onRefused?: (reason: Refusal) => boolean) => {
+  const send = async (command: Command) => {
     setBusy(true)
     setProblem(undefined)
     try {
       const result = await dispatch(command)
       if (result.ok) return true
-      if (!onRefused?.(result.reason)) setProblem(result.reason)
+      setProblem(result.reason)
     } catch {
       setProblem('notSaved')
     } finally {
@@ -65,57 +57,29 @@ export function Chooser({ title, challengeId, initialCue, frame }: Props) {
     return false
   }
 
-  const take = async (command: Take, offered: Challenge) => {
-    const saved = await send(command, (reason) => {
-      // The engine says whether a check is needed. An own amount can bring up one of its own (D8).
-      if (reason !== 'needsSafetyCheck' || command.safetyPassed) return false
-      const amount = command.ownAmount && { ...command.ownAmount, activeDays: offered.standard.activeDays }
-      const fromAmount = amount && screenOwn({ name: offered.name, title: offered.title, standard: amount, light: amount }).safety
-      const kinds = [...new Set([fromAmount, offered.safety].filter((k) => k !== undefined))]
-      if (!kinds.length) return false
-      setCheck({ command, challenge: offered, kinds, advice: false })
-      return true
-    })
-    if (!saved) return
-    toast(`Card taken. ${startLine(today)}`)
+  const done = (line = startLine(today)) => {
+    toast(`Card taken. ${line}`)
     goTo('today')
   }
-
-  const another = () => {
-    if (check) setSkipped((all) => [...all, check.challenge.id])
-    setCheck(undefined)
-    setPicked(undefined)
-    setProblem(undefined)
+  const take = async (command: Command, { id }: Challenge) => {
+    if (!(await send(command))) return
+    // Its question is open from the Monday before, so it can be answered right away (D24).
+    const after = engine.todayView(await loadState(), now())
+    const open = after.askSafety.find((a) => a.startsOn === week && a.challenge.id === id)
+    if (open) setAsk(open)
+    else done()
   }
 
-  if (check) {
-    const kind = check.kinds[0]!
-    const shared = {
-      kind,
-      country,
-      busy,
-      problem: problemLine,
-      onOther: another,
-      onPass: () => {
-        const rest = check.kinds.slice(1)
-        if (rest.length) setCheck({ ...check, kinds: rest, advice: false })
-        else void take({ ...check.command, safetyPassed: true }, check.challenge)
-      },
-    }
-    if (check.advice) return frame(safetyChecks[kind].advice!.title, <SafetyAdvice key="advice" {...shared} />)
+  if (ask) {
     return frame(
       'Before you start',
-      <SafetyQuestion
-        key={kind}
-        {...shared}
-        suit={check.challenge.suit}
-        onSome={() => {
-          setCheck({ ...check, advice: true })
-          // Only that the card is hidden is saved, never the answer.
-          if (!safetyChecks[kind].blocks) return
-          // Before the save, so that the hide is never counted (D44).
-          leaveUncounted(check.challenge.id)
-          void send({ type: 'hideChallenge', challengeId: check.challenge.id })
+      <Questions
+        ask={ask}
+        onDone={(result) => {
+          if (result === 'passed') return done()
+          if (result === 'later') return done('Its question waits on Today.')
+          setAsk(undefined)
+          setPicked(undefined)
         }}
       />,
     )
@@ -131,14 +95,10 @@ export function Chooser({ title, challengeId, initialCue, frame }: Props) {
     setHidden(undefined)
     setPicked(c.id)
   }
-  const swap = (c: Challenge) => {
-    const next = [...skipped, c.id]
-    const offer = engine.suggest(state, now, next)
-    if (!offer || offer.id === c.id) return toast('That’s the only one left for now.')
-    setSkipped(next)
+  const swap = async (c: Challenge) => {
+    if (!(await send({ type: 'swapWeek', week }))) return
     void countSwap(c.id).catch(() => {})
     setPicked(undefined)
-    setProblem(undefined)
   }
 
   const undoNotice = hidden && (
@@ -155,7 +115,6 @@ export function Chooser({ title, challengeId, initialCue, frame }: Props) {
   )
 
   if (!challenge) {
-    const full = today.cards.length >= 3
     return frame(
       title,
       <>
@@ -167,9 +126,7 @@ export function Chooser({ title, challengeId, initialCue, frame }: Props) {
         <p>
           {today.goodWeeksToAdd
             ? moreGoodWeeks(today.goodWeeksToAdd)
-            : full
-              ? refusalSentence('stackFull')
-              : 'You can write your own, or bring back hidden cards and topics in Settings.'}
+            : 'You can write your own, or bring back hidden cards and topics in Settings.'}
         </p>
         <div className="ui-grow" />
         <div className="ui-stackv">
@@ -182,7 +139,7 @@ export function Chooser({ title, challengeId, initialCue, frame }: Props) {
     )
   }
 
-  const blocked = engine.blocked(state, challenge.id, now)
+  const blocked = engine.blocked(state, challenge.id, at)
   return frame(
     title,
     <>
@@ -196,11 +153,12 @@ export function Chooser({ title, challengeId, initialCue, frame }: Props) {
           blocked &&
           (state.settings.hiddenChallenges.includes(challenge.id)
             ? 'You’ve hidden this one. Bring it back in Settings to take it.'
-            : refusalSentence(blocked, today.goodWeeksToAdd))
+            : refusalSentence(blocked))
         }
         problem={problemLine}
         busy={busy}
-        onTake={(command) => take(command, challenge)}
+        planned={challenge.id === planned?.challenge.id ? planned : undefined}
+        onTake={(card) => take({ type: 'planCard', week, challengeId: challenge.id, ...card }, challenge)}
         onSwap={() => swap(challenge)}
         onHide={() => hide(challenge)}
       />
@@ -225,6 +183,7 @@ function preview(challenge: Challenge, amount: Amount): CardView {
     canCheckIn: false,
     canRest: false,
     canUndo: false,
+    canSwap: false,
     restLeft: 7 - amount.activeDays,
     pastDays: [],
     showSafetyReminder: false,
@@ -250,27 +209,29 @@ interface OfferProps {
   challenge: Challenge
   today: TodayView
   initialCue?: CueDraft
+  /** Set if this card is the planned one: what is planned stays until it is changed here. */
+  planned?: PlannedCard
   /** Why it cannot be taken now. */
   note?: string
   problem: ReactNode
   busy: boolean
-  onTake: (command: Take) => void
+  onTake: (card: Take) => void
   onSwap: () => void
   onHide: () => void
 }
 
-function Offer({ challenge, today, initialCue, note, problem, busy, onTake, onSwap, onHide }: OfferProps) {
+function Offer({ challenge, today, initialCue, planned, note, problem, busy, onTake, onSwap, onHide }: OfferProps) {
   const { open } = useNav()
   // Unique, because a sheet with the same choices can lie over this screen.
   const radios = useId()
   const { standard, light, checkType } = challenge
   const counted = NUMBERS.includes(checkType)
   const unit = standard.unit ?? light.unit
-  const [level, setLevel] = useState<Level>('standard')
-  const [number, setNumber] = useState(standard.target ?? light.target ?? 10)
-  const [words, setWords] = useState('')
-  const [cue, setCue] = useState(initialCue ?? emptyCue)
-  const [detail, setDetail] = useState('')
+  const [level, setLevel] = useState<Level>(planned?.level ?? 'standard')
+  const [number, setNumber] = useState(planned?.amount.target ?? standard.target ?? light.target ?? 10)
+  const [words, setWords] = useState(planned?.level === 'own' ? planned.amount.text : '')
+  const [cue, setCue] = useState(initialCue)
+  const [detail, setDetail] = useState(planned?.detail ?? '')
 
   const numberText = unit ? `${number} ${number === 1 ? unit.replace(/s$/, '') : unit}` : `${number} a day`
   const ownAmount: OwnAmount = counted
@@ -295,7 +256,8 @@ function Offer({ challenge, today, initialCue, note, problem, busy, onTake, onSw
         ) : (
           <Field label="My amount" value={words} maxLength={60} onChange={(e) => setWords(e.target.value)} />
         ))}
-      <CuePicker value={cue} onChange={setCue} />
+      {planned?.cue && !cue && <p className="ui-quiet">{`Your cue: ${planned.cue.text}.`}</p>}
+      <CuePicker value={cue ?? emptyCue} onChange={setCue} />
       {amount.asks && (
         <Field
           label={DETAIL_LABELS[amount.asks]}
@@ -312,15 +274,17 @@ function Offer({ challenge, today, initialCue, note, problem, busy, onTake, onSw
       <Button
         disabled={busy || missing || note !== undefined}
         onClick={() =>
-          onTake({ type: 'takeCard', challengeId: challenge.id, level, ...(level === 'own' && { ownAmount }), cue: toCue(cue), ...(amount.asks && detail.trim() && { detail }) })
+          onTake({ level, ...(level === 'own' && { ownAmount }), cue: cue ? toCue(cue) : planned?.cue, ...(amount.asks && detail.trim() && { detail }) })
         }
       >
         Take this card
       </Button>
       <div className="ch-row">
-        <Button variant="quiet" disabled={busy} onClick={onSwap}>
-          Swap
-        </Button>
+        {planned && (
+          <Button variant="quiet" disabled={busy} onClick={onSwap}>
+            Swap
+          </Button>
+        )}
         <Button variant="quiet" disabled={busy} onClick={onHide}>
           Hide
         </Button>

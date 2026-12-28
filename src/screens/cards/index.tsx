@@ -4,6 +4,7 @@ import type { AppState, Challenge } from '../../domain/types'
 import { useNav } from '../../nav'
 import { useAppState, useNow, useToday } from '../../store'
 import { Badge, Button, Field, Notice, Screen, Sheet, SUIT_NAMES, SuitIcon } from '../../ui'
+import { startLine } from '../choose/text'
 import { HiddenCards } from './HiddenCards'
 import { SUITS, amountText, refusalText, send } from './text'
 import './cards.css'
@@ -156,10 +157,10 @@ export function CardSheet({ challengeId }: { challengeId: string }) {
           </Button>
         </>
       ) : reason ? (
-        <Notice title="Not right now">{refusalText(reason, today?.goodWeeksToAdd)}</Notice>
+        <Notice title="Not right now">{refusalText(reason)}</Notice>
       ) : (
         <>
-          {today && today.newCardStartsOn > today.date && <p className="ui-quiet">It starts on a Monday, with your next week.</p>}
+          {today && <p className="ui-quiet">{startLine(today)}</p>}
           <Button onClick={() => open('choose', card.id)}>Take this card</Button>
         </>
       )}

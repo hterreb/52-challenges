@@ -123,7 +123,8 @@ describe('more cards than the rules allow', () => {
     sim.check(walk, 1, 8)
     sim.review({ [walk]: { next: 'finish' } })
     const next = sim.day(9).take('walk')
-    expect(sim.view().cards.map((c) => [c.runId, c.leaving, c.joined])).toEqual([[next, undefined, false], [walk, 'finished', true]])
+    expect(sim.view().cards.map((c) => [c.runId, c.leaving])).toEqual([[walk, 'finished']])
+    expect(sim.view().next).toMatchObject({ week: day(15), what: 'starts', card: { challenge: { id: 'lib:walk' } } })
     expect(sim.day(15).view().cards.map((c) => c.runId)).toEqual([next])
   })
 })
@@ -180,7 +181,7 @@ describe('other leftovers of a merge', () => {
     const reversed = Object.fromEntries(
       Object.entries(sim.state).map(([k, v]) => [k, Array.isArray(v) ? [...v].reverse() : v]),
     ) as unknown as AppState
-    for (const view of ['todayView', 'yearView', 'boonsView', 'suggest', 'allChallenges'] as const) {
+    for (const view of ['todayView', 'yearView', 'boonsView', 'nextWeek', 'allChallenges'] as const) {
       expect(engine[view](reversed, sim.now), view).toEqual(engine[view](sim.state, sim.now))
     }
   })

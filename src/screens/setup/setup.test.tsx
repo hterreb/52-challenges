@@ -26,9 +26,12 @@ it('reaches the first card in three screens, with the choices saved', async () =
   await title('What should we leave out?')
   fireEvent.click(screen.getByRole('checkbox', { name: 'Alcohol' }))
   await tap('Show my first card')
-  await title('Your card this week')
+  // On a Monday the first card starts at once, and the whole year is planned (D23).
+  await title('Monday')
 
-  const { settings } = await loadState()
+  const { settings, runs, plan } = await loadState()
+  expect(runs).toHaveLength(1)
+  expect(plan).toHaveLength(52)
   expect(settings).toMatchObject({ adult: true, hiddenTopics: ['alcohol'], startOn: '2027-01-04' })
   expect(settings.country).toBeTruthy()
 })
@@ -50,12 +53,9 @@ it('starts the first week on the next Monday (D22)', async () => {
   render(<App />)
   await tap('Yes, I’m 18 or over')
   await tap('Show my first card')
-  await title('Your card this week')
-  expect((await loadState()).settings.startOn).toBe('2027-01-11')
-
-  // The card is taken now, and the week waits for its day.
-  await tap('Take this card')
+  // The card is planned already, and the week waits for its day.
   await title('Your first week')
+  expect((await loadState()).settings.startOn).toBe('2027-01-11')
   expect(screen.getByText(/It starts on Monday 11 January.*nothing to check in/)).toBeTruthy()
 })
 
@@ -91,10 +91,11 @@ it('tells other iPhone browsers to open the page in Safari', async () => {
 })
 
 it('does not ask to install once set up', async () => {
+  setClock()
   agent(SAFARI)
   await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
   render(<App />)
-  await title('Your card this week')
+  await title('Monday')
 })
 
 it('shows an Install button when the browser offers it', async () => {
@@ -109,6 +110,7 @@ it('shows an Install button when the browser offers it', async () => {
 })
 
 it('loads a backup on a new phone, instead of the rest of set-up', async () => {
+  setClock()
   await dispatch({ type: 'completeSetup', hiddenTopics: ['money'], country: 'GB' })
   const { blob, filename } = await createBackup()
   await eraseEverything()
@@ -116,6 +118,6 @@ it('loads a backup on a new phone, instead of the rest of set-up', async () => {
   await tap('Yes, I’m 18 or over')
   fireEvent.change(await screen.findByLabelText('Backup file'), { target: { files: [new File([blob], filename)] } })
   await tap('Replace with this backup')
-  await title('Your card this week')
+  await title('Monday')
   expect((await loadState()).settings.hiddenTopics).toEqual(['money'])
 })

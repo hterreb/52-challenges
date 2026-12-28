@@ -9,9 +9,9 @@ const keepGoing = (runId: string) => ({ runId, next: 'keepGoing' as const })
 describe('set-up', () => {
   it('starts empty and asks for set-up', () => {
     const sim = new Sim(false)
-    expect(sim.view()).toMatchObject({ mode: 'setup', weekIndex: 0, canAddCard: false })
+    expect(sim.view()).toMatchObject({ mode: 'setup', weekIndex: 0, next: undefined })
     expect(sim.state.settings).toMatchObject({ adult: false, eveningTime: '18:00', updatedAt: 0 })
-    sim.no({ type: 'takeCard', challengeId: 'lib:walk', level: 'standard' }, 'notSetUp')
+    expect(sim.asked('walk')).toBe('notSetUp')
   })
 
   it('gives one boon on day one, once', () => {
@@ -41,7 +41,7 @@ describe('set-up', () => {
   ])('starts the first week on the first Monday from then on: set up on %s (D22)', (_name, today, first) => {
     const sim = new Sim({ today: day(today) })
     const walk = sim.take('walk')
-    expect(sim.state.runs[0].startedOn).toBe(day(first))
+    expect(walk).toContain(day(first))
     expect(sim.view().mode).toBe(today === 1 ? 'running' : 'waiting')
     expect(sim.day(first).view()).toMatchObject({ mode: 'running', weekIndex: 1, dayOfWeek: 1 })
     expect(sim.card(walk).canCheckIn).toBe(true)
@@ -52,7 +52,8 @@ describe('set-up', () => {
     const walk = sim.take('walk')
     expect(sim.view()).toMatchObject({ mode: 'waiting', startsOn: day(8), weekIndex: 0, dayOfWeek: 4 })
     expect(sim.card(walk)).toMatchObject({ canCheckIn: false, canRest: false, joined: false, count: 0, pips: Array(7).fill('open') })
-    sim.no(DONE(walk, 4), 'dayNotOpen')
+    // It is no running card before its Monday.
+    sim.no(DONE(walk, 4), 'unknownRun')
   })
 })
 
@@ -272,7 +273,7 @@ describe('rest days (D50)', () => {
 
   it('takes a rest day at any time of the day, also on an evening card', () => {
     const sim = new Sim()
-    const alcohol = sim.take('alcohol', 'light')
+    const alcohol = sim.take('alcohol', { level: 'light' })
     sim.day(1, '07:00')
     expect(sim.card(alcohol)).toMatchObject({ canCheckIn: false, canRest: true, opensAt: '18:00' })
     sim.ok(REST(alcohol, 1))
@@ -563,7 +564,7 @@ describe('changing the level (D4)', () => {
   it('earns a boon when light is chosen before the week starts', () => {
     const sim = new Sim({ today: day(2) })
     const walk = sim.take('walk')
-    sim.ok(light(walk))
+    sim.ok({ type: 'planCard', week: day(8), challengeId: 'lib:walk', level: 'light' })
     expect(sim.card(walk).level).toBe('light')
     sim.day(8).fullWeek(walk)
     expect(sim.boons).toBe(2)
@@ -616,7 +617,7 @@ describe('changing the level (D4)', () => {
     { text: 'longer', activeDays: 7 as const, target: 14, unit: 'hours' },
   ])('never allows a fast over 12 hours (D8): $text', (ownAmount) => {
     const sim = new Sim()
-    sim.no({ type: 'takeCard', challengeId: 'lib:fast', level: 'own', ownAmount, safetyPassed: true }, 'fastTooLong')
+    sim.no({ type: 'planCard', week: day(8), challengeId: 'lib:fast', level: 'own', ownAmount }, 'fastTooLong')
   })
 
   it('changes the cue', () => {

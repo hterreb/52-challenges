@@ -6,7 +6,7 @@ import { now } from './clock'
 /* No React in this file: the service worker imports it too. */
 
 const tableNames: Record<TableName, true> = {
-  settings: true, own: true, runs: true, weeks: true, runWeeks: true, checkIns: true,
+  settings: true, own: true, plan: true, saved: true, runs: true, weeks: true, runWeeks: true, checkIns: true,
   boons: true, pauses: true, badges: true, keptChecks: true, clearances: true, people: true, outings: true,
 }
 
@@ -46,12 +46,18 @@ export async function writeChanges(changes: Change[]): Promise<void> {
   }
 }
 
-export async function loadState(): Promise<AppState> {
+/** The live records, as the last command left them. */
+export async function loadRecords(): Promise<AppState> {
   const state = await loadStored()
   for (const name of TABLES) {
     if (name !== 'settings') (state[name] as Synced[]) = state[name].filter((record) => !record.deleted)
   }
   return state
+}
+
+/** The live records, with what time has done to the plan since the last command. */
+export async function loadState(): Promise<AppState> {
+  return engine.catchUp(await loadRecords(), now())
 }
 
 export async function loadDevice(): Promise<DeviceSettings> {

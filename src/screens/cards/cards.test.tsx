@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
 import { dispatch, eraseEverything, loadState } from '../../store'
-import { setClock } from '../../test/clock'
+import { setUpOnSunday, startCard } from '../../test/plan'
 
 const user = userEvent.setup()
 const click = async (name: string | RegExp) => user.click(await screen.findByRole('button', { name }))
@@ -18,9 +18,8 @@ const own = {
 }
 
 beforeEach(async () => {
-  setClock()
   await eraseEverything()
-  await dispatch({ type: 'completeSetup', hiddenTopics: ['money'], country: 'GB' })
+  await setUpOnSunday(['money'])
 })
 afterEach(() => vi.useRealTimers())
 
@@ -56,14 +55,16 @@ it('hides a card and brings it back', async () => {
   expect((await loadState()).settings.hiddenChallenges).toEqual([])
 })
 
-it('offers a card where the engine allows it, and says why where it does not', async () => {
+it('takes a card into the plan, and says why where the engine does not allow it', async () => {
+  await startCard('lib:meditate')
   await openCards()
   await click(/Go for a walk/)
+  // Meditate may go on, so nobody is promised a Monday (D25, D54).
+  await screen.findByText('It’s planned for Monday 11 January. If it can’t start then, it moves to a later week.')
   await screen.findByRole('button', { name: 'Take this card' })
   await click('Close')
-  await dispatch({ type: 'takeCard', challengeId: 'lib:walk', level: 'standard' })
   await click(/Meditate/)
-  await screen.findByText('4 more good weeks with your newest card and you can add another.')
+  await screen.findByText('This card is in your stack now. Finish it first.')
   expect(screen.queryByRole('button', { name: 'Take this card' })).toBeNull()
 })
 
@@ -82,7 +83,7 @@ it('edits and deletes your own card, after asking', async () => {
 it('says why a running card of your own cannot be deleted', async () => {
   await dispatch({ type: 'saveOwn', challenge: own })
   const { id } = (await loadState()).own[0]!
-  await dispatch({ type: 'takeCard', challengeId: id, level: 'standard' })
+  await startCard(id)
   await openCards()
   await click(/Practise guitar/)
   await click('Delete this card')

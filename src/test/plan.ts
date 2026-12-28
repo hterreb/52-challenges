@@ -1,0 +1,22 @@
+import { expect } from 'vitest'
+import { localDate } from '../domain/engine/dates'
+import type { CardSetup, Topic } from '../domain/types'
+import { dispatch, now } from '../store'
+import { db, loadRecords, replaceStored, TABLES } from '../store/db'
+import { MONDAY, setClock } from './clock'
+import { withCard } from './withCard'
+
+/** Set up on the Sunday before `MONDAY`, so that nothing runs yet. `startCard` goes on to Monday. */
+export async function setUpOnSunday(hiddenTopics: Topic[] = []) {
+  setClock('2027-01-03')
+  expect(await dispatch({ type: 'completeSetup', hiddenTopics, country: 'GB', seed: 1 })).toMatchObject({ ok: true })
+}
+
+/** This card starts this Monday, beside those that run already. Returns the run ID. */
+export async function startCard(challengeId: string, card?: Partial<CardSetup>) {
+  if (localDate(now()) < MONDAY) setClock()
+  const { state, runId } = withCard(await loadRecords(), challengeId, now(), card)
+  await db.transaction('rw', TABLES, () => replaceStored(state))
+  expect(state.runs.map((r) => r.id)).toContain(runId)
+  return runId
+}

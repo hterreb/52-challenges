@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import type { TodayView } from '../../domain/types'
-import { useNav } from '../../nav'
 import { Button, Notice } from '../../ui'
 import { useActions } from './actions'
 import { loadClosed, saveClosed } from './local'
@@ -9,7 +8,6 @@ import './today.css'
 /** The quick weekly check on a kept habit, or else the offer to bring one back (D34). One at a time. */
 export function KeptChecks({ today }: { today: TodayView }) {
   const { run } = useActions()
-  const { open } = useNav()
   const [closed, setClosed] = useState(loadClosed)
   const kept = today.keptDue[0]
   // “Not now” holds for this week.
@@ -27,7 +25,7 @@ export function KeptChecks({ today }: { today: TodayView }) {
           title={`${back.title}, two weeks running`}
           actions={
             <>
-              <Button variant="outline" onClick={() => open('choose', back.challengeId)}>
+              <Button variant="outline" onClick={() => run({ type: 'bringBack', runId: back.runId }, `${back.title} is back from Monday.`)}>
                 Bring it back
               </Button>
               <Button variant="outline" onClick={notNow}>

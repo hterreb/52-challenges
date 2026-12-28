@@ -6,14 +6,22 @@ import { App } from '../../App'
 import { safetyChecks } from '../../domain/safety'
 import { countUsage } from '../../net/usage'
 import { dispatch, eraseEverything, loadState, observeCommands, saveDevice } from '../../store'
-import { setClock } from '../../test/clock'
+import { MONDAY, setClock } from '../../test/clock'
+import { setUpOnSunday, startCard } from '../../test/plan'
 import { ChooseSheet, OwnSheet } from '.'
 
 const tap = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name }))
 const heading = (name: string | RegExp, level = 1) => screen.findByRole('heading', { level, name })
-const setUp = () =>
-  dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
 const offered = () => document.querySelector('.ch-preview .ui-card-title')!.textContent!
+/** The card of the first week, as it is planned. */
+const planned = async () => (await loadState()).plan.find((w) => w.id === MONDAY)!
+const isPlanned = (card: object) => waitFor(async () => expect(await planned()).toMatchObject(card))
+/** Every random card is planned already, so a change shows in the plan and not in the runs. */
+const change = async () => {
+  render(<App />)
+  await tap('Change this card')
+  await screen.findByRole('button', { name: 'Take this card' })
+}
 
 function Show({ sheet }: { sheet: React.ReactNode }) {
   useNav()
@@ -32,9 +40,8 @@ const own = (title: string): Omit<Challenge, 'id' | 'source'> => ({
 })
 
 beforeEach(async () => {
-  setClock()
   await eraseEverything()
-  await setUp()
+  await setUpOnSunday()
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -42,17 +49,31 @@ afterEach(() => {
 })
 
 describe('choosing a card', () => {
-  it('takes the suggestion with the chosen level, cue and time', async () => {
-    render(<App />)
-    await heading('Your card this week')
-    await screen.findByRole('button', { name: 'Take this card' })
+  it('takes the planned card with the chosen level, cue and time', async () => {
+    const { challengeId } = await planned()
+    await change()
     fireEvent.click(screen.getByRole('radio', { name: 'Light' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Something else' }))
     fireEvent.change(screen.getByLabelText('After what?'), { target: { value: 'after my coffee' } })
     fireEvent.change(screen.getByLabelText('Reminder time (optional)'), { target: { value: '08:15' } })
     await tap('Take this card')
-    await waitFor(async () => expect((await loadState()).runs).toHaveLength(1))
-    expect((await loadState()).runs[0]).toMatchObject({ level: 'light', cue: { text: 'After my coffee', time: '08:15' } })
+    await isPlanned({ challengeId, chosen: true, level: 'light', cue: { text: 'After my coffee', time: '08:15' } })
+    // On Monday it starts by itself.
+    setClock()
+    expect((await loadState()).runs).toMatchObject([{ challengeId, level: 'light', cue: { text: 'After my coffee', time: '08:15' } }])
+  })
+
+  it('keeps what is planned for a card until it is changed', async () => {
+    const card = { challengeId: 'lib:meditate', level: 'own' as const, ownAmount: { text: '7 minutes', target: 7, unit: 'minutes' }, cue: { text: 'At the bus stop' } }
+    await dispatch({ type: 'planCard', week: MONDAY, ...card })
+    await change()
+    await screen.findByText('Your cue: At the bus stop.')
+    expect((screen.getByRole('spinbutton') as HTMLInputElement).value).toBe('7')
+    const before = (await planned()).updatedAt
+    setClock('2027-01-03', '12:01')
+    await tap('Take this card')
+    await waitFor(async () => expect((await planned()).updatedAt).toBeGreaterThan(before))
+    expect(await planned()).toMatchObject(card)
   })
 
   it('takes an own number', async () => {
@@ -60,14 +81,14 @@ describe('choosing a card', () => {
     fireEvent.click(await screen.findByRole('radio', { name: 'My own number' }))
     fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '7' } })
     await tap('Take this card')
-    await waitFor(async () => expect((await loadState()).runs[0]?.ownAmount).toMatchObject({ target: 7, text: '7 minutes' }))
+    await isPlanned({ challengeId: 'lib:meditate', ownAmount: { target: 7, text: '7 minutes' } })
   })
 
   it('takes the detail a card asks for along with it (D40)', async () => {
     show(<ChooseSheet challengeId="lib:pray" />)
     fireEvent.change(await screen.findByLabelText('Which prayer'), { target: { value: 'Compline' } })
     await tap('Take this card')
-    await waitFor(async () => expect((await loadState()).runs[0]?.detail).toBe('Compline'))
+    await isPlanned({ challengeId: 'lib:pray', detail: 'Compline' })
   })
 
   it('offers no more than four days for an own workout (D30)', async () => {
@@ -77,17 +98,17 @@ describe('choosing a card', () => {
     expect(screen.queryByRole('radio', { name: '5' })).toBeNull()
   })
 
-  it('swaps to another card', async () => {
-    render(<App />)
-    await screen.findByRole('button', { name: 'Swap' })
+  it('swaps the planned card for another one', async () => {
+    await change()
     const first = offered()
+    const { challengeId } = await planned()
     await tap('Swap')
     await waitFor(() => expect(offered()).not.toBe(first))
+    expect((await planned()).challengeId).not.toBe(challengeId)
   })
 
   it('hides a card, and can undo it', async () => {
-    render(<App />)
-    await screen.findByRole('button', { name: 'Hide' })
+    await change()
     const first = offered()
     await tap('Hide')
     expect(await screen.findByText(`${first} is hidden`)).toBeTruthy()
@@ -99,7 +120,7 @@ describe('choosing a card', () => {
   })
 
   it('says why another card cannot be added yet, and offers something', async () => {
-    await dispatch({ type: 'takeCard', challengeId: 'lib:walk', level: 'standard' })
+    await startCard('lib:walk')
     show(<ChooseSheet />)
     expect(await screen.findByText(/4 more good weeks/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Write my own' })).toBeTruthy()
@@ -107,17 +128,22 @@ describe('choosing a card', () => {
 
   it('says when the card starts', async () => {
     show(<ChooseSheet challengeId="lib:walk" />)
-    expect(await screen.findByText('It starts today.')).toBeTruthy()
+    expect(await screen.findByText('It starts on Monday 4 January.')).toBeTruthy()
   })
 
-  it('starts on the next Monday on every other day (D22), and waits until then', async () => {
-    setClock('2027-01-05')
+  it('waits for its Monday (D22)', async () => {
     render(<App />)
-    expect(await screen.findByText('It starts on Monday 11 January.')).toBeTruthy()
-    await tap('Take this card')
-    await heading('Your next week')
-    expect(screen.getByText(/It starts on Monday 11 January\. There’s nothing to check in until then/)).toBeTruthy()
-    expect((await loadState()).runs[0]!.startedOn).toBe('2027-01-11')
+    await heading('Your first week')
+    expect(screen.getByText(/It starts on Monday 4 January\. There’s nothing to check in until then/)).toBeTruthy()
+    expect((await loadState()).runs).toEqual([])
+  })
+
+  it('says why no card starts when a pause covers the whole next week (D28)', async () => {
+    await dispatch({ type: 'startPause', kind: 'holiday', from: MONDAY, backOn: '2027-01-11' })
+    render(<App />)
+    await heading('Your first week')
+    expect(screen.getByText(/Your pause covers next week, so no card starts then/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Change this card' })).toBeNull()
   })
 
   it('shows seven days for every card, also with fewer active days (D50)', async () => {
@@ -127,8 +153,7 @@ describe('choosing a card', () => {
   })
 
   it('does not show success when nothing is saved', async () => {
-    render(<App />)
-    await screen.findByRole('button', { name: 'Take this card' })
+    await change()
     vi.spyOn(await import('../../domain/engine').then((m) => m.engine), 'reduce').mockReturnValue({ ok: false, reason: 'invalidInput' })
     await tap('Take this card')
     expect((await screen.findByRole('alert')).textContent).toContain('Please fill in')
@@ -144,14 +169,17 @@ describe('safety checks', () => {
     await tap('Take this card')
   }
 
-  it.each(['lib:alcohol', 'lib:overnight-fast'])('%s: asks before taking the light version too', async (id) => {
+  it.each(['lib:alcohol', 'lib:overnight-fast'])('%s: asks at once, for the light version too (D24)', async (id) => {
     await take(id, true)
     await heading('Before you start', 2)
-    expect((await loadState()).runs).toEqual([])
+    await screen.findByRole('button', { name: 'None of these' })
+    expect((await planned()).cleared).toBeUndefined()
     const answers = ['None of these', 'Yes, or I’m not sure'].map((name) => screen.getByRole('button', { name }))
     expect(new Set(answers.map((b) => b.className)).size).toBe(1)
     fireEvent.click(answers[0]!)
-    await waitFor(async () => expect((await loadState()).runs[0]?.level).toBe('light'))
+    await isPlanned({ challengeId: id, level: 'light', cleared: true })
+    // Only that this start is cleared.
+    expect(JSON.stringify(await loadState())).not.toMatch(/none of these|not sure/i)
   })
 
   it('“yes” gives the doctor advice, the emergency number and support, and only hides the card', async () => {
@@ -159,12 +187,12 @@ describe('safety checks', () => {
     await take('lib:alcohol')
     const before = location.href
     await tap('Yes, or I’m not sure')
-    await heading('Talk to a doctor first', 2)
+    await heading('Talk to a doctor first', 3)
     expect(screen.getByRole('link', { name: 'Call 999' }).getAttribute('href')).toBe('tel:999')
     expect(screen.getByText('Drinkline')).toBeTruthy()
     await waitFor(async () => expect((await loadState()).settings.hiddenChallenges).toEqual(['lib:alcohol']))
     const state = await loadState()
-    expect(state.runs).toEqual([])
+    expect((await planned()).challengeId).not.toBe('lib:alcohol')
     expect(JSON.stringify(state)).not.toMatch(/answer|symptom|not sure/i)
     expect(location.href).toBe(before)
     expect(log).not.toHaveBeenCalled()
@@ -185,19 +213,37 @@ describe('safety checks', () => {
   it('workouts only advise', async () => {
     await take('lib:work-out')
     await tap('Yes, or I’m not sure')
-    await heading('Speak to a doctor first', 2)
+    await heading('Speak to a doctor first', 3)
     expect((await loadState()).settings.hiddenChallenges).toEqual([])
     await tap('Take this card')
-    await waitFor(async () => expect((await loadState()).runs).toHaveLength(1))
+    await isPlanned({ challengeId: 'lib:work-out', cleared: true })
+  })
+
+  it('answers later, and the question stays open on Today (D24)', async () => {
+    render(<App />)
+    await tap('Cards')
+    await tap(/No alcohol/)
+    await tap('Take this card')
+    const sheet = within(await screen.findByRole('dialog', { name: 'Your card for next week' }))
+    fireEvent.click(await sheet.findByRole('button', { name: 'Take this card' }))
+    await tap('Ask me later')
+    await screen.findByText('Card taken. Its question waits on Today.')
+    await tap('Answer the safety question')
+    await heading('Next week: No alcohol', 3)
+    expect(screen.getByText('Without an answer by Monday, another card takes the week and this one waits for later.')).toBeTruthy()
+    // The warning of the check itself stays.
+    expect(screen.getByText(/Stopping suddenly can be dangerous/)).toBeTruthy()
+    await tap('None of these')
+    await isPlanned({ challengeId: 'lib:alcohol', cleared: true })
   })
 
   it('smoking shows the local service and what does not break the week', async () => {
     await take('lib:smoking')
     expect(await screen.findByText(/Patches, gum and other stop-smoking medicines are fine/)).toBeTruthy()
-    expect(screen.getByText(/NHS Local Stop Smoking Services/)).toBeTruthy()
-    expect((await loadState()).runs).toEqual([])
+    expect(await screen.findByText(/NHS Local Stop Smoking Services/)).toBeTruthy()
+    expect((await planned()).cleared).toBeUndefined()
     await tap('Take this card')
-    await waitFor(async () => expect((await loadState()).runs).toHaveLength(1))
+    await isPlanned({ challengeId: 'lib:smoking', cleared: true })
   })
 
   it('asks when an own amount brings in alcohol', async () => {
@@ -205,7 +251,7 @@ describe('safety checks', () => {
     fireEvent.click(await screen.findByRole('radio', { name: 'My own amount' }))
     fireEvent.change(screen.getByLabelText('My amount'), { target: { value: 'No wine' } })
     await tap('Take this card')
-    expect(await screen.findByRole('heading', { name: 'Going without alcohol' })).toBeTruthy()
+    await heading(/^Next week: .*\. Going without alcohol$/, 3)
   })
 
   it('does not count the card that such a check puts away (D44)', async () => {
@@ -237,7 +283,7 @@ describe('write your own', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Go without' }))
     await write('Practise guitar')
     await tap('Take this card')
-    await waitFor(async () => expect((await loadState()).runs[0]?.cue).toEqual({ text: 'After dinner' }))
+    await isPlanned({ cue: { text: 'After dinner' } })
     expect((await loadState()).own[0]).toMatchObject({ title: 'Practise guitar', suit: 'without', evening: true, checkType: 'tap' })
   })
 
@@ -245,8 +291,8 @@ describe('write your own', () => {
     show(<OwnSheet />)
     await write('No beer')
     await tap('Take this card')
-    expect(await screen.findByRole('heading', { name: 'Going without alcohol' })).toBeTruthy()
-    expect((await loadState()).runs).toEqual([])
+    expect(await screen.findByText(safetyChecks.alcohol.intro)).toBeTruthy()
+    expect((await planned()).cleared).toBeUndefined()
   })
 
   it.each([
@@ -291,7 +337,7 @@ describe('write your own', () => {
 
   it('says why a running card cannot be deleted', async () => {
     const id = await made()
-    await dispatch({ type: 'takeCard', challengeId: id, level: 'standard' })
+    await startCard(id)
     show(<OwnSheet challengeId={id} />)
     await tap('Delete card')
     await tap('Yes, delete it')

@@ -14,16 +14,8 @@ export const amountText = ({ text, activeDays }: Amount) =>
   `${text}, ${activeDays === 7 ? 'every day' : `${activeDays} ${activeDays === 1 ? 'day' : 'days'} a week`}`
 
 /** Why a card cannot be taken, hidden or deleted now. */
-export function refusalText(reason: Refusal, goodWeeksToAdd = 0): string {
+export function refusalText(reason: Refusal): string {
   switch (reason) {
-    case 'stackFull':
-      return 'You have three cards on the go, and three is the most. Finish one to take another.'
-    case 'newestNotSteady':
-      return goodWeeksToAdd === 1
-        ? 'One more good week with your newest card and you can add another.'
-        : `${goodWeeksToAdd || 'A few'} more good weeks with your newest card and you can add another.`
-    case 'oneFoodAtATime':
-      return 'One food challenge at a time. Finish the one you have first.'
     case 'fastAndWorkout':
       return 'The overnight fast and a workout don’t run together. Finish one first.'
     case 'alreadyRunning':

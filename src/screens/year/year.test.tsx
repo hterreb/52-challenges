@@ -4,15 +4,15 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
 import { dispatch, eraseEverything, loadState } from '../../store'
 import { MONDAY, setClock } from '../../test/clock'
+import { setUpOnSunday, startCard } from '../../test/plan'
 
 const user = userEvent.setup()
 afterEach(() => vi.useRealTimers())
 
 beforeEach(async () => {
-  setClock()
   await eraseEverything()
-  await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
-  await dispatch({ type: 'takeCard', challengeId: 'lib:walk', level: 'standard' })
+  await setUpOnSunday()
+  await startCard('lib:walk')
   const [run] = (await loadState()).runs
   await dispatch({ type: 'checkIn', runId: run!.id, date: MONDAY })
 })

@@ -1,15 +1,15 @@
 /** Small made-up challenges and a driver for the engine tests. Not the real library. */
 import { expect } from 'vitest'
-import type { AppState, CardView, Challenge, Command, DayCount, Refusal, ReviewDecision } from '../types'
+import type { AppState, CardSetup, CardView, Challenge, Command, DayCount, PlanWeek, Refusal, ReviewDecision } from '../types'
 import { addDays, localDate, mondayOf, weekDays } from './dates'
 import { createEngine } from './index'
 
 const make = (id: string, patch: Partial<Challenge> & { days?: DayCount; lightDays?: DayCount } = {}): Challenge => {
-  const { days = 7, lightDays = days, ...rest } = patch
+  const { days = 7, lightDays = days, topics = [], ...rest } = patch
   return {
     id: `lib:${id}`, source: 'library', suit: 'body', name: id, title: id,
     standard: { text: '20 minutes', activeDays: days }, light: { text: '10 minutes', activeDays: lightDays },
-    checkType: 'tap', topics: [], food: false, workout: false, evening: false, boonCover: true,
+    checkType: 'tap', topics: ['social', ...topics], food: false, workout: false, evening: false, boonCover: true,
     ...rest,
   }
 }
@@ -53,6 +53,15 @@ export const fixtureScreen = (c: Pick<Challenge, 'name' | 'title' | 'standard' |
 
 export const engine = createEngine({ library: fixtureLibrary, screenOwn: fixtureScreen })
 
+/** With 60 plain cards more, so that no card has to come twice in a year. */
+export const bigEngine = createEngine({
+  library: [
+    ...fixtureLibrary,
+    ...Array.from({ length: 60 }, (_, i) => make(`card${i}`, { suit: (['body', 'without', 'mind', 'people'] as const)[i % 4] })),
+  ],
+  screenOwn: fixtureScreen,
+})
+
 /** Monday 4 January 2027. */
 export const START = '2027-01-04'
 export const day = (n: number) => addDays(START, n - 1)
@@ -66,11 +75,17 @@ export const at = (date: string, time = '20:00') => {
 export class Sim {
   state: AppState = engine.initialState(at(START))
   now = at(START)
+  engine = engine
 
-  constructor(setup: { today?: string } | false = {}) {
+  /**
+   * All made-up cards have the topic “social”. It is hidden, so only planned cards start. With `random`, chance fills
+   * the year from the big library.
+   */
+  constructor(setup: { today?: string; random?: boolean } | false = {}) {
     if (!setup) return
+    if (setup.random) this.engine = bigEngine
     this.on(setup.today ?? START)
-    this.ok({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
+    this.ok({ type: 'completeSetup', hiddenTopics: setup.random ? [] : ['social'], country: 'GB', seed: 1 })
   }
 
   on(date: string, time = '20:00') {
@@ -83,8 +98,8 @@ export class Sim {
   }
 
   run(command: Command) {
-    const result = engine.reduce(this.state, command, this.now)
-    if (result.ok) this.state = engine.apply(this.state, result.changes)
+    const result = this.engine.reduce(this.state, command, this.now)
+    if (result.ok) this.state = this.engine.apply(this.state, result.changes)
     return result
   }
   ok(command: Command) {
@@ -97,16 +112,29 @@ export class Sim {
     expect(JSON.stringify(this.state)).toBe(before)
   }
 
-  /** Takes a library card and returns the run ID. */
-  take(id: string, level: 'light' | 'standard' = 'standard') {
-    this.ok({ type: 'takeCard', challengeId: `lib:${id}`, level, safetyPassed: true })
-    return this.runId(id)
+  /**
+   * Puts a card in the plan for today, if it is a Monday, or else for the next Monday, beside the running cards and with
+   * its safety check passed. Returns the run ID. The person can only plan ahead, see `asked`.
+   */
+  take(id: string, card: Partial<CardSetup> = {}) {
+    const challengeId = id.includes(':') ? id : `lib:${id}`
+    const today = localDate(this.now)
+    const thisWeek = mondayOf(today)
+    const stopped = this.state.runWeeks.some(
+      (rw) => rw.weekId === today && !rw.deleted && this.state.runs.some((r) => r.id === rw.runId && r.endedOn),
+    )
+    const monday = today === thisWeek && !stopped ? today : addDays(thisWeek, 7)
+    const record: PlanWeek = {
+      id: monday, challengeId, level: 'standard', ...card, chosen: true, cleared: true, joins: true, updatedAt: this.now.getTime(),
+    }
+    this.state = this.engine.catchUp(this.engine.apply(this.state, [{ table: 'plan', record }]), this.now)
+    return `run:${monday}:${challengeId}`
   }
-  runId(id: string) {
-    return this.state.runs.filter((r) => r.challengeId === `lib:${id}`).at(-1)!.id
-  }
-  refuse(id: string, reason: Refusal) {
-    this.no({ type: 'takeCard', challengeId: `lib:${id}`, level: 'standard', safetyPassed: true }, reason)
+  /** What next Monday does with this card if the person plans it now, or why it cannot be planned. Changes nothing. */
+  asked(id: string) {
+    const week = addDays(mondayOf(localDate(this.now)), 7)
+    const planned = this.engine.reduce(this.state, { type: 'planCard', week, challengeId: `lib:${id}` }, this.now)
+    return planned.ok ? this.engine.todayView(this.engine.apply(this.state, planned.changes), this.now).next!.what : planned.reason
   }
 
   check(runId: string, ...days: number[]) {
@@ -127,16 +155,16 @@ export class Sim {
   }
 
   view() {
-    return engine.todayView(this.state, this.now)
+    return this.engine.todayView(this.state, this.now)
   }
   card(runId: string): CardView {
     return this.view().cards.find((c) => c.runId === runId)!
   }
   year(year?: number) {
-    return engine.yearView(this.state, this.now, year)
+    return this.engine.yearView(this.state, this.now, year)
   }
   get boons() {
-    return engine.boonsView(this.state, this.now).balance
+    return this.engine.boonsView(this.state, this.now).balance
   }
   get badges() {
     return this.state.badges.map((b) => b.id)

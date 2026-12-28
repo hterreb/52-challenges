@@ -34,6 +34,7 @@ export function cardView({ runId = 'a', suit = 'body', title = 'Walk 20 minutes'
     canCheckIn: canCheckIn && !doneToday,
     canRest: false,
     canUndo: doneToday,
+    canSwap: false,
     restLeft: 0,
     pastDays: [],
     opensAt,

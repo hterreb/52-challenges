@@ -2,7 +2,8 @@
 import { expect, vi } from 'vitest'
 import { addDays } from '../../domain/engine/dates'
 import type { Command } from '../../domain/types'
-import { dispatch, loadState } from '../../store'
+import { dispatch } from '../../store'
+import { setUpOnSunday, startCard } from '../../test/plan'
 
 /** Monday 4 January 2027. */
 export const START = '2027-01-04'
@@ -16,18 +17,15 @@ export async function ok(command: Command) {
   expect(await dispatch(command), JSON.stringify(command)).toMatchObject({ ok: true })
 }
 
-/** Sets up on day 1, a Monday, and takes this library card. */
+/** Sets up on the Sunday before day 1, and this library card starts on day 1. */
 export async function begin(slug = 'walk') {
-  vi.useFakeTimers({ toFake: ['Date'] })
+  await setUpOnSunday()
   on(1)
-  await ok({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
   return take(slug)
 }
 
-export async function take(slug: string) {
-  await ok({ type: 'takeCard', challengeId: `lib:${slug}`, level: 'standard', safetyPassed: true })
-  return (await loadState()).runs.find((r) => r.challengeId === `lib:${slug}`)!.id
-}
+/** This card starts this Monday, beside the others. */
+export const take = (slug: string) => startCard(`lib:${slug}`)
 
 export async function check(runId: string, ...days: number[]) {
   for (const n of days) {

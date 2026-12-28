@@ -1,5 +1,5 @@
 /** Calendar arithmetic on 'YYYY-MM-DD'. Days are counted in UTC, so daylight saving never matters. */
-import type { LocalDate, LocalTime } from '../types'
+import type { Instant, LocalDate, LocalTime } from '../types'
 
 const DAY = 86_400_000
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -15,6 +15,9 @@ const fromDayNumber = (day: number): LocalDate => {
 export const addDays = (date: LocalDate, days: number) => fromDayNumber(dayNumber(date) + days)
 export const daysBetween = (from: LocalDate, to: LocalDate) => dayNumber(to) - dayNumber(from)
 export const later = (a: LocalDate, b: LocalDate) => (a > b ? a : b)
+
+/** The moment a day begins somewhere on Earth. The same on every phone, whatever its time zone. */
+export const dayStart = (date: LocalDate): Instant => dayNumber(date) * DAY - 14 * 3_600_000
 
 /** The Monday of the week that holds this day (D22). It is also the ID of that week. */
 export const mondayOf = (date: LocalDate) => addDays(date, -((((dayNumber(date) + 3) % 7) + 7) % 7))

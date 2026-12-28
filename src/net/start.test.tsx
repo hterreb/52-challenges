@@ -4,6 +4,7 @@ import { localDate } from '../domain/engine/dates'
 import { NavProvider, useNav } from '../nav'
 import { dispatch, eraseEverything, loadDevice, loadState, now, saveDevice } from '../store'
 import { setClock } from '../test/clock'
+import { setUpOnSunday, startCard } from '../test/plan'
 import { startNet, useAskForReminders } from '.'
 
 vi.mock('../pwa', async (original) => ({
@@ -28,8 +29,8 @@ afterEach(() => {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 100))
 const use = async () => {
-  await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
-  await dispatch({ type: 'takeCard', challengeId: 'lib:walk', level: 'standard', cue: { text: 'x', time: '08:00' } })
+  await setUpOnSunday()
+  await startCard('lib:walk', { cue: { text: 'x', time: '08:00' } })
   await dispatch({ type: 'checkIn', runId: (await loadState()).runs[0].id, date: localDate(now()) })
 }
 

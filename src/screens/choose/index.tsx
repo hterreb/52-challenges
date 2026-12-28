@@ -13,18 +13,22 @@ export function ChooseScreen() {
   return <Chooser title="Your card this week" frame={(title, children) => <Screen title={title}>{children}</Screen>} />
 }
 
-/** The week has its cards but has not started yet. */
+/** The planned card has not started yet. */
 export function WaitingScreen({ today }: { today: TodayView }) {
   const { open } = useNav()
   return (
     <Screen title={today.weekIndex === 0 ? 'Your first week' : 'Your next week'}>
-      {today.startsOn && <p>It starts on {longDate(today.startsOn)}. There’s nothing to check in until then.</p>}
+      {today.startsOn ? (
+        <p>It starts on {longDate(today.startsOn)}. There’s nothing to check in until then.</p>
+      ) : (
+        <p>Your pause covers next week, so no card starts then. Your plan goes on after it.</p>
+      )}
       {today.cards.map((card) => (
         <Card key={card.runId} card={card} compact />
       ))}
-      {today.canAddCard && (
+      {today.cards.length > 0 && (
         <Button variant="outline" onClick={() => open('choose')}>
-          Add a card
+          Change this card
         </Button>
       )}
     </Screen>
@@ -35,7 +39,7 @@ export function ChooseSheet({ challengeId }: { challengeId?: string }) {
   const { close } = useNav()
   return (
     <Chooser
-      title="Add a card"
+      title="Your card for next week"
       challengeId={challengeId}
       frame={(title, children) => (
         <Sheet title={title} onClose={close}>

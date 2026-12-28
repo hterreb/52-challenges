@@ -1,10 +1,11 @@
 /** Every command, turned into the records it changes. Nothing here reads the clock or changes its input. */
 import type {
-  Amount, AppState, Challenge, Change, Command, Level, OwnAmount, Pause, Refusal, Run, RunWeek, Settings, Synced, TableName, Topic,
+  Amount, AppState, Challenge, Change, Command, Level, OwnAmount, Pause, Refusal, ReviewDecision, Run, RunWeek, Settings, Synced, TableName, Topic,
 } from '../types'
 import type { screenOwn } from '../safety'
-import { addDays, daysBetween, isDate, isTime } from './dates'
+import { addDays, daysBetween, isDate, isTime, mondayOf } from './dates'
 import { MAX_BOONS, WEEK_DAYS, amountFor, coverLimit, holidayCost, inStack, type Model } from './model'
+import { openPlan, runIdOf, settle, setupOf } from './plan'
 import { canCover, lightCostsBoon, reviewEntries } from './views'
 
 export interface Context {
@@ -57,19 +58,42 @@ function newId(prefix: string, now: Date, taken: Synced[]) {
   return id
 }
 
+/** What time did to the plan since the last command, and the facts after it. */
+export function catchUp(context: Context, state: AppState): { past: Change[]; m: Model } {
+  const m = context.read(state)
+  const past = settle(m)
+  return { past, m: past.length ? context.read(context.apply(state, past)) : m }
+}
+
 export function reduce(context: Context, state: AppState, command: Command, now: Date) {
   try {
     need(!Number.isNaN(now.getTime()) && command && typeof command === 'object')
-    return { ok: true as const, changes: handle(context, state, command, now) }
+    const { past, m } = catchUp(context, state)
+    const changes = handle(context, m, command, now)
+    // What follows from the command, such as a card for a week that is free now.
+    const after = settle(context.read(context.apply(m.state, changes)))
+    return { ok: true as const, changes: [...past, ...changes, ...after] }
   } catch (error) {
     if (error instanceof Refused) return { ok: false as const, reason: error.reason }
     throw error
   }
 }
 
-function handle(context: Context, state: AppState, command: Command, now: Date): Change[] {
-  const m = context.read(state)
-  const { today, thisWeek, settings } = m
+/** The model once the open review is answered. A card without a decision goes on. Undefined if no review is open. */
+export function answerReview(context: Context, m: Model, decisions: ReviewDecision[], now: Date): Model | undefined {
+  const weeks = m.weeksToReview()
+  if (!weeks.length) return undefined
+  const answers = reviewEntries(m, weeks).filter((e) => e.item.decide).map(({ run, item }): ReviewDecision => ({
+    runId: run.id,
+    next: decisions.find((d) => d.runId === run.id)?.next ?? 'keepGoing',
+    habitScore: item.askHabit ? 5 : undefined,
+  }))
+  const changes = handle(context, m, { type: 'reviewWeek', weeks, decisions: answers }, now)
+  return context.read(context.apply(m.state, changes))
+}
+
+function handle(context: Context, m: Model, command: Command, now: Date): Change[] {
+  const { state, today, thisWeek, settings } = m
   const updatedAt = now.getTime()
   const changes: Change[] = []
   const put = <T extends TableName>(table: T, record: object) =>
@@ -121,15 +145,35 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
     put('runs', { ...run, state: 'finished', endedOn: inStack(run, today) ? today : run.endedOn })
   }
 
+  /** The card leaves before this week was used, so the planned card can have the week from its Monday on. */
+  const leaveWeek = (run: Run) => {
+    const row = m.rowOn(run.id, today)!
+    const missing = m.missingRows(run.id)
+    fillIn(missing.filter((r) => r !== row))
+    if (!missing.includes(row)) put('runWeeks', { ...row, deleted: true })
+    put('runs', { ...run, state: 'finished', endedOn: thisWeek })
+  }
+
+  const hide = (id: string) =>
+    patchSettings({ hiddenChallenges: [...settings.hiddenChallenges.filter((other) => other !== id), id] })
+
+  const plan = openPlan(m, updatedAt)
+  /** Only a Monday of the plan that is still to come can get another card (D23). */
+  const needOpenWeek = (monday: unknown) => {
+    need(isDate(monday) && mondayOf(monday) === monday, 'invalidDates')
+    need(monday > thisWeek, 'weekStarted')
+    need(plan.covers(monday), 'invalidDates')
+  }
+
   for (const run of m.overruled) put('runs', run)
 
   switch (command.type) {
     case 'completeSetup': {
       need(!settings.adult || !settings.startOn, 'notAllowed')
-      need(filled(command.country))
+      need(filled(command.country) && (command.seed === undefined || Number.isSafeInteger(command.seed)))
       patchSettings({
         adult: true, startOn: today === thisWeek ? today : addDays(thisWeek, WEEK_DAYS), country: command.country,
-        hiddenTopics: topics(command.hiddenTopics),
+        hiddenTopics: topics(command.hiddenTopics), planSeed: command.seed ?? updatedAt,
       })
       if (!m.boons.some((b) => b.id === 'start')) {
         put('boons', { id: 'start', kind: 'start', amount: 1, date: today })
@@ -146,42 +190,75 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
         ...(eveningTime !== undefined && { eveningTime }),
         ...(hiddenTopics !== undefined && { hiddenTopics: topics(hiddenTopics) }),
       })
+      // A topic that is hidden now leaves the coming weeks, also where the person chose the card. A card on a hidden
+      // topic can still be planned afterwards.
+      const hidden = (hiddenTopics ?? []).filter((topic) => !settings.hiddenTopics.includes(topic))
+      for (const { id, challengeId } of plan.coming()) {
+        if (m.challengeOf(challengeId)!.topics.some((topic) => hidden.includes(topic))) plan.clear(id)
+      }
       break
     }
 
     case 'hideChallenge':
     case 'unhideChallenge': {
       need(m.all.some((c) => c.id === command.challengeId), 'unknownChallenge')
-      const others = settings.hiddenChallenges.filter((id) => id !== command.challengeId)
-      patchSettings({
-        hiddenChallenges: command.type === 'hideChallenge' ? [...others, command.challengeId] : others,
-      })
+      if (command.type === 'hideChallenge') hide(command.challengeId)
+      else patchSettings({ hiddenChallenges: settings.hiddenChallenges.filter((id) => id !== command.challengeId) })
       break
     }
 
-    case 'takeCard': {
-      const reason = m.blocked(command.challengeId)
+    case 'planCard': {
+      setUp()
+      const { week, challengeId, level, ownAmount, cue } = command
+      needOpenWeek(week)
+      const reason = m.blocked(challengeId)
       need(!reason, reason)
-      const challenge = m.all.find((c) => c.id === command.challengeId)!
-      const screened = checkLevel(challenge, command.level, command.ownAmount)
-      need(!(challenge.safety || screened) || command.safetyPassed === true, 'needsSafetyCheck')
-      need(command.cue === undefined || isCue(command.cue))
-      const startedOn = m.newCardStart()
-      // Taken again: what the person set before, and when the habit question is due, carry on (D37).
-      const before = m.runs.filter((r) => r.challengeId === challenge.id && !m.replaced(r)).at(-1)
-      const askHabitAt = !before ? 10 : before.state === 'kept' ? Math.max(10, m.goodWeeks(before.id) + 2) : before.askHabitAt
-      const run: Omit<Run, 'updatedAt'> = {
-        id: `run:${startedOn}:${challenge.id}`,
-        challengeId: challenge.id,
-        level: command.level,
-        ownAmount: command.level === 'own' ? ownOnly(command.ownAmount!) : undefined,
-        cue: command.cue,
-        detail: detailOf(command.detail) ?? before?.detail,
-        startedOn,
-        state: 'active',
-        askHabitAt,
+      let card = plan.savedSetup(challengeId)
+      if (level !== undefined) {
+        checkLevel(m.challengeOf(challengeId)!, level, ownAmount)
+        need(cue === undefined || isCue(cue))
+        card = { challengeId, level, ownAmount: level === 'own' ? ownOnly(ownAmount!) : undefined, cue, detail: detailOf(command.detail) }
       }
-      put('runs', run)
+      plan.put(week, { ...card, chosen: true, joins: plan.week(week)?.joins })
+      break
+    }
+
+    case 'swapWeek': {
+      setUp()
+      const week = plan.week(command.week)
+      need(week, 'invalidDates')
+      const { id, challengeId, joins, skipped = [] } = week
+      const run = m.runs.find((r) => r.id === runIdOf(id, challengeId))
+      need(run ? m.canSwap(run) : !week.outcome, 'weekStarted')
+      const beside = joins ? plan.runsOn(id).filter((r) => r !== run) : []
+      // Once every other card was swapped away, they come round again.
+      let not = [...skipped, challengeId]
+      if (!plan.pick(id, { not, beside })) not = [challengeId]
+      const card = plan.pick(id, { not, beside })
+      need(card, 'noOtherCard')
+      if (run) leaveWeek(run)
+      plan.put(id, { ...card, joins, skipped: not })
+      break
+    }
+
+    case 'exchangeWeeks': {
+      setUp()
+      need(Array.isArray(command.weeks) && command.weeks.length === 2)
+      command.weeks.forEach(needOpenWeek)
+      const [a, b] = command.weeks.map(plan.week)
+      need(a && b && a !== b, 'invalidDates')
+      // The question for a planned card is asked again before its new Monday.
+      for (const [to, from] of [[a, b], [b, a]]) {
+        plan.put(to.id, { ...setupOf(from), chosen: from.chosen, joins: to.joins })
+      }
+      break
+    }
+
+    case 'bringBack': {
+      setUp()
+      const { run } = findRun(command.runId, 'kept')
+      need(m.offeredBack(run), 'alreadyDone')
+      plan.join(m.nextMonday, run)
       break
     }
 
@@ -217,6 +294,10 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
       need(!running.length || old?.workout || !challenge.workout || !m.clash(challenge, others), 'fastAndWorkout')
       for (const run of running) fillIn(m.missingRows(run.id))
       put('own', challenge)
+      // Another check needs its own answer before the card starts.
+      for (const week of plan.coming()) {
+        if (week.challengeId === old?.id && safety !== old.safety) plan.put(week.id, { ...week, cleared: undefined })
+      }
       break
     }
 
@@ -315,8 +396,14 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
 
     case 'answerSafety': {
       setUp()
-      const { run } = findRun(command.runId, 'active', 'kept')
       need(typeof command.suitable === 'boolean')
+      const week = plan.asking().find((w) => runIdOf(w.id, w.challengeId) === command.runId)
+      if (week) {
+        if (command.suitable) plan.put(week.id, { ...week, cleared: true, unanswered: undefined })
+        else hide(week.challengeId)
+        break
+      }
+      const { run } = findRun(command.runId, 'active', 'kept')
       need(!m.pauseOn(today), 'paused')
       need(m.asksSafety(run), 'alreadyDone')
       if (command.suitable) {
@@ -324,10 +411,11 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
         const last = m.unanswered(run).reduce((a, b) => (b.backOn! > a.backOn! ? b : a))
         put('clearances', { id: `${run.id}:${last.id}`, runId: run.id, pauseId: last.id })
       } else {
-        stop(run)
-        patchSettings({
-          hiddenChallenges: [...settings.hiddenChallenges.filter((id) => id !== run.challengeId), run.challengeId],
-        })
+        // Before its first check-in of the week, the planned card takes over from this Monday (D52).
+        const row = m.rowOn(run.id, today)
+        if (row && m.stateOf(run) === 'active' && !m.isUsed(row)) leaveWeek(run)
+        else stop(run)
+        hide(run.challengeId)
       }
       break
     }
@@ -362,7 +450,7 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
         // A late answer finds the next week already running. Once that week is used, it goes on unchanged and the
         // answer waits for the next Monday. Otherwise it counts from this Monday (D52).
         const running = weeks.includes(thisWeek) ? undefined : m.rowOn(run.id, today)
-        const inUse = running !== undefined && m.progress(running).days.some((d) => d && d !== 'paused')
+        const inUse = m.isUsed(running)
         const missing = m.missingRows(run.id).filter((row) => !weeks.includes(row.weekId))
         const recorded = running && !missing.includes(running)
 
@@ -386,6 +474,14 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
         put('runs', updated)
       }
       for (const id of weeks) put('weeks', { id, reviewedOn: today })
+      if (command.add !== undefined) {
+        const answered = openPlan(context.read(context.apply(state, changes)), updatedAt)
+        const { week, what, card } = answered.next(true)
+        need(what === 'offer' && card!.challenge.id === command.add, 'reviewChanged')
+        answered.join(week, answered.savedSetup(command.add))
+        need(!answered.mustAnswer(answered.week(week)!), 'needsSafetyCheck')
+        changes.push(...answered.changes())
+      }
       // Badges come with the answer, never before (D48).
       for (const id of context.read(context.apply(state, changes)).newBadges()) put('badges', { id, earnedOn: today })
       break
@@ -481,7 +577,7 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
     default:
       need(false)
   }
-  return changes
+  return [...changes, ...plan.changes()]
 }
 
 function isCue(cue: { text: string; time?: string }) {

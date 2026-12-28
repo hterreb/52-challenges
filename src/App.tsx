@@ -8,7 +8,7 @@ import { CardSheet, CardsScreen } from './screens/cards'
 import { ChooseScreen, ChooseSheet, OwnSheet, WaitingScreen } from './screens/choose'
 import { RemindersSheet, SyncSheet, UsageSheet } from './screens/connect'
 import { OutingsSheet, PeopleSheet } from './screens/people'
-import { AddCardOffer, ReviewSheet } from './screens/review'
+import { ReviewSheet } from './screens/review'
 import { CrashGuard, PrivacySheet, SettingsSheet, StorageProblemScreen, SupportSheet } from './screens/settings'
 import { SetupFlow } from './screens/setup'
 import { DaySheet, KeptChecks, NotTodaySheet, ReviewEntry, RunSheet, SafetyNotice, SafetySheet, TodayScreen } from './screens/today'
@@ -16,10 +16,10 @@ import { YearScreen } from './screens/year'
 import { useDevice, useStorageProblem, useToday } from './store'
 import { BottomBar, Button, Notice } from './ui'
 
-/** One notice at a time above the choice of a card: the safety question, the review, then a kept habit. */
+/** One notice at a time above the choice of a card: the question after a pause, the review, the question for a planned card, a kept habit. */
 function NewsAbove({ today }: { today: TodayView }) {
-  if (today.askSafety.length) return <SafetyNotice today={today} />
-  return today.review ? <ReviewEntry today={today} /> : <KeptChecks today={today} />
+  if (today.review && !today.askSafety.some((a) => !a.startsOn)) return <ReviewEntry today={today} />
+  return today.askSafety.length ? <SafetyNotice today={today} /> : <KeptChecks today={today} />
 }
 
 function TodayTab({ today }: { today: TodayView }) {
@@ -71,8 +71,6 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <UsageSheet />
     case 'run':
       return <RunSheet runId={param} />
-    case 'slot':
-      return <AddCardOffer />
     case 'review':
       return <ReviewSheet />
     case 'notToday':

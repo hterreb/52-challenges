@@ -238,7 +238,7 @@ describe('safety reminder', () => {
     for (let i = 0; i < 4; i++) sim.fullWeek(walk)
     sim.day(4 * 7 + 2)
     const alcohol = sim.take('alcohol')
-    expect(sim.card(alcohol).showSafetyReminder).toBe(false)
+    expect(sim.day(4 * 7 + 7).view().cards.map((c) => c.runId)).toEqual([walk])
     expect(sim.day(4 * 7 + 8).card(alcohol).showSafetyReminder).toBe(true)
   })
 })

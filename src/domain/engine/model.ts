@@ -1,8 +1,8 @@
 /** Facts derived from the state at one moment. Both the reducer and the view models read from here. */
 import type { screenOwn } from '../safety'
 import type {
-  Amount, AppState, BadgeKind, Challenge, LocalDate, Pause, Pip, Refusal, Run, RunWeek, SafetyKind, Stage, Suit, Synced,
-  WeekResult,
+  Amount, AppState, BadgeKind, CardSetup, Challenge, LocalDate, Pause, Pip, Refusal, Run, RunWeek, SafetyKind, Stage, Suit,
+  Synced, WeekResult,
 } from '../types'
 import { addDays, daysBetween, later, localDate, localTime, mondayOf, weekDays } from './dates'
 
@@ -70,13 +70,10 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
       .some((c) => (isFast(challenge) && isWorkout(c)) || (isWorkout(challenge) && isFast(c)))
   }
 
-  /** Why a challenge cannot run beside these runs. */
-  const conflict = (challenge: Challenge, others: Run[]): Refusal | undefined => {
-    if (others.some((r) => r.challengeId === challenge.id)) return 'alreadyRunning'
-    if (others.length >= MAX_ACTIVE) return 'stackFull'
-    if (challenge.food && others.some((r) => challengeOf(r.challengeId)!.food)) return 'oneFoodAtATime'
-    return clash(challenge, others) ? 'fastAndWorkout' : undefined
-  }
+  /** The challenge cannot run beside these runs. */
+  const conflict = (challenge: Challenge, others: Run[]) =>
+    others.length >= MAX_ACTIVE || others.some((r) => r.challengeId === challenge.id) || clash(challenge, others) ||
+    (challenge.food && others.some((r) => challengeOf(r.challengeId)!.food))
 
   /** The day a card leaves for good if two phones disagree: its last check-in, so that nothing filled in is lost. */
   const lastUsed = (run: Run) =>
@@ -112,7 +109,7 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
   /* ---------- Safety after a pause (D32) ---------- */
 
   /** The safety checks of a card: its challenge's, and one that an own amount brings in (D8). */
-  const safetyKinds = (run: Run): SafetyKind[] => {
+  const safetyKinds = (run: CardSetup): SafetyKind[] => {
     const challenge = challengeOf(run.challengeId)!
     const { name, title } = challenge
     const amount = amountFor(challenge, run)
@@ -180,6 +177,9 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
     }
   }
 
+  /** Something is checked in or covered in this week. */
+  const isUsed = (row?: RunWeek) => row !== undefined && progress(row).days.some((d) => d && d !== 'paused')
+
   /** D50: all seven days filled, and enough of them active. */
   const resultOf = (row: RunWeek): WeekResult => {
     const { days, done, rest, covered } = progress(row)
@@ -226,7 +226,7 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
       if (challenge.thenDays && isGood(done ? row.result : resultOf(row))) eased.add(challenge.id)
       return row
     })
-  const amountOf = (challenge: Challenge, run: Run) => ease(challenge, amountFor(challenge, run))
+  const amountOf = (challenge: Challenge, run: CardSetup) => ease(challenge, amountFor(challenge, run))
 
   /** Rows that were only worked out so far. A command writes them before it changes what they are worked out from. */
   const missingRows = (runId: string) => rows.filter((rw) => rw.runId === runId && !recorded.has(rw.id))
@@ -277,9 +277,8 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
   /* ---------- Rewards: only from closed weeks (D48) ---------- */
 
   const closedRows = rows.filter((rw) => closed.has(rw.weekId))
-  /** Good weeks of the run's challenge: a card that is taken again carries them on (D37). */
-  const goodWeeks = (runId: string, among = closedRows) => {
-    const { challengeId } = runById.get(runId)!
+  /** Good weeks of a challenge: a card that is taken again carries them on (D37). */
+  const goodWeeks = ({ challengeId }: CardSetup, among = closedRows) => {
     const good = among.filter((rw) => runOf(rw).challengeId === challengeId && isGood(rw.result))
     return new Set(good.map((rw) => rw.weekId)).size
   }
@@ -319,7 +318,7 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
     const earned: Record<BadgeKind, boolean> = {
       firstFullWeek: fullSuits.size > 0,
       allSuits: fullSuits.size === 4,
-      steady: runs.some((r) => goodWeeks(r.id, done) >= STEADY_WEEKS),
+      steady: runs.some((r) => goodWeeks(r, done) >= STEADY_WEEKS),
       kept: runs.some((r) => r.state === 'kept'),
       comeback: done.some(isComeback),
       firstOwn: live(state.own).length > 0,
@@ -333,39 +332,48 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
 
   /* ---------- A new card ---------- */
 
-  /** The Monday a card taken now starts. A week in which a card ends is used up, so the next one waits (D29). */
-  const newCardStart = (): LocalDate => {
-    const ending = rows.some((rw) => rw.weekId === thisWeek && runOf(rw).endedOn !== undefined)
-    return later(settings.startOn ?? thisWeek, today === thisWeek && !ending ? today : addDays(thisWeek, WEEK_DAYS))
-  }
+  /** In its first week a card can be swapped until something is checked in (D23). */
+  const canSwap = (run: Run) => run.state === 'active' && run.startedOn === thisWeek && !isUsed(rowOn(run.id, thisWeek))
 
-  /** Good weeks the newest card still needs before another can join. */
-  const goodWeeksToAdd = () => {
-    const newest = stackOn(newCardStart())[0]
-    return newest ? Math.max(0, STEADY_WEEKS - goodWeeks(newest.id)) : 0
-  }
+  /** The first Monday (D22). A sync can bring in weeks from before this phone was set up. */
+  const startOn = settings.startOn ?? thisWeek
+  const firstWeek = rows.length && rows[0].weekId < startOn ? rows[0].weekId : startOn
+  /** The next Monday a card can start on. */
+  const nextMonday = later(startOn, addDays(thisWeek, WEEK_DAYS))
+
+  /** Good weeks the newest of these cards still needs before another can join. */
+  const goodWeeksToAdd = (stack = stackOn(nextMonday)) =>
+    stack.length ? Math.max(0, STEADY_WEEKS - goodWeeks([...stack].sort(byNewest)[0])) : 0
+  /** Another card can join these (D26). */
+  const slotOpen = (stack: Run[]) => stack.length < MAX_ACTIVE && goodWeeksToAdd(stack) === 0
 
   /** A kept habit still counts beside a fast or a workout, unless its latest check says it is over (D20). */
   const keptOnes = () =>
     runs.filter((r) => r.state === 'kept' && !replaced(r) && lastKeptCheck(r.id)?.stillDoing !== false)
 
-  /** Why a challenge cannot be taken now. The safety check is asked for separately. */
+  /** The challenge can run beside these runs and the kept habits. */
+  const fits = (challenge: Challenge, others: Run[]) => !conflict(challenge, others) && !clash(challenge, keptOnes())
+
+  /** Why a challenge cannot be planned. Its safety check is asked in the week before it starts. */
   const blocked = (id: string): Refusal | undefined => {
     if (!settings.adult || !settings.startOn) return 'notSetUp'
     const challenge = all.find((c) => c.id === id)
     if (!challenge) return 'unknownChallenge'
     if (settings.hiddenChallenges.includes(id)) return 'notAllowed'
-    return (
-      conflict(challenge, stackOn(newCardStart())) ??
-      (clash(challenge, keptOnes()) ? 'fastAndWorkout' : goodWeeksToAdd() > 0 ? 'newestNotSteady' : undefined)
-    )
+    if (stackOn(nextMonday).some((r) => r.challengeId === id)) return 'alreadyRunning'
+    return clash(challenge, keptOnes()) ? 'fastAndWorkout' : undefined
   }
 
-  /** Two “no” answers in a row, and a slot is free: offer the card again. It stays kept until it is taken (D34). */
+  /** Two “no” answers in a row, and next week has a free slot: offer the card again. It stays kept until then (D34). */
   const offeredBack = (run: Run) => {
-    if (run.state !== 'kept' || stateOf(run) !== 'kept' || replaced(run)) return false
+    if (run.state !== 'kept' || stateOf(run) !== 'kept' || replaced(run) || blocked(run.challengeId)) return false
     const lastTwo = keptChecks.filter((k) => k.runId === run.id).slice(-2)
-    return lastTwo.length === 2 && lastTwo.every((k) => !k.stillDoing) && blocked(run.challengeId) === undefined
+    const others = stackOn(nextMonday)
+    const taken = live(state.plan).some((w) => w.id === nextMonday && (w.joins || w.challengeId === run.challengeId))
+    return (
+      lastTwo.length === 2 && lastTwo.every((k) => !k.stillDoing) &&
+      !taken && slotOpen(others) && fits(challengeOf(run.challengeId)!, others)
+    )
   }
 
   /** A kept habit is asked about seven days after it was kept, and seven days after each answer (D21). */
@@ -379,7 +387,8 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
   return {
     state, now, today, thisWeek, time: localTime(now), settings, own, runs, overruled, rows, checkIns, boons, pauses, balance, all,
     challengeOf, closed, pauseOn, runOf, stateOf, stackOn, byNewest, clash, keptOnes, progress, resultOf, missingRows, openRows, rowOn, isOpen,
-    weeksToReview, reviewHeld, closedRows, goodWeeks, fourInARow, newBadges, newCardStart, goodWeeksToAdd, blocked, keptDue,
+    weeksToReview, reviewHeld, closedRows, isUsed, canSwap, goodWeeks, fourInARow, newBadges, blocked, keptDue,
+    firstWeek, nextMonday, goodWeeksToAdd, slotOpen, fits,
     offeredBack, replaced, amountOf,
     safetyKinds, unanswered, awaitsSafety, asksSafety, afterPause,
   }

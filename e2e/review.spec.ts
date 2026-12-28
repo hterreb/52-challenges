@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { engine } from '../src/domain/engine'
 import type { AppState, Command } from '../src/domain/types'
+import { withCard } from '../src/test/withCard'
 
 test.skip(({ isMobile }) => !isMobile, 'Phone screens.')
 
@@ -10,15 +11,16 @@ const at = (n: number) => new Date(`${day(n)}T20:00`)
 
 /** One walk, checked in on these days, with week 1 reviewed if asked. */
 function lived(days: number[], thenReview = false, thenStop = false): AppState {
-  let state = engine.initialState(at(1))
+  let state = engine.initialState(at(0))
   const run = (command: Command, n: number) => {
     const result = engine.reduce(state, command, at(n))
     if (!result.ok) throw new Error(result.reason)
     state = engine.apply(state, result.changes)
   }
-  run({ type: 'completeSetup', hiddenTopics: [], country: 'GB' }, 1)
-  run({ type: 'takeCard', challengeId: 'lib:walk', level: 'standard', cue: { text: 'After lunch' } }, 1)
-  const runId = state.runs[0]!.id
+  run({ type: 'completeSetup', hiddenTopics: [], country: 'GB', seed: 1 }, 0)
+  const started = withCard(state, 'lib:walk', at(1), { cue: { text: 'After lunch' } })
+  state = started.state
+  const { runId } = started
   for (const n of days.filter((d) => d <= 7)) run({ type: 'checkIn', runId, date: day(n) }, n)
   if (thenReview) run({ type: 'reviewWeek', weeks: [day(1)], decisions: [{ runId, next: 'keepGoing' }] }, 7)
   if (thenStop) run({ type: 'stopRun', runId }, days.at(-1)!)
@@ -103,13 +105,46 @@ test('a short week offers the light version', async ({ page }) => {
   await checkPage(page, 'review-short')
 })
 
-test('with no card left, the review waits above the choice of a new one', async ({ page }) => {
+test('after a stopped card the planned one runs, and the review waits beside it', async ({ page }) => {
   await open(page, lived([1, 2], false, true), 8)
-  await expect(page.getByRole('heading', { level: 1, name: 'Your card this week' })).toBeVisible()
-  await checkPage(page, 'review-choose')
+  await expect(page.getByRole('heading', { level: 1, name: 'Monday' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Card details' })).toBeVisible()
+  await checkPage(page, 'review-next-card')
   await look(page)
   await page.getByRole('button', { name: 'Close the week' }).click()
   await expect(page.getByText('Last week is ready')).toBeHidden()
+})
+
+test('a free slot offers next week’s card, with its safety question first', async ({ page }) => {
+  let state = engine.initialState(at(0))
+  const run = (command: Command, n: number) => {
+    const result = engine.reduce(state, command, at(n))
+    if (!result.ok) throw new Error(result.reason)
+    state = engine.apply(state, result.changes)
+  }
+  run({ type: 'completeSetup', hiddenTopics: [], country: 'GB', seed: 1 }, 0)
+  const { runId, ...started } = withCard(state, 'lib:walk', at(1))
+  state = started.state
+  for (let n = 1; n <= 28; n++) {
+    run({ type: 'checkIn', runId, date: day(n) }, n)
+    if (n % 7 === 0 && n < 28) run({ type: 'reviewWeek', weeks: [day(n - 6)], decisions: [{ runId, next: 'keepGoing' }] }, n)
+  }
+  run({ type: 'planCard', week: '2027-02-01', challengeId: 'lib:alcohol' }, 28)
+  await open(page, state, 28)
+  await look(page)
+  await page.getByRole('button', { name: 'Keep going' }).click()
+  await expect(page.getByRole('group', { name: 'There’s room for another card' })).toBeVisible()
+  await checkPage(page, 'review-offer')
+  await page.getByRole('radio', { name: 'Add next week’s card' }).check()
+  await page.getByRole('button', { name: 'Close the week' }).click()
+  await expect(page.getByRole('heading', { name: 'Next week: No alcohol' })).toBeVisible()
+  await checkPage(page, 'review-offer-safety')
+  await page.getByRole('button', { name: 'None of these' }).click()
+  await page.getByRole('button', { name: 'Close the week' }).click()
+  await expect(page.getByRole('status')).toHaveText('Week closed.')
+  await page.goto('/?now=2027-02-01T20:00')
+  await expect(page.getByRole('button', { name: 'Done for today: Go for a walk' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Week 1. No alcohol.' })).toBeVisible()
 })
 
 test('three weeks are answered together', async ({ page }) => {
@@ -152,15 +187,16 @@ test('two days are covered from the boons sheet, and the week counts', async ({ 
 
 test('open rest days are asked about before the week closes', async ({ page }) => {
   // Four workouts on Monday to Thursday, and no rest day yet.
-  let state = engine.initialState(at(1))
+  let state = engine.initialState(at(0))
   const run = (command: Command, n: number) => {
     const result = engine.reduce(state, command, at(n))
     if (!result.ok) throw new Error(result.reason)
     state = engine.apply(state, result.changes)
   }
-  run({ type: 'completeSetup', hiddenTopics: [], country: 'GB' }, 1)
-  run({ type: 'takeCard', challengeId: 'lib:work-out', level: 'standard', safetyPassed: true }, 1)
-  for (const n of [1, 2, 3, 4]) run({ type: 'checkIn', runId: state.runs[0]!.id, date: day(n) }, n)
+  run({ type: 'completeSetup', hiddenTopics: [], country: 'GB', seed: 1 }, 0)
+  const { runId, ...started } = withCard(state, 'lib:work-out', at(1))
+  state = started.state
+  for (const n of [1, 2, 3, 4]) run({ type: 'checkIn', runId, date: day(n) }, n)
   await open(page, state, 8)
   await look(page)
   await expect(page.getByText('4 workouts done. Friday, Saturday and Sunday are open.')).toBeVisible()

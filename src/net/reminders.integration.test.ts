@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { engine } from '../domain/engine'
 import { addDays, localDate } from '../domain/engine/dates'
 import { dispatch, eraseEverything, loadDevice, loadState, now } from '../store'
 import { setClock } from '../test/clock'
+import { setUpOnSunday, startCard } from '../test/plan'
 import { fakeServer } from '../test/server'
 import { MAX_QUIET_DAYS } from './contract'
 import { eraseWithReminders, quietUntil, reminderTimes, setShowNames, syncReminders, takeOffer, turnRemindersOff, turnRemindersOn } from './reminders'
@@ -57,9 +59,8 @@ const rows = async () =>
 const reminders = async () => (await loadDevice()).reminders
 
 async function running(time = '08:00') {
-  await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
-  await dispatch({ type: 'takeCard', challengeId: 'lib:walk', level: 'standard', cue: { text: 'After breakfast', time } })
-  return (await loadState()).runs[0].id
+  await setUpOnSunday()
+  return startCard('lib:walk', { cue: { text: 'After breakfast', time } })
 }
 
 describe('reminders', () => {
@@ -173,9 +174,6 @@ describe('reminders', () => {
     // Any check-in record makes the day done, a rest day too (D50).
     state.checkIns.push(checkIn('b'))
     expect(quietUntil(state, at)).toBe(addDays(today, 1))
-    // A card that has not started yet asks for nothing today.
-    state.runs.push({ ...run, id: 'c', startedOn: addDays(today, 3) })
-    expect(quietUntil(state, at)).toBe(addDays(today, 1))
 
     // Done today and a pause from tomorrow: quiet through the pause, and the one right after it.
     state.pauses = [pause('p2', addDays(today, 5), addDays(today, 9)), pause('p1', addDays(today, 1), addDays(today, 5))]
@@ -184,11 +182,21 @@ describe('reminders', () => {
     state.checkIns = []
     expect(quietUntil(state, at)).toBeUndefined()
 
-    state.pauses = []
-    state.runs = [{ ...run, startedOn: addDays(today, 3) }]
-    expect(quietUntil(state, at)).toBe(addDays(today, 3))
-    state.runs = []
-    expect(quietUntil(state, at)).toBeUndefined()
+  })
+
+  it('waits for the planned card while none runs, with its own time and through a pause', async () => {
+    await setUpOnSunday()
+    const week = '2027-01-04'
+    await dispatch({ type: 'planCard', week, challengeId: 'lib:walk', level: 'standard', cue: { text: 'After breakfast', time: '08:00' } })
+    const state = await loadState()
+    expect(reminderTimes(state, now())).toEqual(['08:00'])
+    expect(quietUntil(state, now())).toBe(week)
+    state.pauses = [{ id: 'p', updatedAt: 1, kind: 'holiday', from: week, backOn: '2027-01-07' }]
+    expect(quietUntil(state, now())).toBe('2027-01-07')
+    // Every card is hidden, so none is left to plan.
+    state.settings = { ...state.settings, hiddenChallenges: engine.allChallenges(state).map((c) => c.id) }
+    expect(reminderTimes(state, now())).toEqual([])
+    expect(quietUntil(state, now())).toBeUndefined()
   })
 
   it('reminds a card without a cue time at the evening time', async () => {
@@ -197,10 +205,10 @@ describe('reminders', () => {
     const run = state.runs[0]
     state.settings.eveningTime = '19:30'
     state.runs = [{ ...run, cue: undefined }, { ...run, id: 'b', cue: { text: 'After lunch' } }, { ...run, id: 'c' }]
-    expect(reminderTimes(state, localDate(now()))).toEqual(['08:00', '19:30'])
+    expect(reminderTimes(state, now())).toEqual(['08:00', '19:30'])
   })
 
-  it('merges equal times and leaves finished and not yet started cards out', async () => {
+  it('merges equal times and leaves finished cards out', async () => {
     await running()
     const state = await loadState()
     const run = state.runs[0]
@@ -209,12 +217,11 @@ describe('reminders', () => {
     state.runs = [
       at('a', '20:00'), at('b', '08:00'), at('c', '20:00'),
       at('d', '09:00', { state: 'finished' as const, endedOn: today }),
-      at('e', '10:00', { startedOn: addDays(today, 3) }),
     ]
-    expect(reminderTimes(state, today)).toEqual(['08:00', '20:00'])
+    expect(reminderTimes(state, now())).toEqual(['08:00', '20:00'])
     // A finished card still counts while its last week goes on (D52).
     state.runs = [at('f', '07:00', { state: 'finished' as const, endedOn: addDays(today, 7) })]
-    expect(reminderTimes(state, today)).toEqual(['07:00'])
+    expect(reminderTimes(state, now())).toEqual(['07:00'])
   })
 
   it('erases the server entry and the subscription before the data', async () => {
