@@ -87,7 +87,7 @@ test('year, a card, settings and a backup round trip', async ({ page }) => {
   await page.getByRole('button', { name: 'Week after' }).click()
   await page.getByRole('button', { name: 'Week after' }).click()
   await page.getByRole('button', { name: 'Week after' }).click()
-  await expect(page.getByRole('region', { name: 'Week 7: To come' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Week 7: Coming' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Coming cards' }).getByRole('button')).toHaveCount(3)
   await shot(page, 'year-next')
   await axe(page)

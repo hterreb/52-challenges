@@ -114,7 +114,7 @@ const CELL_WORDS: Record<YearCell['state'], string> = {
   paused: 'Paused',
   review: 'To look back on',
   now: 'This week',
-  open: 'To come',
+  open: 'Coming',
 }
 
 function MiniWeek({ state, suit }: YearCell) {
@@ -124,7 +124,7 @@ function MiniWeek({ state, suit }: YearCell) {
       {card}
       {state === 'covered' && <circle className="ui-mini-dot" cx="16" cy="6" r="4.4" />}
       {state === 'paused' && <path className="ui-mini-pause" d="M8 10.5V19.5M14 10.5V19.5" />}
-      {state === 'now' && suit && (
+      {(state === 'now' || state === 'open') && suit && (
         <g className="ui-mini-shape" transform="translate(5 9) scale(.5)">
           <SuitShape suit={suit} />
         </g>
@@ -148,7 +148,7 @@ const KEY: YearCell[] = [
   { state: 'paused' },
   { state: 'review', suit: 'mind' },
   { state: 'now', suit: 'mind' },
-  { state: 'open' },
+  { state: 'open', suit: 'body' },
 ]
 
 interface YearGridProps {
