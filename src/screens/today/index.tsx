@@ -13,12 +13,14 @@ import { KeptChecks } from './KeptChecks'
 import { loadClosed, saveClosed, saveTimer } from './local'
 import { OpenDays, openDays } from './OpenDays'
 import { ReviewEntry } from './ReviewEntry'
+import { SafetyNotice } from './Safety'
 import './today.css'
 
 export { RunSheet } from './RunSheet'
 export { KeptChecks } from './KeptChecks'
 export { OpenDays, openDays } from './OpenDays'
 export { ReviewEntry } from './ReviewEntry'
+export { SafetyNotice, SafetySheet } from './Safety'
 
 /** What is said under the front card: the check-in, or why there is none. */
 function TodayActions({ card, today, closed, close }: {
@@ -69,6 +71,8 @@ function TodayActions({ card, today, closed, close }: {
   const shut = !card.canRest && closed.includes(notToday)
   const reason = !card.joined
     ? 'This card starts on Monday.'
+    : card.waitsForSafety
+      ? 'Answer the safety question first. Then you can check in.'
     : card.opensAt
       ? `You can check in from ${card.opensAt}, once the day is mostly over.`
       : !card.canCheckIn
@@ -141,7 +145,7 @@ export function TodayScreen({ today }: { today: TodayView }) {
     ? []
     : openDays(front ? [front, ...older] : []).filter((d) => d.date >= monday && !closed.includes(dayId(d)))
   const lightId = `light:${today.weekIndex}`
-  const heavy = today.suggestLightAfterPause && !closed.includes(lightId) && front && front.nextLevel !== 'light'
+  const heavy = today.suggestLightAfterPause && !today.askSafety.length && !closed.includes(lightId) && front && front.nextLevel !== 'light'
 
   /** The strip's own check: done in one tap, whatever the type. */
   const stripCheck = async (card: CardView) => {
@@ -170,14 +174,14 @@ export function TodayScreen({ today }: { today: TodayView }) {
         }
       >
         {`A lighter first week helps: ${front.challenge.light.text}.`}
-        {front.lightNow && ' This week then earns no boon.'}
+        {front.lightCostsBoon && ' This week then earns no boon.'}
       </Notice>
     )
   }
 
   // A smaller card keeps the check-in on the first screen when something else needs the room.
   const crowded =
-    older.length > 0 || missed.length > 0 || today.review !== undefined || !!heavy || today.keptDue.length > 0 ||
+    older.length > 0 || missed.length > 0 || today.askSafety.length > 0 || today.review !== undefined || !!heavy || today.keptDue.length > 0 ||
     (front !== undefined && !front.doneToday && front.challenge.checkType !== 'tap')
 
   return (
@@ -196,6 +200,7 @@ export function TodayScreen({ today }: { today: TodayView }) {
           <Card key={front.runId} card={front} compact={crowded} paused={paused && { backOn: paused.backOn }} />
         </Stack>
       )}
+      <SafetyNotice today={today} />
       <ReviewEntry today={today} />
       <div className="td-news">
         <OpenDays days={missed} today={today.date} onLeave={() => closeAll(missed.map(dayId), true)}>
