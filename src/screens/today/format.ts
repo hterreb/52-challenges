@@ -1,4 +1,4 @@
-import type { CardView, LocalDate } from '../../domain/types'
+import type { CardView, LocalDate, MakesRoom } from '../../domain/types'
 
 function parts(date: LocalDate, options: Intl.DateTimeFormatOptions) {
   const [y, m, d] = date.split('-').map(Number)
@@ -34,3 +34,7 @@ export function restWords(card: CardView): string | undefined {
   if (card.challenge.workout && used > 0) return `${capital(inWords(used).toLowerCase())} ${used === 1 ? one : many} used, ${inWords(left).toLowerCase()} left.`
   return `${inWords(left)} ${left === 1 ? one : many} left.`
 }
+
+/** 'Read is saved for later', or 'Read moves to Monday 18 January' */
+export const whereTo = ({ challenge, to }: MakesRoom) =>
+  `${challenge.title} ${to === 'saved' ? 'is saved for later' : `moves to ${longDate(to)}`}`

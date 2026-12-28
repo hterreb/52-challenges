@@ -8,6 +8,13 @@
   gap: var(--space-3);
   align-items: center;
 }
+.rv-result > div {
+  display: grid;
+  gap: var(--space-3);
+}
+.rv-result p {
+  margin: 0;
+}
 .rv-result .ui-seal {
   width: 2.5rem;
   height: 2.5rem;

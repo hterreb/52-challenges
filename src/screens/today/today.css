@@ -107,3 +107,7 @@
 .td-dense .ui-card {
   padding-block: var(--space-2);
 }
+/* The warning stands above the stack (D19), so it gives up a little room too. */
+.ui-body:has(.td-dense) > .ui-notice {
+  padding-block: var(--space-2);
+}

@@ -285,6 +285,19 @@ test('in a stack of three, the check-in of a writing card is on the first screen
   await noSidewaysScroll(page)
 })
 
+test('with the alcohol warning and a stack of two, the check-in is on the first screen (D19)', async ({ page }) => {
+  await open(page, ['lib:journal'], at(1), (state) => {
+    const run = state.runs[0]!
+    // Started today, so the warning shows. The older card is written onto the device directly.
+    state.runs.push({ ...run, id: 'run:2027-01-04:lib:alcohol', challengeId: 'lib:alcohol' })
+  })
+  await expect(page.getByText('Please keep an eye out')).toBeVisible()
+  await shot(page, 'stack-alcohol')
+  await reachable(page, /^Done for today$/)
+  await accessible(page)
+  await noSidewaysScroll(page)
+})
+
 test('after a pause the light version is suggested (D33)', async ({ page }) => {
   await open(page, ['lib:walk'], at(3), (state) => {
     state.pauses.push({ id: 'pause:x', updatedAt: 1, kind: 'health', from: '2027-01-04', backOn: '2027-01-06' })

@@ -203,9 +203,9 @@ describe('weekly review', () => {
       await check(run, ...week(4))
       await ok({ type: 'planCard', week: day(29), challengeId })
       await look()
-      await sees('This one’s steady. You can add a second card.')
-      await press('Keep going')
-      await sees('There’s room for another card')
+      // The offer is on the card’s own page (s-review-slot).
+      await sees('Go for a walk is steady.')
+      await sees('There’s room for a second card')
       return run
     }
     const plan = async (n: number) => (await loadState()).plan.find((w) => w.id === day(n))!
@@ -214,7 +214,7 @@ describe('weekly review', () => {
       await steady('lib:read')
       expect((screen.getByRole('radio', { name: /^Not yet/ }) as HTMLInputElement).checked).toBe(true)
       await choose(/^Add next week’s card/)
-      await press('Close the week')
+      await press('Done')
       await waitFor(async () => expect(await plan(29)).toMatchObject({ challengeId: 'lib:read', joins: true }))
       on(29)
       expect((await loadState()).runs.map((r) => r.challengeId).sort()).toEqual(['lib:read', 'lib:walk'])
@@ -222,7 +222,7 @@ describe('weekly review', () => {
 
     it('moves on after “Not yet” (D54)', async () => {
       await steady('lib:read')
-      await press('Close the week')
+      await press('Done')
       await waitFor(async () => expect(await reviewed()).toBe(4))
       on(29)
       expect((await loadState()).runs.map((r) => r.challengeId)).toEqual(['lib:walk'])
@@ -232,12 +232,12 @@ describe('weekly review', () => {
     it('has its safety question answered before it can be added (D24)', async () => {
       await steady('lib:alcohol')
       await choose(/^Add next week’s card/)
-      await press('Close the week')
+      await press('Done')
       await sees('Next week: No alcohol')
       await press('None of these')
       await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
       expect(await reviewed()).toBe(3)
-      await press('Close the week')
+      await press('Done')
       await waitFor(async () => expect(await plan(29)).toMatchObject({ challengeId: 'lib:alcohol', joins: true, cleared: true }))
     })
 
@@ -249,7 +249,8 @@ describe('weekly review', () => {
       await ok({ type: 'planCard', week: day(8), challengeId: next.id })
       await look()
       await sees(new RegExp(`^${next.title} moves to Monday`))
-      await sees('Go for a walk carries on and takes its place.')
+      await sees('Next week’s card takes over')
+      await sees('Go for a walk carries on and takes its place next week.')
       await choose(/^Finish it/)
       expect(screen.queryByText(/carries on and takes/)).toBeNull()
       await press('Finish it')
