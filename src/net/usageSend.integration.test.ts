@@ -67,6 +67,15 @@ describe('sending usage counts', () => {
     expect(await totals()).toEqual({ 'swapped:lib:walk': 1 })
   })
 
+  it('writes nothing back when everything is erased while a batch is on its way', async () => {
+    await setUsageConsent(true)
+    for (let i = 0; i < 12; i++) await countSwap('lib:walk')
+    server.before = { method: 'POST', run: eraseEverything }
+    await flushUsage()
+    expect(server.seen).toHaveLength(1)
+    expect(await loadDevice()).not.toHaveProperty('usage')
+  })
+
   it('throws unsent counts away when consent is withdrawn', async () => {
     await setUsageConsent(true)
     await countSwap('lib:walk')

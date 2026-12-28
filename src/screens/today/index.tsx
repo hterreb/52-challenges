@@ -3,6 +3,7 @@ import { addDays } from '../../domain/engine/dates'
 import { safetyChecks } from '../../domain/safety'
 import type { CardView, TodayView } from '../../domain/types'
 import { useNav } from '../../nav'
+import { LONGEST_HOLIDAY } from '../../net/reminders'
 import { BoonBalance, Button, Card, CardStrip, GoodWeekTrack, Notice, Screen, Stack } from '../../ui'
 import { SECOND_RELEASE } from '../../config'
 import { OutingHint } from '../people'
@@ -221,7 +222,11 @@ export function TodayScreen({ today }: { today: TodayView }) {
       {paused && (
         <p>
           {paused.backOn
-            ? `Paused until ${longDate(paused.backOn)}. No reminders until then, `
+            ? `Paused until ${longDate(paused.backOn)}. ${
+                paused.backOn > addDays(today.date, LONGEST_HOLIDAY)
+                  ? 'Reminders start again once you open the app after that, '
+                  : 'No reminders until then, '
+              }`
             : 'Paused for as long as you need. No reminders until you come back, '}
           and nothing counts against you.
         </p>

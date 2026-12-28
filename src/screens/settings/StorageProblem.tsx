@@ -5,6 +5,7 @@ import { useUpdate } from '../../pwa'
 import { loadDevice, useDevice, type StorageProblem } from '../../store'
 import { Button, Screen } from '../../ui'
 import { FILE_WARNING, saveBackup } from './Backup'
+import { ENTRY_LEFT, Erase } from './Erase'
 
 export function StorageProblemScreen({ problem }: { problem: StorageProblem }) {
   const last = useDevice()?.lastBackupAt
@@ -72,6 +73,8 @@ function CrashScreen() {
       </Button>
       <p className="ui-quiet">{FILE_WARNING}</p>
       <p role="status">{message}</p>
+      <p>If it keeps happening, you can erase everything and start again.</p>
+      <Erase onErased={(removed) => (removed ? apply() : setMessage(ENTRY_LEFT))} />
     </Screen>
   )
 }

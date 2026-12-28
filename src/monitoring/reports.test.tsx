@@ -95,6 +95,16 @@ it('sends a report to our own server with no message, breadcrumb, query, hash, e
   expect(event.exception.values.at(-1)).toMatchObject({ type: 'Error', stacktrace: { frames: expect.any(Array) } })
 })
 
+it('sends no line of the message that looks like a place in the code, and no name that the error was given', async () => {
+  sent.length = 0
+  await setErrorReports(true)
+  const error = new Error('Saved text:\nat home with Anna Example, felt ill\nat Dr Smith (cardiology, 3 pm)')
+  error.name = 'Journal: felt ill'
+  reportError(error)
+  await vi.waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0].body).not.toMatch(/Anna|felt ill|Smith|cardiology|Journal/)
+})
+
 it('stops sending at once when turned off, and after erasing everything', async () => {
   sent.length = 0
   await setErrorReports(false)

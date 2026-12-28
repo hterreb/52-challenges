@@ -1,16 +1,16 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import config from '../wrangler.jsonc?raw'
-import { MAX_SYNC_DATA, USAGE_COUNTERS, USAGE_KEYS } from '../src/net/contract'
+import { MAX_SYNC_DATA, MAX_USAGE_ENTRIES, USAGE_COUNTERS, USAGE_KEYS } from '../src/net/contract'
 import worker from './index'
-import type { Env } from './http'
-import { call, ctx, testEnv } from './test-env'
+import { network, type Env } from './http'
+import { call, ctx, NO_LIMITS, testEnv } from './test-env'
 
 let test: Awaited<ReturnType<typeof testEnv>>
 let env: Env
 
 beforeAll(async () => {
   test = await testEnv()
-  env = { DB: test.DB, RATE_LIMIT: { limit: async () => ({ success: true }) }, SYNC_ENABLED: 'true' }
+  env = { DB: test.DB, ...NO_LIMITS, SYNC_ENABLED: 'true' }
 })
 afterAll(() => test.proxy.dispose())
 beforeEach(async () => {
@@ -121,6 +121,20 @@ describe('usage counts', () => {
     ])
   })
 
+  it('writes at most as many rows as there are counters', async () => {
+    const counts = [...USAGE_KEYS].slice(0, MAX_USAGE_ENTRIES).map((key) => ({ key, n: 1 }))
+    let written = 0
+    const prepare = (sql: string) => ({
+      bind: (...values: unknown[]) => ({
+        run: async () => (written = (await env.DB.prepare(sql).bind(...values).run()).meta.rows_written),
+      }),
+    })
+    // The first batch of a day writes most, because each new row has an index entry too.
+    expect((await call({ ...env, DB: { prepare } as unknown as D1Database }, 'POST', '/api/usage', { body: { counts } })).status).toBe(200)
+    expect(written).toBeGreaterThanOrEqual(MAX_USAGE_ENTRIES)
+    expect(written).toBeLessThanOrEqual(USAGE_KEYS.size)
+  })
+
   it('accepts every counter of the contract', async () => {
     expect((await send(USAGE_COUNTERS.map((key) => ({ key, n: 1 })))).status).toBe(200)
   })
@@ -198,16 +212,38 @@ describe('every API', () => {
     expect(headers.get('strict-transport-security')).toContain('max-age=')
   })
 
-  it('is rate limited by client and API through the platform binding', async () => {
-    const limited = { ...env, RATE_LIMIT: test.platformLimit }
-    const from = (ip: string) => call(limited, 'POST', '/api/usage', { body: count, headers: { 'cf-connecting-ip': ip } })
-    // The limit is 60 in a clock minute, so a run that crosses into the next minute gets up to 120 through.
+  it.each([
+    ['reads', 60, 'GET', '/api/push-key'],
+    ['writes', 10, 'POST', '/api/usage'],
+    ['error reports', 5, 'POST', '/api/errors'],
+  ])('limits %s to %i a minute for each client, through the platform binding', async (_, limit, method, path) => {
+    const limited = { ...env, ...test.platformLimits }
+    const from = async (ip: string) =>
+      // Nothing that is stored: the database would only slow this down.
+      (await call(limited, method, path, { body: method === 'POST' ? {} : undefined, headers: { 'cf-connecting-ip': ip } })).status
+    // The limit is for a clock minute, so a run that crosses into the next one gets up to twice as many through.
     let passed = 0
-    while (passed <= 120 && (await from('192.0.2.7')).status === 200) passed++
-    expect(passed).toBeGreaterThanOrEqual(60)
-    expect(passed).toBeLessThanOrEqual(120)
-    expect((await from('192.0.2.7')).status).toBe(429)
-    expect((await from('192.0.2.8')).status).toBe(200)
+    while (passed <= 2 * limit && (await from('192.0.2.7')) !== 429) passed++
+    expect(passed).toBeGreaterThanOrEqual(limit)
+    expect(passed).toBeLessThanOrEqual(2 * limit)
+    expect(await from('192.0.2.7')).toBe(429)
+    expect(await from('192.0.2.8')).not.toBe(429)
+  })
+
+  it('never holds back deleting because of too many writes', async () => {
+    const full = { ...env, WRITE_LIMIT: { limit: async () => ({ success: false }) } }
+    expect((await call(full, 'POST', '/api/usage', { body: count })).status).toBe(429)
+    expect((await call(full, 'PUT', `/api/sync/${ID}`, { token: TOKEN, body: { version: 0, data: 'YQ' } })).status).toBe(429)
+    expect((await call(full, 'DELETE', `/api/sync/${ID}`, { token: TOKEN })).status).toBe(200)
+  })
+
+  it('counts all IPv6 addresses of one network as one client', () => {
+    expect(network('192.0.2.7')).toBe('192.0.2.7')
+    expect(network('2001:db8:1:2:aaaa:bbbb:cccc:dddd')).toBe('2001:db8:1:2')
+    expect(network('2001:db8:1:2::1')).toBe('2001:db8:1:2')
+    expect(network('2001:db8::1')).toBe('2001:db8:0:0')
+    expect(network('2001:db8::2:0:0:0:1')).toBe('2001:db8:0:2')
+    expect(network('::1')).toBe('0:0:0:0')
   })
 
   it('answers a fault without details', async () => {

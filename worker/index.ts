@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/cloudflare'
 import { errors } from './errors'
-import { fail, json, type Env } from './http'
+import { fail, json, network, type Env } from './http'
 import { vapidOf } from './push'
 import { deleteStale, reminders, sendDue } from './reminders'
 import { deleteUnused, sync } from './sync'
@@ -25,9 +25,11 @@ async function api(request: Request, env: Env): Promise<Response> {
 
   // Writes only from the app itself. There are no CORS headers, so other sites cannot read either.
   if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) return fail(403, 'forbidden')
+  // Deleting has the wide limit, so that nobody is kept from erasing their entry.
+  const limit = area === 'errors' ? env.REPORT_LIMIT : ['POST', 'PUT'].includes(request.method) ? env.WRITE_LIMIT : env.RATE_LIMIT
   // The address is only the key of the platform's counter. It is not stored or logged.
-  const client = request.headers.get('cf-connecting-ip') ?? 'local'
-  if (!(await env.RATE_LIMIT.limit({ key: `${area}:${client}` })).success) return fail(429, 'rate_limited')
+  const client = network(request.headers.get('cf-connecting-ip') ?? 'local')
+  if (!(await limit.limit({ key: `${area}:${client}` })).success) return fail(429, 'rate_limited')
 
   if (area === 'push-key') {
     const vapid = vapidOf(env)

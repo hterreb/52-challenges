@@ -6,7 +6,6 @@ import { dispatch, eraseEverything, loadDevice, loadState, now } from '../store'
 import { setClock } from '../test/clock'
 import { setUpOnSunday, startCard } from '../test/plan'
 import { fakeServer } from '../test/server'
-import { MAX_QUIET_DAYS } from './contract'
 import { eraseWithReminders, quietUntil, reminderTimes, setShowNames, syncReminders, takeOffer, turnRemindersOff, turnRemindersOn } from './reminders'
 
 /** The browser’s side of push. */
@@ -15,6 +14,7 @@ const push = vi.hoisted(() => ({
   permission: 'granted',
   endpoint: undefined as string | undefined,
   made: 0,
+  cleared: 0,
 }))
 vi.mock('../pwa', () => ({
   pushSupport: () => push.support,
@@ -24,6 +24,7 @@ vi.mock('../pwa', () => ({
     return { ok: true, subscription: { endpoint: push.endpoint } }
   },
   unsubscribePush: async () => void (push.endpoint = undefined),
+  clearShownReminders: async () => void push.cleared++,
 }))
 
 const VAPID = { VAPID_PUBLIC_KEY: 'public', VAPID_PRIVATE_KEY: 'private', VAPID_SUBJECT: 'mailto:test@example.com' }
@@ -100,21 +101,54 @@ describe('reminders', () => {
     expect((await rows())[0].times).toBe('["13:00"]')
   })
 
-  it('asks for quiet for an open health pause, renews it, and takes it back', async () => {
+  it('has no entry on the server during a health pause without an end, and a new one after it', async () => {
     await running()
     await turnRemindersOn()
     const today = localDate(now())
+    server.seen.length = 0
     await dispatch({ type: 'startPause', kind: 'health', from: today })
     await syncReminders()
-    expect(await rows()).toMatchObject([{ times: '["08:00"]', quiet_until: addDays(today, MAX_QUIET_DAYS) }])
+    expect(await rows()).toEqual([])
+    expect(push.endpoint).toBeDefined()
 
     setClock(addDays(today, 3))
     await syncReminders()
-    expect((await rows())[0].quiet_until).toBe(addDays(today, 3 + MAX_QUIET_DAYS))
+    // Nothing that was sent holds a date.
+    expect(server.seen.map((s) => s.method)).toEqual(['DELETE'])
+    expect(await reminders()).toMatchObject({ on: true, server: undefined, problem: undefined })
 
     await dispatch({ type: 'endPause' })
     await syncReminders()
-    expect((await rows())[0].quiet_until).toBeNull()
+    expect(await rows()).toMatchObject([{ endpoint: push.endpoint, times: '["08:00"]', quiet_until: null }])
+  })
+
+  it('removes the entry later when the pause began offline', async () => {
+    await running()
+    await turnRemindersOn()
+    await dispatch({ type: 'startPause', kind: 'health', from: localDate(now()) })
+    server.online = false
+    await syncReminders()
+    expect(await rows()).toHaveLength(1)
+    server.online = true
+    await syncReminders()
+    expect(await rows()).toEqual([])
+  })
+
+  it('has no entry during a health pause that is longer than any holiday, until its end is near', async () => {
+    await running()
+    await turnRemindersOn()
+    const today = localDate(now())
+    const backOn = addDays(today, 20)
+    await dispatch({ type: 'startPause', kind: 'health', from: today, backOn })
+    await syncReminders()
+    expect(await rows()).toEqual([])
+    setClock(addDays(today, 5))
+    await syncReminders()
+    expect(await rows()).toEqual([])
+    // From here on, the date could be that of a holiday.
+    setClock(addDays(today, 6))
+    await syncReminders()
+    expect(await rows()).toMatchObject([{ quiet_until: backOn }])
   })
 
   it('asks for quiet until the day back from a holiday', async () => {
@@ -181,7 +215,38 @@ describe('reminders', () => {
     // Not done yet: today’s reminder is still wanted.
     state.checkIns = []
     expect(quietUntil(state, at)).toBeUndefined()
+  })
 
+  it('gives no date that shows a health pause, also not as part of a longer one', async () => {
+    await running()
+    const state = await loadState()
+    const today = localDate(now())
+    const quiet = (...pauses: ['health' | 'holiday', number, number?][]) => {
+      state.pauses = pauses.map(([kind, from, back], i) => ({
+        id: `p${i}`, updatedAt: 1, kind, from: addDays(today, from), backOn: back === undefined ? undefined : addDays(today, back),
+      }))
+      return quietUntil(state, now())
+    }
+    expect(quiet(['health', 0, 14])).toBe(addDays(today, 14))
+    expect(quiet(['health', 0, 15])).toBe(false)
+    expect(quiet(['health', 0])).toBe(false)
+    expect(quiet(['holiday', 0, 14], ['health', 14, 16])).toBe(false)
+    expect(quiet(['health', 0, 5], ['holiday', 5, 19])).toBe(false)
+    // One that has not begun says nothing yet.
+    expect(quiet(['health', 2])).toBeUndefined()
+    // A holiday that begins tomorrow, after a day that is done.
+    state.checkIns = [{ id: 'c', updatedAt: 1, runId: state.runs[0].id, date: today }]
+    expect(quiet(['holiday', 1, 15])).toBe(addDays(today, 15))
+    expect(quiet(['health', 1])).toBe(false)
+  })
+
+  it('takes reminders off the lock screen when names are turned off', async () => {
+    push.cleared = 0
+    await setShowNames(true)
+    expect(push.cleared).toBe(0)
+    await setShowNames(false)
+    expect(push.cleared).toBe(1)
+    expect((await reminders()).showNames).toBe(false)
   })
 
   it('waits for the planned card while none runs, with its own time and through a pause', async () => {

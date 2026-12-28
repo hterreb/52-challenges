@@ -3,10 +3,12 @@
 // message, the rest of the path (it is a private ID), the query, other headers, the body or the client address.
 import type { ErrorEvent } from '@sentry/cloudflare'
 import { bare } from '../src/monitoring/scrub'
-import type { Env } from './http'
+import { NO_ADDRESS, type Env } from './http'
 
 declare const __APP_VERSION__: string
 
+/** The bundle, as Cloudflare names it in a stack. */
+const WORKER_FILE = /^(?:file:\/\/)?\/?(?:assets\/)?[\w-]+\.js$/
 const HEADER_ALLOWLIST = new Set(['content-type', 'content-length'])
 
 /** `/api/reminders/abc` becomes `/api/reminders`. */
@@ -19,7 +21,7 @@ function area(url: string | undefined): string | undefined {
 }
 
 export function scrubEvent(event: ErrorEvent): ErrorEvent {
-  const safe = bare(event) as ErrorEvent
+  const safe = bare(event, (file) => WORKER_FILE.test(file)) as ErrorEvent
   if (event.request) {
     const { url, method, headers } = event.request
     const kept = Object.entries(headers ?? {}).filter(([name]) => HEADER_ALLOWLIST.has(name.toLowerCase()))
@@ -46,6 +48,10 @@ export function sentryOptions(env: Env) {
     release: __APP_VERSION__,
     dataCollection,
     sendClientReports: false,
+    // No trace headers on our requests: a push service must not learn about our project.
+    tracePropagationTargets: [],
+    // Said outright, as in errors.ts, so that Cloudflare adds no client address.
+    transportOptions: { headers: NO_ADDRESS },
     beforeSend: scrubEvent,
     beforeBreadcrumb: () => null,
   }
