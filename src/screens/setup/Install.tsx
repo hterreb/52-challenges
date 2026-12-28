@@ -46,15 +46,12 @@ const addSteps = (
 
 export function InstallScreen({ safari, onSkip }: { safari: boolean; onSkip: () => void }) {
   return (
-    <Screen title="Add it to your Home Screen?">
+    <Screen title="Add it to your phone?">
       <p>
-        {APP_NAME} works fully in {safari ? 'Safari' : 'this browser'}. On your Home Screen it also opens like any app
-        and can send reminders.
+        {APP_NAME} works fully here in {safari ? 'Safari' : 'this browser'}. Added to the Home Screen it can also remind
+        you.
       </p>
-      <p>
-        The installed app starts empty, because it doesn’t share data with {safari ? 'Safari' : 'this browser'}. It’s
-        easiest to choose now. You can still move later with a backup file.
-      </p>
+      <p>The installed app starts empty, because the two don’t share data. You can still move later with a backup file.</p>
       {!safari && (
         <>
           <p>To install it, open this page in Safari. Copy this address, open Safari and paste it in the bar.</p>

@@ -1,6 +1,6 @@
 /** Dates and the sentences for what the app says no to. */
 import { generalAdvice, supportFor, type SupportKind } from '../../domain/safety'
-import type { LocalDate, Refusal, TodayView } from '../../domain/types'
+import type { LocalDate, Refusal } from '../../domain/types'
 
 function dateParts(date: LocalDate, options: Intl.DateTimeFormatOptions) {
   const [y, m, d] = date.split('-').map(Number)
@@ -8,22 +8,16 @@ function dateParts(date: LocalDate, options: Intl.DateTimeFormatOptions) {
   return (type: string) => parts.find((p) => p.type === type)?.value
 }
 
+/** '11 January' */
+export function shortDate(date: LocalDate): string {
+  const get = dateParts(date, { day: 'numeric', month: 'long' })
+  return `${get('day')} ${get('month')}`
+}
+
 /** 'Thursday 28 December' */
 export function longDate(date: LocalDate): string {
   const get = dateParts(date, { weekday: 'long', day: 'numeric', month: 'long' })
   return `${get('weekday')} ${get('day')} ${get('month')}`
-}
-
-/** When a card chosen now starts. While another card runs, that depends on the review. */
-export function startLine({ newCardStartsOn, next }: TodayView): string {
-  const date = longDate(newCardStartsOn)
-  return !next || next.what === 'starts' || next.what === 'nothing'
-    ? `It starts on ${date}.`
-    : `It’s planned for ${date}. If it can’t start then, it moves to a later week.`
-}
-
-export function moreGoodWeeks(n: number): string {
-  return `${n} more good ${n === 1 ? 'week' : 'weeks'} with your newest card and you can add another.`
 }
 
 export function refusalSentence(reason: Refusal): string {

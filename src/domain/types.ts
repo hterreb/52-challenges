@@ -594,7 +594,17 @@ export interface YearDetail {
   /** A pause touched the week. */
   pause?: Pause['kind']
   /** The cards of that week, newest first. `result` is set once the week is closed. */
-  cards: { runId: string; title: string; suit: Suit; amount: string; count: number; needed: number; result?: WeekResult }[]
+  cards: {
+    runId: string
+    title: string
+    suit: Suit
+    amount: string
+    count: number
+    needed: number
+    result?: WeekResult
+    /** The seven days of that week. */
+    pips: Pip[]
+  }[]
 }
 
 export interface YearView {

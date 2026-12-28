@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
 import { dispatch, eraseEverything, loadState } from '../../store'
+import { setClock } from '../../test/clock'
 import { setUpOnSunday, startCard } from '../../test/plan'
 
 const user = userEvent.setup()
@@ -47,7 +48,7 @@ it('hides a card and brings it back', async () => {
   await click(/Go for a walk/)
   await click('Hide this card')
   await screen.findByRole('button', { name: 'Unhide this card' })
-  expect(screen.queryByRole('button', { name: 'Take this card' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Plan this card' })).toBeNull()
   await click('Close')
   await waitFor(() => expect(screen.queryByRole('button', { name: /^.*Go for a walk.*Light/ })).toBeNull())
   await click('Unhide Go for a walk')
@@ -55,17 +56,31 @@ it('hides a card and brings it back', async () => {
   expect((await loadState()).settings.hiddenChallenges).toEqual([])
 })
 
-it('takes a card into the plan, and says why where the engine does not allow it', async () => {
+it('plans a card into a chosen week, and says why where the engine does not allow it', async () => {
   await startCard('lib:meditate')
   await openCards()
   await click(/Go for a walk/)
-  // Meditate may go on, so nobody is promised a Monday (D25, D54).
-  await screen.findByText('It’s planned for Monday 11 January. If it can’t start then, it moves to a later week.')
-  await screen.findByRole('button', { name: 'Take this card' })
+  await click('Plan this card')
+  await click(/Week 3 ·/)
+  await click('Put it in week 3')
+  await screen.findByText('Go for a walk is in week 3.')
+  const { plan } = await loadState()
+  expect(plan.find((w) => w.id === '2027-01-18')).toMatchObject({ challengeId: 'lib:walk', chosen: true })
   await click('Close')
   await click(/Meditate/)
   await screen.findByText('This card is in your stack now. Finish it first.')
-  expect(screen.queryByRole('button', { name: 'Take this card' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Plan this card' })).toBeNull()
+})
+
+it('has a place for the cards that are saved for later', async () => {
+  // Meditate goes on, so the card of next week makes room.
+  await startCard('lib:meditate')
+  setClock('2027-01-18')
+  await openCards()
+  await click(/Saved for later/)
+  await screen.findByText(/These made room for something else/)
+  await click(/Put in a week/)
+  await screen.findByText('Which week?')
 })
 
 it('edits and deletes your own card, after asking', async () => {

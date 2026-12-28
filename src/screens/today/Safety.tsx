@@ -44,8 +44,9 @@ export function SafetySheet({ runId }: { runId: string }) {
   const open = today?.askSafety.find((a) => a.runId === runId)
   if (open && !ask) setAsk(open)
 
+  const ahead = ask?.startsOn && today && ask.startsOn > today.date
   return (
-    <Sheet title={ask?.startsOn ? 'Before you start' : 'Welcome back'} onClose={close}>
+    <Sheet title={!ask?.startsOn ? 'Welcome back' : ahead ? 'Before Monday' : 'Before you start'} onClose={close}>
       {ask ? <Questions ask={ask} onDone={close} /> : today && <p>There’s nothing to answer for this card.</p>}
     </Sheet>
   )

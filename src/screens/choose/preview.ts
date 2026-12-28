@@ -1,0 +1,33 @@
+import type { Amount, CardView, Challenge } from '../../domain/types'
+
+/** A card that has not started, drawn like a real one. */
+export function preview(challenge: Challenge, amount: Amount): CardView {
+  return {
+    runId: challenge.id,
+    challenge,
+    level: 'standard',
+    amount,
+    corner: 1,
+    goodWeeks: 0,
+    stage: 'new',
+    pips: Array(7).fill('open'),
+    count: 0,
+    needed: amount.activeDays,
+    doneToday: false,
+    canCheckIn: false,
+    canRest: false,
+    canUndo: false,
+    canSwap: false,
+    restLeft: 7 - amount.activeDays,
+    pastDays: [],
+    showSafetyReminder: false,
+    joined: false,
+    nextLevel: 'standard',
+    nextAmount: amount,
+    lightNow: false,
+    lightCostsBoon: false,
+    waitsForSafety: false,
+    journal: [],
+    label: `${challenge.title}. ${amount.activeDays} ${amount.activeDays === 1 ? 'day' : 'days'} a week.`,
+  }
+}
