@@ -95,7 +95,7 @@ export function ChipGroup<T extends string | number>({ legend, hideLegend, ...ra
   )
 }
 
-type ScaleProps = GroupProps & { max: 5 | 7; value?: number; onChange: (value: number) => void; lowLabel?: string; highLabel?: string }
+type ScaleProps = GroupProps & { max: 4 | 5 | 7; value?: number; onChange: (value: number) => void; lowLabel?: string; highLabel?: string }
 
 export function ScalePicker({ max, value, onChange, lowLabel, highLabel, ...group }: ScaleProps) {
   const options = Array.from({ length: max }, (_, i) => ({ value: i + 1, label: String(i + 1) }))

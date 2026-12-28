@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import type { Amount, CardView, DayCount, Level, LocalDate } from '../../domain/types'
+import type { CardView, Level, LocalDate, OwnAmount } from '../../domain/types'
 import { safetyChecks } from '../../domain/safety'
 import { useNav } from '../../nav'
 import { useToday } from '../../store'
-import { Button, Card, ChipGroup, ChoiceGroup, ChoiceRow, Field, Notice, NumberStepper, Sheet } from '../../ui'
+import { Button, Card, ChoiceGroup, ChoiceRow, Field, Notice, NumberStepper, Sheet } from '../../ui'
+import { detailKind } from '../cards/text'
 import { useActions } from './actions'
+import { DetailForm } from './DetailForm'
 import { longDate } from './format'
 import { saveTimer } from './local'
 import './today.css'
 
 const LEVELS: Record<Level, string> = { light: 'Light', standard: 'Standard', own: 'My own' }
-const DAYS = ([1, 2, 3, 4, 5, 6, 7] as const).map((n) => ({ value: n, label: String(n) }))
 
 function Amounts({ card }: { card: CardView }) {
   const { run } = useActions()
@@ -20,11 +21,11 @@ function Amounts({ card }: { card: CardView }) {
   const unit = checkType === 'timer' ? 'minutes' : (card.nextAmount.unit ?? standard.unit)
   const [level, setLevel] = useState<Level>(card.nextLevel)
   const [text, setText] = useState(card.nextLevel === 'own' ? card.nextAmount.text : '')
-  const [days, setDays] = useState<DayCount>(card.nextAmount.activeDays)
   const [target, setTarget] = useState(card.nextAmount.target ?? standard.target ?? 0)
 
   // A goal of 0 means something only for 'stay under'.
-  const own: Amount = { text: text.trim(), activeDays: days, ...(counted && (target > 0 || checkType === 'atMost') && { target, unit }) }
+  const lightDays = card.nextAmount.activeDays === challenge.thenDays ? challenge.thenDays : challenge.light.activeDays
+  const own: OwnAmount = { text: text.trim(), ...(counted && (target > 0 || checkType === 'atMost') && { target, unit }) }
   const save = () =>
     run({ type: 'changeLevel', runId, level, ...(level === 'own' && { ownAmount: own }) }, 'Saved.')
   const choice = (value: Level, hint: string) => (
@@ -44,7 +45,7 @@ function Amounts({ card }: { card: CardView }) {
             Switch to the light version
           </Button>
           <p className="ui-quiet">
-            {`Light is “${challenge.light.text}”, ${challenge.light.activeDays} ${challenge.light.activeDays === 1 ? 'day' : 'days'} a week. `}
+            {`Light is “${challenge.light.text}”, ${lightDays} ${lightDays === 1 ? 'day' : 'days'} a week. `}
             {!card.lightNow
               ? 'It starts next week.'
               : card.lightCostsBoon
@@ -61,7 +62,6 @@ function Amounts({ card }: { card: CardView }) {
       {level === 'own' && (
         <>
           <Field label="Your amount, in words" value={text} onChange={(e) => setText(e.target.value)} />
-          <ChipGroup legend="Active days a week" options={DAYS} value={days} onChange={setDays} />
           {counted && <NumberStepper label="Your number" unit={unit} value={target} onChange={setTarget} />}
         </>
       )}
@@ -141,6 +141,7 @@ export function RunSheet({ runId }: { runId?: string }) {
           <Journal card={card} today={today.date} />
           <Amounts key={`${card.nextLevel}:${card.nextAmount.text}`} card={card} />
           <CueForm card={card} />
+          {detailKind(card.challenge) && <DetailForm key={card.runId} card={card} kind={detailKind(card.challenge)!} />}
           {card.challenge.safety === 'smoking' && <p className="ui-quiet">{safetyChecks.smoking.limits[0]}</p>}
           {stopping ? (
             <Notice

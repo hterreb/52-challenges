@@ -8,6 +8,8 @@ import { SECOND_RELEASE } from '../../config'
 import { OutingHint } from '../people'
 import { useActions } from './actions'
 import { CheckInControls } from './CheckInControls'
+import { DetailForm } from './DetailForm'
+import { DETAIL_LABELS } from '../cards/text'
 import { inWords, longDate, restWord, weekday } from './format'
 import { KeptChecks } from './KeptChecks'
 import { loadClosed, saveClosed, saveTimer } from './local'
@@ -100,7 +102,12 @@ function TodayActions({ card, today, closed, close }: {
 
   return (
     <div className="ui-stackv">
-      <CheckInControls key={`${today.date}:${card.amount.text}`} card={card} date={today.date} />
+      {card.detail && card.amount.asks && <p className="ui-quiet">{`${DETAIL_LABELS[card.amount.asks]}: ${card.detail}`}</p>}
+      {card.amount.asks && !card.detail ? (
+        <DetailForm card={card} kind={card.amount.asks} />
+      ) : (
+        <CheckInControls key={`${today.date}:${card.amount.text}`} card={card} date={today.date} />
+      )}
       <div className="td-row">
         {rest || (
           <Button
@@ -181,8 +188,8 @@ export function TodayScreen({ today }: { today: TodayView }) {
 
   // A smaller card keeps the check-in on the first screen when something else needs the room.
   const crowded =
-    older.length > 0 || missed.length > 0 || today.askSafety.length > 0 || today.review !== undefined || !!heavy || today.keptDue.length > 0 ||
-    (front !== undefined && !front.doneToday && front.challenge.checkType !== 'tap')
+    older.length > 0 || missed.length > 0 || today.askSafety.length > 0 || today.review !== undefined || !!heavy || today.keptDue.length > 0 || today.bringBack.length > 0 ||
+    (front !== undefined && !front.doneToday && (front.challenge.checkType !== 'tap' || front.amount.asks !== undefined))
 
   return (
     <Screen title={paused ? 'Paused' : weekday(today.date)} right={<BoonBalance balance={today.boons} onClick={() => open('boons')} />}>

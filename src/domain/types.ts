@@ -23,6 +23,9 @@ export type CheckType = 'tap' | 'atLeast' | 'atMost' | 'timer' | 'write' | 'pers
 export type SafetyKind = 'alcohol' | 'smoking' | 'fasting' | 'workout'
 export type Level = 'light' | 'standard' | 'own'
 
+/** What a card still has to be told before it can be checked in (D40). */
+export type DetailKind = 'limit' | 'time' | 'prayer'
+
 export interface Amount {
   /** As shown on the card, such as '20 minutes'. */
   text: string
@@ -31,7 +34,12 @@ export interface Amount {
   /** Goal for 'atLeast' and 'atMost', minutes for 'timer'. */
   target?: number
   unit?: string
+  /** The card needs this detail from the person, in `Run.detail`. */
+  asks?: DetailKind
 }
+
+/** “Your own number” changes the amount only, never the days a week (D30). */
+export type OwnAmount = Omit<Amount, 'activeDays' | 'asks'>
 
 export interface Challenge {
   /** 'lib:walk' or 'own:<uuid>'. */
@@ -56,6 +64,12 @@ export interface Challenge {
   /** False for smoke-free: boons cannot cover a day (D7). */
   boonCover: boolean
   note?: string
+  /** Counts for the day the person wakes up: the evening rule skips it (D38). */
+  morning?: true
+  /** Active days a week after the first good week, without a question (D40). */
+  thenDays?: DayCount
+  /** The review says once that benefits showed at eight weeks. */
+  eightWeeks?: true
 }
 
 /* ---------- Records ---------- */
@@ -80,7 +94,8 @@ export interface Settings extends Synced {
   eveningTime: LocalTime
 }
 
-export type OwnChallenge = Challenge & Synced
+/** `removed`: deleted by the person, but past weeks still need its name and suit. */
+export type OwnChallenge = Challenge & Synced & { removed?: true }
 
 export interface Cue {
   /** 'After lunch' */
@@ -94,8 +109,10 @@ export interface Run extends Synced {
   challengeId: string
   level: Level
   /** Set when level is 'own'. */
-  ownAmount?: Amount
+  ownAmount?: OwnAmount
   cue?: Cue
+  /** A limit, a time or a prayer (D40). Private: never in a reminder, a usage count or a notification. */
+  detail?: string
   /** A Monday. */
   startedOn: LocalDate
   /** What it is, or what it becomes on `endedOn`. */
@@ -271,7 +288,7 @@ export interface DeviceSettings {
 export type Command =
   | { type: 'completeSetup'; hiddenTopics: Topic[]; country: string }
   /** `safetyPassed` must be true for a challenge with a safety check. The answer itself is never stored. */
-  | { type: 'takeCard'; challengeId: string; level: Level; ownAmount?: Amount; cue?: Cue; safetyPassed?: boolean }
+  | { type: 'takeCard'; challengeId: string; level: Level; ownAmount?: OwnAmount; cue?: Cue; detail?: string; safetyPassed?: boolean }
   | { type: 'hideChallenge'; challengeId: string }
   | { type: 'unhideChallenge'; challengeId: string }
   | { type: 'saveOwn'; challenge: Omit<Challenge, 'id' | 'source'>; id?: string }
@@ -279,8 +296,9 @@ export type Command =
   | { type: 'checkIn'; runId: string; date: LocalDate; rest?: boolean; value?: number; text?: string; person?: string }
   | { type: 'undoCheckIn'; runId: string; date: LocalDate }
   | { type: 'coverDay'; runId: string; date: LocalDate }
-  | { type: 'changeLevel'; runId: string; level: Level; ownAmount?: Amount }
+  | { type: 'changeLevel'; runId: string; level: Level; ownAmount?: OwnAmount }
   | { type: 'changeCue'; runId: string; cue?: Cue }
+  | { type: 'changeDetail'; runId: string; detail?: string }
   | { type: 'stopRun'; runId: string }
   /**
    * Closes the weeks of the review (D48). `weeks` is what the person saw, from `ReviewView.weeks`, so that a week
@@ -303,7 +321,7 @@ export interface ReviewDecision {
   next: 'keepGoing' | 'finish' | 'keep'
   /** Change of amount, from the first week without a check-in on (D52). */
   level?: Level
-  ownAmount?: Amount
+  ownAmount?: OwnAmount
   /** Answer to “I do this without having to remember”, 1 to 5. Needed when the review asks for it. */
   habitScore?: 1 | 2 | 3 | 4 | 5
 }
@@ -315,7 +333,7 @@ export type Refusal =
   | 'noBoons' | 'coverLimit' | 'cannotCover' | 'restDaysLeft'
   | 'paused' | 'notPaused' | 'pauseTooLong' | 'invalidDates'
   | 'weekNotOver' | 'reviewChanged' | 'missingDecision' | 'habitScoreNeeded' | 'habitNotReady'
-  | 'fastTooLong' | 'notAllowed' | 'invalidInput'
+  | 'fastTooLong' | 'tooManyWorkoutDays' | 'needsDetail' | 'notAllowed' | 'invalidInput'
 
 export type ReduceResult = { ok: true; changes: Change[] } | { ok: false; reason: Refusal }
 
@@ -332,6 +350,7 @@ export interface CardView {
   level: Level
   amount: Amount
   cue?: Cue
+  detail?: string
   /** D5 */
   corner: number | 'K'
   goodWeeks: number
@@ -403,8 +422,8 @@ export interface ReviewItem {
   becomesSteady: boolean
   askHabit: boolean
   suggestLight: boolean
-  /** Gratitude journal after a good week: the same text once a week, offered as an 'own' amount. */
-  weeklyOption?: Amount
+  /** This review completes four good smoke-free weeks in a row, the 28 days. Said once (D31). */
+  smokeFree: boolean
   /** Meditation, at its second good week: say once that benefits showed at eight weeks. */
   suggestEightWeeks: boolean
 }
@@ -459,6 +478,8 @@ export interface TodayView {
   keptDue: { runId: string; title: string }[]
   /** Open safety questions, newest card first. */
   askSafety: SafetyAsk[]
+  /** Kept habits with two “no” answers in a row, offered back while a slot is free. Take the card to bring it back (D34). */
+  bringBack: { runId: string; challengeId: string; title: string }[]
   /** The first seven days after a pause suggest the light version. */
   suggestLightAfterPause: boolean
 }

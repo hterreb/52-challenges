@@ -40,6 +40,8 @@ export function refusalSentence(reason: Refusal, goodWeeksToAdd = 4): string {
       return 'The overnight fast never runs alongside a workout.'
     case 'needsSafetyCheck':
       return 'This card is running, and the new words need a safety check first. Finish the card, or write a new one.'
+    case 'tooManyWorkoutDays':
+      return 'A workout card has four active days at most.'
     case 'fastTooLong':
       return 'A fast can be 12 hours at most.'
     case 'notAllowed':

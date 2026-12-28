@@ -4,7 +4,7 @@ import { createEngine, holidayCost } from './index'
 
 const noted = createEngine({
   library: fixtureLibrary.map((c) =>
-    c.id === 'lib:read' ? { ...c, note: 'One active day a week after week 1' } : c.id === 'lib:meditate' ? { ...c, note: 'Suggest eight weeks' } : c,
+    c.id === 'lib:meditate' ? { ...c, eightWeeks: true } : c,
   ),
   screenOwn: fixtureScreen,
 })
@@ -17,17 +17,7 @@ function week(sim: Sim, runId: string, from = 1) {
 }
 const item = (sim: Sim) => noted.todayView(sim.state, sim.now).review!.items[0]
 
-describe('library notes in the review', () => {
-  it('offers gratitude once a week after a good week, and not after a short first one', () => {
-    const sim = new Sim()
-    const id = sim.take('read')
-    expect(week(sim, id).weeklyOption).toEqual({ text: '20 minutes', activeDays: 1 })
-    const short = new Sim()
-    short.check(short.take('read'), 1, 2, 3)
-    short.day(8)
-    expect(item(short).weeklyOption).toBeUndefined()
-  })
-
+describe('eight weeks in the review', () => {
   it('says the eight weeks once, at the second good week', () => {
     const sim = new Sim()
     const id = sim.take('meditate')
@@ -49,7 +39,6 @@ describe('library notes in the review', () => {
   it('leaves other challenges alone', () => {
     const sim = new Sim()
     const walk = week(sim, sim.take('walk'))
-    expect(walk.weeklyOption).toBeUndefined()
     expect(walk.suggestEightWeeks).toBe(false)
   })
 })
