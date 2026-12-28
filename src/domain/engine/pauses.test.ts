@@ -52,8 +52,34 @@ describe('a pause in a calendar week (D28)', () => {
     expect(sim.day(4).card(gym)).toMatchObject({ restLeft: 0, canRest: false })
     sim.no({ type: 'checkIn', runId: gym, date: day(4), rest: true }, 'noRestDays')
     sim.check(gym, 4, 5, 6, 7)
-    expect(sim.view().review!.items[0].weeks[0]).toMatchObject({ result: 'full', earnsBoon: true })
+    expect(sim.view().review!.items[0].weeks[0]).toMatchObject({ result: 'covered', earnsBoon: false })
     sim.review()
+    expect(sim.boons).toBe(1)
+  })
+
+  it.each([
+    ['one paused day without a check-in is enough', [1, 2, 3, 4, 5, 6], health(7, 8)],
+    ['three check-ins, then a pause until Sunday', [1, 2, 3], health(4, 8)],
+  ])('gives a week that reached its goal as a good week without a boon: %s', (_name, days, pause) => {
+    const sim = new Sim()
+    const invite = sim.take('invite')
+    for (const n of days) sim.day(n).fill(invite)
+    sim.day(days.length + 1).ok(pause)
+    sim.day(8)
+    expect(sim.view().review!.items[0]).toMatchObject({
+      goodWeeksAfter: 1, weeks: [{ result: 'covered', count: 3, needed: 3, earnsBoon: false, boonsFull: false }],
+    })
+    sim.review()
+    expect(sim.boons).toBe(1)
+    expect(sim.card(invite).goodWeeks).toBe(1)
+  })
+
+  it('still earns the boon if every day was checked in before the pause', () => {
+    const sim = new Sim()
+    const invite = sim.take('invite')
+    sim.live(invite)
+    sim.ok(health(7, 9))
+    sim.day(9).review()
     expect(sim.boons).toBe(2)
   })
 

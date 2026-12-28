@@ -1,6 +1,6 @@
 /** Every command, turned into the records it changes. Nothing here reads the clock or changes its input. */
 import type {
-  Amount, AppState, Challenge, Change, Command, Level, OwnAmount, Pause, Refusal, ReviewDecision, Run, RunWeek, Settings, Synced, TableName, Topic,
+  Amount, AppState, Challenge, Change, Command, Level, OwnAmount, Pause, PlanWeek, Refusal, ReviewDecision, Run, RunWeek, Settings, Synced, TableName, Topic,
 } from '../types'
 import type { screenOwn } from '../safety'
 import { addDays, daysBetween, isDate, isTime, mondayOf } from './dates'
@@ -165,6 +165,13 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
     need(plan.covers(monday), 'invalidDates')
   }
 
+  /** The run of this planned card, if it started. Its own week can change until its first check-in (D23). */
+  const changeable = (week: PlanWeek) => {
+    const run = m.runs.find((r) => r.id === runIdOf(week.id, week.challengeId))
+    need(run ? m.canSwap(run) : !week.outcome, 'weekStarted')
+    return run
+  }
+
   for (const run of m.overruled) put('runs', run)
 
   switch (command.type) {
@@ -213,7 +220,9 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
     case 'planCard': {
       setUp()
       const { week, challengeId, level, ownAmount, cue } = command
-      needOpenWeek(week)
+      const own = week === thisWeek ? plan.week(week) : undefined
+      if (!own) needOpenWeek(week)
+      const run = own && changeable(own)
       const reason = m.blocked(challengeId)
       need(!reason, reason)
       let card = plan.savedSetup(challengeId)
@@ -222,7 +231,14 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
         need(cue === undefined || isCue(cue))
         card = { challengeId, level, ownAmount: level === 'own' ? ownOnly(ownAmount!) : undefined, cue, detail: detailOf(command.detail) }
       }
-      plan.put(week, { ...card, chosen: true, joins: plan.week(week)?.joins })
+      if (own && run) {
+        const challenge = m.challengeOf(challengeId)!
+        const others = plan.runsOn(week).filter((r) => r !== run)
+        need(!m.clash(challenge, others), 'fastAndWorkout')
+        need(m.fits(challenge, others), challenge.food ? 'oneFoodCard' : 'alreadyRunning')
+        leaveWeek(run)
+        plan.take(own, card)
+      } else plan.put(week, { ...card, chosen: true, joins: plan.week(week)?.joins })
       break
     }
 
@@ -231,8 +247,7 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
       const week = plan.week(command.week)
       need(week, 'invalidDates')
       const { id, challengeId, joins, skipped = [] } = week
-      const run = m.runs.find((r) => r.id === runIdOf(id, challengeId))
-      need(run ? m.canSwap(run) : !week.outcome, 'weekStarted')
+      const run = changeable(week)
       const beside = joins ? plan.runsOn(id).filter((r) => r !== run) : []
       // Once every other card was swapped away, they come round again.
       let not = [...skipped, challengeId]
@@ -250,10 +265,10 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
       command.weeks.forEach(needOpenWeek)
       const [a, b] = command.weeks.map(plan.week)
       need(a && b && a !== b, 'invalidDates')
-      // The question for a planned card is asked again before its new Monday.
-      for (const [to, from] of [[a, b], [b, a]]) {
-        plan.put(to.id, { ...setupOf(from), chosen: from.chosen, joins: to.joins })
-      }
+      // The person moved the first card. A random card that changes places with it stays random. The question for a
+      // planned card is asked again before its new Monday.
+      plan.put(b.id, { ...setupOf(a), chosen: true, joins: b.joins })
+      plan.put(a.id, { ...setupOf(b), chosen: b.chosen, joins: a.joins })
       break
     }
 
@@ -410,9 +425,10 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
       need(!m.pauseOn(today), 'paused')
       need(m.asksSafety(run), 'alreadyDone')
       if (command.suitable) {
+        if (run.asksFirst) put('runs', { ...run, asksFirst: undefined })
         // Only the latest pause is noted: it stands for the ones before it.
-        const last = m.unanswered(run).reduce((a, b) => (b.backOn! > a.backOn! ? b : a))
-        put('clearances', { id: `${run.id}:${last.id}`, runId: run.id, pauseId: last.id })
+        const last = m.unanswered(run).sort((a, b) => a.backOn!.localeCompare(b.backOn!)).at(-1)
+        if (last) put('clearances', { id: `${run.id}:${last.id}`, runId: run.id, pauseId: last.id })
       } else {
         // Before its first check-in of the week, the planned card takes over from this Monday (D52).
         const row = m.rowOn(run.id, today)

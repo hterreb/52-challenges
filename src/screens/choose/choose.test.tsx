@@ -10,7 +10,7 @@ import { countUsage } from '../../net/usage'
 import { dispatch, eraseEverything, loadState, observeCommands, saveDevice } from '../../store'
 import { MONDAY, setClock } from '../../test/clock'
 import { setUpOnSunday, startCard } from '../../test/plan'
-import { ChooseSheet, OwnSheet } from '.'
+import { ChooseSheet, OwnSheet, WeekSheet } from '.'
 
 const tap = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name }))
 const heading = (name: string | RegExp, level = 1) => screen.findByRole('heading', { level, name })
@@ -121,6 +121,23 @@ describe('a week of the plan', () => {
     await tap(/Meditate/)
     await tap('Put it in week 1')
     await isPlanned({ challengeId: 'lib:meditate', chosen: true })
+  })
+
+  it('takes a chosen card in the running week, until its first check-in (D23)', async () => {
+    setClock()
+    show(<WeekSheet week={MONDAY} />)
+    await screen.findByRole('button', { name: 'Swap for another card' })
+    // Its place in the year is fixed now.
+    expect(screen.queryByRole('button', { name: 'Move to another week' })).toBeNull()
+    await tap('Choose a card')
+    await tap(/Meditate/)
+    await tap('Put it in week 1')
+    await waitFor(() => expect(shown()).toBe('Meditate'))
+    const running = (await loadState()).runs.filter((r) => r.state === 'active')
+    expect(running).toMatchObject([{ challengeId: 'lib:meditate', startedOn: MONDAY }])
+    screen.getByRole('button', { name: 'Choose a card' })
+    await dispatch({ type: 'checkIn', runId: running[0]!.id, date: MONDAY })
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Choose a card' })).toBeNull())
   })
 
   it('lists neither hidden topics nor hidden cards to choose from, and filters by suit', async () => {
@@ -298,6 +315,25 @@ describe('safety checks for a planned card (D24)', () => {
     fireEvent.click(answers[0]!)
     await isPlanned({ challengeId: id, cleared: true })
     expect(JSON.stringify(await loadState())).not.toMatch(/none of these|not sure/i)
+  })
+
+  it('a card chosen in its own week runs, and can be checked in once the question is answered (D32)', async () => {
+    setClock(MONDAY, '20:00')
+    show(<WeekSheet week={MONDAY} />)
+    await tap('Choose a card')
+    await tap(/No alcohol/)
+    await screen.findByText('There’s a short safety check before your first check-in.')
+    await tap('Put it in week 1')
+    await waitFor(() => expect(shown()).toBe('No alcohol'))
+    cleanup()
+    render(<App />)
+    await screen.findByText('Answer the safety question first. Then you can check in.')
+    expect(screen.queryByRole('button', { name: 'Done for today' })).toBeNull()
+    await tap('Answer the safety question')
+    await heading('Before you start', 2)
+    screen.getByText('Your first check-in waits for the answer.')
+    await tap('None of these')
+    await screen.findByRole('button', { name: 'Done for today' })
   })
 
   it('“Ask me later” saves nothing', async () => {

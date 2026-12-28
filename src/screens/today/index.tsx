@@ -124,8 +124,8 @@ export function TodayScreen({ today }: { today: TodayView }) {
   }
 
   const paused = today.pause?.pause
-  // The question after a pause comes first, because the card waits for it. The one for a planned card has time.
-  const asksAgain = today.askSafety.some((a) => !a.startsOn)
+  // The question of a running card comes first, because the card waits for it. The one for a planned card has time.
+  const asksAgain = today.askSafety.some((a) => !a.startsOn || today.cards.some((c) => c.runId === a.runId))
   const front = today.cards.find((c) => c.runId === picked) ?? today.cards[0]
   // Newest first, so the oldest lies at the top of the pile.
   const older = today.cards.filter((c) => c !== front).reverse()

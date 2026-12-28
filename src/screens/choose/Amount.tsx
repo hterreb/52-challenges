@@ -65,9 +65,10 @@ export function AmountStep({ plan, week, challenge, initialCue, onBack, onDone }
         ...(amount.asks && detail.trim() && { detail: detail.trim() }),
       })
       if (!result.ok) return setProblem(result.reason)
-      const after = engine.yearView(await loadState(), now())
-      const card = after.coming.find((w) => w.week === week)
-      onDone(card ? card.needsCheck : challenge.safety !== undefined)
+      const after = await loadState()
+      const card = engine.yearView(after, now()).coming.find((w) => w.week === week)
+      const asksNow = engine.todayView(after, now()).askSafety.some((a) => a.startsOn === week)
+      onDone(card ? card.needsCheck : asksNow || challenge.safety !== undefined)
     } catch {
       setProblem('notSaved')
     } finally {
@@ -112,7 +113,9 @@ export function AmountStep({ plan, week, challenge, initialCue, onBack, onDone }
         />
       )}
       <div className="ui-grow" />
-      {challenge.safety && <p className="ui-quiet">There’s a short safety check before its Monday.</p>}
+      {challenge.safety && (
+        <p className="ui-quiet">{`There’s a short safety check before ${week === plan.thisMonday ? 'your first check-in' : 'its Monday'}.`}</p>
+      )}
       {note && <p>{note}</p>}
       {missing && <p className="ui-quiet">Type your amount first.</p>}
       {problem && <Refused reason={problem} country={plan.state.settings.country} />}
