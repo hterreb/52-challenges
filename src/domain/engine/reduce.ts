@@ -334,6 +334,7 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
 
     case 'reviewWeek': {
       setUp()
+      need(!m.reviewHeld(), 'needsSafetyCheck')
       const weeks = m.weeksToReview()
       need(weeks.length, 'weekNotOver')
       need(Array.isArray(command.weeks) && Array.isArray(command.decisions))

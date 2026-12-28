@@ -5,8 +5,8 @@ import type { CardView, TodayView } from '../domain/types'
 import { loadDevice, loadState } from '../store/db'
 import { setIconBadge } from './badge'
 
-/** A card that waits for the evening counts too: it can still be checked in today. */
-const openCards = (today: TodayView): CardView[] => today.cards.filter((card) => card.canCheckIn || card.opensAt)
+/** A card that waits for the evening counts too, and one that waits for the safety answer: the reminder leads there. */
+const openCards = (today: TodayView): CardView[] => today.cards.filter((card) => card.canCheckIn || card.opensAt || card.waitsForSafety)
 
 /** True while something can still be done today. A waiting weekly review counts. */
 export function isTodayOpen(today: TodayView): boolean {
