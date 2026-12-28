@@ -5,8 +5,15 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test as base, type Page } from '@playwright/test'
 
-/** Every journey runs on the phone layout, and ends without a single console error. */
+/**
+ * Every journey runs on the phone layout, and ends without a single console error. The device clock stands still, so
+ * that the app’s time is exactly `?now=` and chance plans the same year on every run: its seed is the time of set-up.
+ */
 export const test = base.extend<{ consoleErrors: string[] }>({
+  page: async ({ page }, use) => {
+    await page.clock.setFixedTime(new Date('2027-01-01T12:00:00Z'))
+    await use(page)
+  },
   consoleErrors: [
     async ({ page }, use) => {
       const errors: string[] = []
@@ -154,11 +161,11 @@ export async function answerReview(page: Page, { add = false, habit }: Answers =
   const keep = sheet.getByRole('radio', { name: 'Keep going' })
   const scale = sheet.getByRole('group', { name: /without having to remember/ })
   const close = sheet.getByRole('button', { name: /^(Next|Close the week|Close these weeks)$/ })
-  const leaveOpen = sheet.getByRole('button', { name: /^Leave (it|them) open and/ })
+  const leaveOpen = sheet.getByRole('button', { name: /^Leave (it|them) open/ })
   const asking = keep.or(scale).or(close).or(leaveOpen).first()
   await expect(asking).toBeVisible()
   // Which page of the review this is: its title and “Card 1 of 2”. The words below may change while it is saved.
-  const which = async () => (await sheet.locator('h2, .rv-top p').allInnerTexts()).join('|')
+  const which = async () => (await sheet.locator('h2').or(sheet.getByText(/^Card \d+ of \d+$/)).allInnerTexts()).join('|')
   while (await sheet.count()) {
     const before = await which()
     pages.push((await sheet.allInnerTexts()).join())

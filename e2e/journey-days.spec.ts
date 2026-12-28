@@ -1,7 +1,7 @@
 /** Past days, rest days, boons and their limits (D3, D47, D48), and when the review opens and applies (D27, D52). */
 import type { Page } from '@playwright/test'
 import {
-  answerReview, at, boons, checkInAll, expect, h1, openReview, phoneOnly, playDays, startWith, tab, tap, test, visit,
+  answerReview, at, boons, checkInAll, expect, h1, openReview, phoneOnly, planWeek, playDays, setUp, startWith, tab, tap, test, usePlan, visit,
 } from './journey'
 
 phoneOnly()
@@ -157,7 +157,11 @@ test('a short Sunday waits for Monday', async ({ page }) => {
 
 for (const checked of [false, true]) {
   test(`finished on a Wednesday ${checked ? 'with' : 'without'} a check-in in the new week (D52)`, async ({ page }) => {
-    await startWith(page, 'Go for a walk')
+    // Week 2 is chosen too: chance may have put a walk there, which would start as this one leaves.
+    await setUp(page, at(0, 7, '09:00'))
+    await planWeek(page, 1, 'Go for a walk')
+    await planWeek(page, 2, 'Read')
+    await usePlan(page)
     await playDays(page, 1, [1, 2])
     await visit(page, at(2, 3))
     if (checked) await checkInAll(page)
@@ -176,7 +180,14 @@ for (const checked of [false, true]) {
       await expect(walk).toHaveCount(0)
     } else {
       // The card leaves at once. No check-in is thrown away, because there was none.
-      await expect(walk).toHaveCount(0)
+      await expect(walk).toHaveCount(0).catch(async (e) => {
+        console.log('DEBUG', await page.evaluate(async () => {
+          const db = await new Promise<IDBDatabase>((d) => { const q = indexedDB.open('fifty-two'); q.onsuccess = () => d(q.result) })
+          const all = (t: string) => new Promise((d) => { const q = db.transaction(t).objectStore(t).getAll(); q.onsuccess = () => d(q.result) })
+          return JSON.stringify([await all('runs'), await all('weeks'), await all('runWeeks'), (await all('checkIns') as any).map((c: any) => c.date), document.body.innerText])
+        }))
+        throw e
+      })
     }
   })
 

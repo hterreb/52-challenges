@@ -36,7 +36,7 @@ async function fine(page: Page, where: string) {
 
 /** The front sheet, or the screen. */
 const front = (page: Page) => page.getByRole('dialog').last()
-const inFront = (page: Page, name: string | RegExp) => front(page).getByRole('button', { name }).first().click()
+const inFront = (page: Page, name: string | RegExp) => front(page).getByRole('button', { name, exact: typeof name === 'string' }).first().click()
 /** Closes the front sheet and waits until it is gone. */
 async function close(page: Page) {
   const open = await page.getByRole('dialog').count()
@@ -205,5 +205,5 @@ test('set-up, planning, a check-in and the review work with the keyboard alone',
   await pick(page, next, next.getByRole('radio', { name: 'Keep going' }))
   await keys(page, front(page).getByRole('button', { name: 'Keep going' }))
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('status')).toHaveText('Week closed.')
+  await expect(page.getByRole('status')).toHaveText('Full week. You earned a boon.')
 })

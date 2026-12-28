@@ -36,6 +36,10 @@ for (const [card, advice, blocks] of [
     if (blocks) {
       await expect(page.getByRole('button', { name: 'Find support near me' })).toBeVisible()
       await tap(page, 'Choose another card')
+      // The week opens, with another card in it already.
+      const week = page.getByRole('dialog', { name: 'Week 1', exact: true })
+      await expect(week.getByRole('img').first()).not.toHaveAttribute('aria-label', new RegExp(card))
+      await tap(page, 'Done')
       await closed(page)
       await visit(page, at(1, 1))
       await expect(page.getByRole('img', { name: new RegExp(card) })).toHaveCount(0)
