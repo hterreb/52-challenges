@@ -3,4 +3,9 @@
 interface ImportMetaEnv {
   /** '1' in the build that Playwright tests (allows ?now=, see docs/architecture.md). */
   readonly VITE_E2E?: string
+  /** Where error reports of the app go (D56). Without it, the switch is not shown. */
+  readonly VITE_SENTRY_DSN?: string
 }
+
+/** Set by vite.config.ts from the last commit that changed the app. */
+declare const __APP_VERSION__: string

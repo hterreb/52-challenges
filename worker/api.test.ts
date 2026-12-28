@@ -3,7 +3,7 @@ import config from '../wrangler.jsonc?raw'
 import { MAX_SYNC_DATA, USAGE_COUNTERS, USAGE_KEYS } from '../src/net/contract'
 import worker from './index'
 import type { Env } from './http'
-import { call, testEnv } from './test-env'
+import { call, ctx, testEnv } from './test-env'
 
 let test: Awaited<ReturnType<typeof testEnv>>
 let env: Env
@@ -89,7 +89,7 @@ describe('sync', () => {
 
   it('deletes blobs that were not used for twelve months', async () => {
     await put(0)
-    const run = (iso: string) => worker.scheduled({ scheduledTime: Date.parse(iso) } as ScheduledController, env)
+    const run = (iso: string) => worker.scheduled({ scheduledTime: Date.parse(iso) } as ScheduledController, env, ctx)
     vi.setSystemTime(Date.parse('2027-06-01T00:00:00Z'))
     await get() // reading counts as use
     await run('2028-05-31T00:00:00Z')

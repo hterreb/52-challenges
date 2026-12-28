@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest'
 import worker, { type Env } from './index'
+import { ctx } from './test-env'
 
 const call = (path: string) =>
-  worker.fetch(new Request(`http://localhost${path}`) as Parameters<typeof worker.fetch>[0], {} as Env)
+  worker.fetch(new Request(`http://localhost${path}`) as Parameters<typeof worker.fetch>[0], {} as Env, ctx)
 
 it('answers the health check', async () => {
   const response = await call('/api/health')

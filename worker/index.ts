@@ -1,7 +1,10 @@
+import * as Sentry from '@sentry/cloudflare'
+import { errors } from './errors'
 import { fail, json, type Env } from './http'
 import { vapidOf } from './push'
 import { deleteStale, reminders, sendDue } from './reminders'
 import { deleteUnused, sync } from './sync'
+import { sentryOptions } from './sentry'
 import { usage } from './usage'
 
 export type { Env }
@@ -15,6 +18,7 @@ async function api(request: Request, env: Env): Promise<Response> {
     !rest.length &&
     ((area === 'push-key' && !id && request.method === 'GET') ||
       (area === 'usage' && !id) ||
+      (area === 'errors' && !id) ||
       (area === 'reminders' && id !== '') ||
       (area === 'sync' && !!id))
   if (!known) return fail(404, 'not_found')
@@ -30,17 +34,20 @@ async function api(request: Request, env: Env): Promise<Response> {
     return vapid ? json({ key: vapid.VAPID_PUBLIC_KEY }) : fail(503, 'not_set_up')
   }
   if (area === 'usage') return usage(request, env)
+  if (area === 'errors') return errors(request, env)
   if (area === 'reminders') return reminders(request, env, id)
   return sync(request, env, id)
 }
 
-export default {
+// The cron job needs no code of its own: withSentry reports what it throws.
+export default Sentry.withSentry((env: Env) => sentryOptions(env), {
   async fetch(request, env) {
     try {
       return await api(request, env)
     } catch (error) {
       // Only the kind of error: a message can hold a push address or other input.
       console.error('request failed', error instanceof Error ? error.name : 'unknown')
+      Sentry.captureException(error)
       return fail(500, 'server_error')
     }
   },
@@ -49,4 +56,4 @@ export default {
     await deleteUnused(env, controller.scheduledTime)
     await deleteStale(env, controller.scheduledTime)
   },
-} satisfies ExportedHandler<Env>
+} satisfies ExportedHandler<Env> as Required<Pick<ExportedHandler<Env>, 'fetch' | 'scheduled'>>)

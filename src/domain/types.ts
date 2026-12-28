@@ -296,6 +296,8 @@ export interface DeviceSettings {
     problem?: 'notSetUp' | 'unreachable'
   }
   usageConsent?: boolean
+  /** “Send error reports” (D56). */
+  errorReports?: boolean
   /** Counts not yet sent, and the once-only counters this phone has counted (D13). */
   usage?: { queue: Record<string, number>; once: string[] }
   sync?: {
