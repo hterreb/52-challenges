@@ -250,10 +250,10 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
       command.weeks.forEach(needOpenWeek)
       const [a, b] = command.weeks.map(plan.week)
       need(a && b && a !== b, 'invalidDates')
-      // The question for a planned card is asked again before its new Monday.
-      for (const [to, from] of [[a, b], [b, a]]) {
-        plan.put(to.id, { ...setupOf(from), chosen: true, joins: to.joins })
-      }
+      // The person moved the first card. A random card that changes places with it stays random. The question for a
+      // planned card is asked again before its new Monday.
+      plan.put(b.id, { ...setupOf(a), chosen: true, joins: b.joins })
+      plan.put(a.id, { ...setupOf(b), chosen: b.chosen, joins: a.joins })
       break
     }
 

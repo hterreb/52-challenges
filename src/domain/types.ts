@@ -335,7 +335,7 @@ export type Command =
   | ({ type: 'planCard'; week: LocalDate; level?: Level } & Omit<CardSetup, 'level'>)
   /** Another random card for a week to come, or for this week until its card has a check-in. */
   | { type: 'swapWeek'; week: LocalDate }
-  /** Two weeks to come exchange their cards. Both cards count as chosen from then on. */
+  /** The card of the first week moves to the second and counts as chosen. The card there takes its old place. */
   | { type: 'exchangeWeeks'; weeks: [LocalDate, LocalDate] }
   /** A kept habit from `TodayView.bringBack` gets its card back next Monday (D34). */
   | { type: 'bringBack'; runId: string }
