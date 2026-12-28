@@ -192,16 +192,22 @@ export function openPlan(m: Model, at = 0) {
     others.some((r) => r.state === 'active' && r.startedOn < monday) &&
     !others.some((r) => m.isUsed(m.rowOn(r.id, monday)))
 
-  const start = (card: CardSetup, monday: LocalDate) => {
+  const start = (card: CardSetup, monday: LocalDate, asksFirst?: true) => {
     const { challengeId } = card
     // Taken again: what the person set before, and when the habit question is due, carry on (D37).
     const before = m.runs.filter((r) => r.challengeId === challengeId && !m.replaced(r)).at(-1)
     const askHabitAt = !before ? 10 : before.state === 'kept' ? Math.max(10, m.goodWeeks(before) + 2) : before.askHabitAt
     started.push({
       id: runIdOf(monday, challengeId), ...setupOf(card), detail: card.detail ?? before?.detail,
-      startedOn: monday, state: 'active', askHabitAt, updatedAt: at,
+      startedOn: monday, state: 'active', askHabitAt, asksFirst, updatedAt: at,
     })
     saved.delete(challengeId)
+  }
+
+  /** The person chose this card in its own week, so it runs at once. Its question comes before the first check-in (D23). */
+  const take = (w: PlanWeek, card: CardSetup) => {
+    put(w.id, { ...card, chosen: true, joins: w.joins, outcome: 'started' })
+    start(card, w.id, m.safetyKinds(card).length > 0 || undefined)
   }
 
   /** The planned card starts, or another one if it cannot. */
@@ -369,7 +375,7 @@ export function openPlan(m: Model, at = 0) {
   return {
     week: (monday: LocalDate) => weeks.get(monday),
     covers: (monday: LocalDate) => monday >= settings.startOn! && monday < endFrom(later(settings.startOn!, thisWeek)),
-    put, clear, coming, savedSetup, pick, join, mustAnswer, settle, changes,
+    put, clear, coming, savedSetup, pick, take, join, mustAnswer, settle, changes,
     openMonday, runsOn, next, asking, madeRoom, view, savedCards, restore,
   }
 }

@@ -282,7 +282,9 @@ export function todayView(m: Model): TodayView {
       ...[...m.runs]
         .filter(m.asksSafety)
         .sort(m.byNewest)
-        .map((run) => ({ runId: run.id, challenge: m.challengeOf(run.challengeId)!, kinds: m.safetyKinds(run) })),
+        .map((run) => ({
+          runId: run.id, challenge: m.challengeOf(run.challengeId)!, kinds: m.safetyKinds(run), ...(run.asksFirst && { startsOn: run.startedOn }),
+        })),
       ...(set ? plan.asking() : []).map((w) => ({
         runId: runIdOf(w.id, w.challengeId), challenge: m.challengeOf(w.challengeId)!, startsOn: w.id, kinds: m.safetyKinds(w),
       })),

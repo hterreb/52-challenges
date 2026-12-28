@@ -137,12 +137,13 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
    */
   const awaitsSafety = (run: Run, date: LocalDate) =>
     stateOf(run) !== 'kept' && safetyKinds(run).some((k) => k !== 'workout') &&
-    unanswered(run).some((p) => date >= p.backOn!)
+    (run.asksFirst || unanswered(run).some((p) => date >= p.backOn!))
 
   /** The question is open now. A kept habit is asked with its next weekly check, and until it is answered. */
   const asksSafety = (run: Run) => {
     const open = unanswered(run)
-    if (!open.length || pauseOn(today) || replaced(run)) return false
+    const asksFirst = run.asksFirst && safetyKinds(run).length > 0
+    if ((!asksFirst && !open.length) || pauseOn(today) || replaced(run)) return false
     if (stateOf(run) !== 'kept') return inStack(run, today)
     return keptDue(run) || open.some((p) => (lastKeptCheck(run.id)?.date ?? '') >= p.backOn!)
   }

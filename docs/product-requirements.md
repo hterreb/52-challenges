@@ -105,7 +105,7 @@ After a pause, safety checks are asked again before the card continues **[D32]**
 ### The year
 
 - Your year is 52 calendar weeks from your first Monday. Every week has one place, including repeats and pauses, so extending never puts you “behind”. **[D22]**
-- The year is planned in set-up. Weeks you leave open get a random card. The Year view shows every coming card, and you can swap or move it before it starts. In its own week you can swap it until the first check-in. After week 52 the next year is planned the same way. **[D23, D49]**
+- The year is planned in set-up. Weeks you leave open get a random card. The Year view shows every coming card, and you can swap or move it before it starts. In its own week you can swap it, or choose another one, until the first check-in. After week 52 the next year is planned the same way. **[D23, D49]**
 - A random card never has a safety check, a hidden topic, or a food or fasting clash. The suits stay even, saved cards come first, and no card comes twice while others are left. **[D24]**
 - If you planned a card with a safety check yourself, the app asks the check before its Monday. **[D24]** Without an answer for two weeks, the card is saved for later and the app stops asking. **[D55]**
 - If a card you chose has to make room, it moves to the next week that was filled at random. If no such week is left, it is saved for later. The app says so only the first time. **[D54, D55]**

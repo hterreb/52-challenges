@@ -150,6 +150,8 @@ export interface Run extends Synced, CardSetup {
   endedOn?: LocalDate
   /** Good weeks at which the habit question is asked next. Starts at 10 (D6). */
   askHabitAt: number
+  /** The person chose it in its own week, and its safety question has no answer yet (D23, D32). */
+  asksFirst?: true
 }
 
 /** A closed week: its review is answered (D48). id is its Monday. A week without a record is still open. */
@@ -328,9 +330,9 @@ export type Command =
   /** Plans all 52 weeks at once (D23). `seed` is for tests: without it, the time of set-up is the seed. */
   | { type: 'completeSetup'; hiddenTopics: Topic[]; country: string; seed?: number }
   /**
-   * Chooses a card for a week that has not started. `week` is its Monday. Without `level`, the card comes as it was
+   * Chooses a card for a week to come, or for this week until its card has a check-in. `week` is its Monday. Without `level`, the card comes as it was
    * saved for later, or else as the standard version, and the other fields do not count. A safety check is asked in
-   * the week before, see `TodayView.askSafety`.
+   * the week before, or in this week before the first check-in, see `TodayView.askSafety`.
    */
   | ({ type: 'planCard'; week: LocalDate; level?: Level } & Omit<CardSetup, 'level'>)
   /** Another random card for a week to come, or for this week until its card has a check-in. */
@@ -383,7 +385,7 @@ export interface ReviewDecision {
 
 export type Refusal =
   | 'notSetUp' | 'unknownChallenge' | 'unknownRun' | 'needsSafetyCheck' | 'alreadyRunning' | 'fastAndWorkout'
-  | 'weekStarted' | 'noOtherCard'
+  | 'weekStarted' | 'noOtherCard' | 'oneFoodCard'
   | 'dayNotOpen' | 'tooEarlyInDay' | 'alreadyDone' | 'noRestDays'
   | 'noBoons' | 'coverLimit' | 'cannotCover' | 'restDaysLeft'
   | 'paused' | 'notPaused' | 'pauseTooLong' | 'invalidDates'
@@ -408,7 +410,7 @@ export interface PlannedCard {
   needsCheck: boolean
   /** A pause covers its whole week, so it will have to make room (D28). */
   paused: boolean
-  /** False in its own week: then it can only be swapped (D23). */
+  /** False in its own week: then another card can take its place, but it cannot move (D23). */
   canChange: boolean
 }
 
@@ -546,7 +548,7 @@ export interface SafetyAsk {
   /** For a planned card, the ID its run will have. */
   runId: string
   challenge: Challenge
-  /** Set for a planned card: the Monday it starts, if it is cleared. */
+  /** Set for a planned card: the Monday it starts, if it is cleared. This Monday if it was chosen in its own week. */
   startsOn?: LocalDate
   /** The checks to show, one after the other. An own amount can bring one of its own (D8). */
   kinds: SafetyKind[]
