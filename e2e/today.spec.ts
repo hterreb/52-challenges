@@ -118,7 +118,9 @@ test('a check-in in one tab shows in another one', async ({ page, context }) => 
 })
 
 test('the day after a miss offers a way on without blocking today', async ({ page }) => {
-  await open(page, ['lib:walk'], at(2, '09:00'))
+  await open(page, ['lib:walk'], at(2, '09:00'), (state) => {
+    state.boons = [{ id: 'start', kind: 'start', amount: 1, date: '2027-01-03', updatedAt: 1 }]
+  })
   await expect(page.getByText('Yesterday is open')).toBeVisible()
   await reachable(page, 'Done for today')
   await shot(page, 'yesterday')

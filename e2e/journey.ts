@@ -98,6 +98,31 @@ export async function startWith(page: Page, title: string, leaveOut: string[] = 
   await visit(page, at(1, 1, '08:00'))
 }
 
+/** The boon that everyone had from the start before D62. Phones that were set up then still have it. */
+export async function giveBoon(page: Page) {
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open('fifty-two')
+      request.onsuccess = () => resolve(request.result)
+    })
+    const write = db.transaction('boons', 'readwrite')
+    write.objectStore('boons').put({ id: 'start', kind: 'start', amount: 1, date: '2027-01-03', updatedAt: 1 })
+    await new Promise((resolve) => (write.oncomplete = resolve))
+    db.close()
+  })
+  await page.reload()
+  await boons(page, 1)
+}
+
+/** Like `startWith`, with a card of four workouts and three rest days. */
+export async function startWorkouts(page: Page) {
+  await setUp(page, at(0, 7, '09:00'))
+  await planWeek(page, 1, 'Work out')
+  await usePlan(page)
+  await passSafety(page)
+  await visit(page, at(1, 1, '08:00'))
+}
+
 /** The titles on the rows of the plan, in week order. */
 export const planTitles = (page: Page) => page.getByRole('dialog', { name: 'Plan your year' }).locator('li b').allTextContents()
 

@@ -1,8 +1,8 @@
 /** Holiday and health pauses (D28, D32, D33). */
 import type { Page } from '@playwright/test'
 import {
-  answerReview, at, boons, checkInAll, expect, h1, openReview, passSafety, phoneOnly, playDays, setUp, planWeek, startWith, tab, tap,
-  test, usePlan, visit,
+  answerReview, at, boons, checkInAll, expect, giveBoon, h1, openReview, passSafety, phoneOnly, playDays, setUp, planWeek, startWith,
+  startWorkouts, tab, tap, test, usePlan, visit,
 } from './journey'
 
 phoneOnly()
@@ -18,26 +18,30 @@ async function pause(page: Page, kind: 'Holiday' | 'Health', from: string, backO
 }
 
 test('a holiday over a week boundary: one boon, and a week that reached its goal counts, without a boon (D28, D48)', async ({ page }) => {
-  await startWith(page, 'Eat with someone')
-  await playDays(page, 1, [1, 2, 3])
-  await visit(page, at(1, 4, '08:00'))
-  await pause(page, 'Holiday', at(1, 4), at(2, 2))
+  await startWorkouts(page)
+  await giveBoon(page)
+  await playDays(page, 1, [1, 2, 3, 4])
+  await visit(page, at(1, 5, '08:00'))
+  await pause(page, 'Holiday', at(1, 5), at(2, 2))
   await expect(h1(page)).toHaveText('Paused')
   await expect(page.getByText('Paused until Tuesday 12 January.')).toBeVisible()
   await boons(page, 0)
 
   await visit(page, at(2, 2))
   await expect(h1(page)).toHaveText('Tuesday')
+  // A workout asks its safety question again after a pause (D32).
+  await passSafety(page)
   await openReview(page)
   const said = (await answerReview(page)).join('\n')
-  // Three active days were the goal, and the paused days count as days off.
-  expect(said).toContain('3 active days and 4 days off. It counts. A week with a paused day earns no boon.')
+  // Four workouts were the goal, and the paused days count as rest days.
+  expect(said).toContain('4 workouts and 3 rest days. It counts. A week with a paused day earns no boon.')
   await boons(page, 0)
   await expect(page.getByRole('button', { name: 'Done for today' })).toBeVisible()
 })
 
 test('a long holiday costs two boons, and one comes back when it ends within seven days', async ({ page }) => {
   await startWith(page, 'Go for a walk')
+  await giveBoon(page)
   await playDays(page, 1, [1, 2, 3, 4, 5, 6, 7])
   await openReview(page)
   await answerReview(page)
@@ -66,7 +70,7 @@ test('a health pause: free, ended early, then the safety question and the light 
   // No end date: as long as it takes.
   await pause(page, 'Health', at(1, 2))
   await expect(page.getByText('Paused for as long as you need.')).toBeVisible()
-  await boons(page, 1)
+  await boons(page, 0)
   await expect(page.getByRole('button', { name: /^Done for today/ })).toHaveCount(0)
 
   await visit(page, at(1, 4))
@@ -103,6 +107,7 @@ test('nothing checked in yet after a pause: the lighter week costs nothing (D33,
 
 test('a pause planned for later can be cancelled, or starts by itself; a whole week saves its card (D28)', async ({ page }) => {
   await startWith(page, 'Go for a walk')
+  await giveBoon(page)
   await pause(page, 'Holiday', at(1, 4), at(1, 6))
   await boons(page, 0)
   // Today is not paused yet.

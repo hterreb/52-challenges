@@ -1,7 +1,8 @@
 /** Past days, rest days, boons and their limits (D3, D47, D48), and when the review opens and applies (D27, D52). */
 import type { Page } from '@playwright/test'
 import {
-  answerReview, at, boons, checkInAll, expect, h1, openReview, phoneOnly, planWeek, playDays, setUp, startWith, tab, tap, test, usePlan, visit,
+  answerReview, at, boons, checkInAll, expect, giveBoon, h1, openReview, phoneOnly, planWeek, playDays, setUp, startWith, startWorkouts, tab, tap,
+  test, usePlan, visit,
 } from './journey'
 
 phoneOnly()
@@ -49,9 +50,10 @@ const badgeHeading = (page: Page) => page.getByRole('region', { name: /badges?$/
 test('no boon and no badge before the review, and never more than four boons (D48)', async ({ page }) => {
   test.slow()
   await startWith(page, 'Go for a walk')
-  await boons(page, 1)
+  await boons(page, 0)
 
-  for (const [week, before] of [[1, 1], [2, 2], [3, 3], [4, 4]] as const) {
+  for (const week of [1, 2, 3, 4, 5]) {
+    const before = week - 1
     await fillOnSunday(page, week)
     // Every day is filled, but nothing is given yet.
     await expect(page.getByText('Your week is ready')).toBeVisible()
@@ -62,14 +64,14 @@ test('no boon and no badge before the review, and never more than four boons (D4
       await tab(page, 'Today')
     }
     const said = await closeWeek(page)
-    if (week === 4) expect(said).toContain('You’re holding four, the most you can.')
+    if (week === 5) expect(said).toContain('You’re holding four, the most you can.')
     await boons(page, Math.min(4, before + 1))
   }
   await tab(page, 'Year')
   await expect(badgeHeading(page)).not.toHaveText('0 badges')
 
   await test.step('boons cover two days of a week, and no third', async () => {
-    await visit(page, at(5, 4))
+    await visit(page, at(6, 4))
     await checkInAll(page)
     await page.getByRole('button', { name: /Open boons$/ }).click()
     const sheet = page.getByRole('dialog', { name: 'Your boons' })
@@ -89,26 +91,27 @@ test('no boon and no badge before the review, and never more than four boons (D4
   })
 })
 
-test('past days stay open until the review, and a boon waits for the days off (D47)', async ({ page }) => {
-  await startWith(page, 'Eat with someone')
+test('past days stay open until the review, and a boon waits for the rest days (D47)', async ({ page }) => {
+  await startWorkouts(page)
+  await giveBoon(page)
   await playDays(page, 1, [1])
 
-  await test.step('with days off left, no boon is offered', async () => {
+  await test.step('with rest days left, no boon is offered', async () => {
     await visit(page, at(1, 4))
     await expect(page.getByText('Tuesday and Yesterday are open')).toBeVisible()
     await tap(page, 'Tuesday')
     const sheet = page.getByRole('dialog')
-    await expect(sheet.getByRole('button', { name: 'Day off' })).toBeVisible()
+    await expect(sheet.getByRole('button', { name: 'Rest day' })).toBeVisible()
     await expect(sheet.getByRole('button', { name: 'Use a boon' })).toHaveCount(0)
     await sheet.getByRole('button', { name: 'Back' }).click()
   })
 
-  await test.step('the days off are used up, and then the boon covers an active day', async () => {
+  await test.step('the rest days are used up, and then the boon covers an active day', async () => {
     await playDays(page, 1, [4, 5, 6, 7], 4)
-    // Monday is the only active day so far: Tuesday and Wednesday are open.
+    // Monday and Sunday are the only active days so far: Tuesday and Wednesday are open.
     await tap(page, 'Tuesday')
     const sheet = page.getByRole('dialog')
-    await expect(sheet.getByRole('button', { name: 'Day off' })).toHaveCount(0)
+    await expect(sheet.getByRole('button', { name: 'Rest day' })).toHaveCount(0)
     await sheet.getByRole('button', { name: 'Use a boon' }).click()
     await expect(sheet).toHaveCount(0)
     await boons(page, 0)
@@ -129,7 +132,7 @@ test('past days stay open until the review, and a boon waits for the days off (D
     const past = page.getByRole('dialog', { name: 'Wednesday 6 January' })
     await past.getByRole('button', { name: 'I did it' }).click()
     await past.getByRole('button', { name: 'Done', exact: true }).click()
-    await expect(sheet.getByText('2 of 3 days')).toHaveCount(0)
+    await expect(sheet.getByText('3 of 4 days')).toHaveCount(0)
   })
 })
 
@@ -216,6 +219,6 @@ test('after four weeks away there is one review, and nothing is taken away', asy
   const said = await closeWeek(page)
   expect(said).toContain('Empty: nothing checked in')
   expect(said).toContain('Your good week still counts.')
-  await boons(page, 2)
+  await boons(page, 1)
   await expect(page.getByRole('button', { name: 'Done for today' })).toBeVisible()
 })

@@ -142,7 +142,7 @@ test('a free slot offers next week’s card, with its safety question first', as
   await checkPage(page, 'review-offer-safety')
   await page.getByRole('button', { name: 'None of these' }).click()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText('Week closed.')
+  await expect(page.getByRole('status')).toHaveText('Full week. You earned a boon.')
   await page.goto('/?now=2027-02-01T20:00')
   await expect(page.getByRole('button', { name: 'Done for today: Go for a walk' })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Week 1. No alcohol.' })).toBeVisible()
@@ -170,7 +170,9 @@ test('full week motion runs, and not with reduced motion', async ({ page }) => {
 
 test('two days are covered from the boons sheet, and the week counts', async ({ page }) => {
   // Week 1 in full, then five of seven days in week 2.
-  await open(page, lived([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 14], true), 15)
+  const state = lived([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 14], true)
+  // One boon from the full week, and the one that everyone had before D62.
+  await open(page, { ...state, boons: [...state.boons, { id: 'start', kind: 'start', amount: 1, date: '2027-01-03', updatedAt: 1 }] }, 15)
   await look(page)
   await expect(page.getByText('5 of 7 days done.')).toBeVisible()
   await page.getByRole('button', { name: '2 boons. Open boons' }).last().click()

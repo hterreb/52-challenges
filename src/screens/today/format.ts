@@ -29,7 +29,7 @@ export function restWords(card: CardView): string | undefined {
   if (!all) return undefined
   const left = card.restLeft
   const [one, many] = card.challenge.workout ? ['rest day', 'rest days'] : ['day off', 'days off']
-  if (card.restProposed) return `Today is a good ${one}. ${inWords(left)} ${left === 1 ? one : many} left.`
+  if (card.restProposed) return `Today is a good ${one}. ${inWords(left)} left.`
   if (!left) return `No ${many} left this week.`
   const used = all - left
   if (card.challenge.workout && used > 0) return `${capital(inWords(used).toLowerCase())} ${used === 1 ? one : many} used, ${inWords(left).toLowerCase()} left.`

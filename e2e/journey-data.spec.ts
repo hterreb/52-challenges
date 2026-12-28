@@ -5,7 +5,7 @@
 import { readFile } from 'node:fs/promises'
 import type { BrowserContext, Page } from '@playwright/test'
 import {
-  at, boons, checkInAll, expect, h1, phoneOnly, playDays, startWith, tab, tap, test, visit, watchConsole,
+  at, boons, checkInAll, expect, giveBoon, h1, phoneOnly, playDays, startWith, tab, tap, test, visit, watchConsole,
 } from './journey'
 
 phoneOnly()
@@ -190,6 +190,7 @@ test('with reminders on, no request names a challenge', async ({ page, context }
 
 test('two tabs cannot spend one boon twice', async ({ page, context, consoleErrors }) => {
   await startWith(page, 'Go for a walk')
+  await giveBoon(page)
   const other = await context.newPage()
   watchConsole(other, consoleErrors)
   // Wednesday: Monday and Tuesday are open, and there is one boon.
