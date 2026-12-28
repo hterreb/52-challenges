@@ -138,7 +138,8 @@ export function RunSheet({ runId }: { runId?: string }) {
           )}
           <Journal card={card} today={today.date} />
           <Amounts key={`${card.nextLevel}:${card.nextAmount.text}`} card={card} />
-          <CueForm card={card} />
+          {/* A card that lasts all day has no “after what” (D39). */}
+          {!card.challenge.evening && <CueForm card={card} />}
           {card.challenge.safety === 'smoking' && <p className="ui-quiet">{safetyChecks.smoking.limits[0]}</p>}
           {stopping ? (
             <Notice

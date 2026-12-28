@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { goalLine } from '../domain/engine/views'
 import type { CardView, LocalDate, Pip } from '../domain/types'
 import { BARS, BoonSeal, MOON, SealShape, SuitIcon, SuitShape } from './marks'
 
@@ -17,7 +18,7 @@ function useStamp(runId: string, pips: Pip[]): number | undefined {
   return seen.stamp
 }
 
-function PipShape({ card, pip, stamp }: { card: CardView; pip: Pip; stamp?: boolean }) {
+function PipShape({ card, pip, stamp }: { card: Pick<CardView, 'challenge'>; pip: Pip; stamp?: boolean }) {
   return (
     <svg className={`ui-pip ui-pip--${pip}${stamp ? ' ui-stamp' : ''}`} viewBox="0 0 24 24" aria-hidden="true">
       {pip === 'covered' ? (
@@ -51,12 +52,12 @@ function shortDate(date: LocalDate): string {
 interface CardProps {
   card: CardView
   compact?: boolean
-  /** The line under the title. Default: the cue. */
+  /** The line under the title. Default: the cue, which a “go without” card that lasts all day has none of (D39). */
   sub?: string
   paused?: { backOn?: LocalDate }
 }
 
-export function Card({ card, compact, sub = card.cue?.text, paused }: CardProps) {
+export function Card({ card, compact, sub = card.challenge.evening ? undefined : card.cue?.text, paused }: CardProps) {
   const stamp = useStamp(card.runId, card.pips)
   const veil = paused && (paused.backOn ? `Back on ${shortDate(paused.backOn)}` : 'Paused')
   const classes = ['ui-card', `ui-suit-${card.challenge.suit}`, compact && 'ui-card--compact', card.corner === 'K' && 'ui-card--kept', veil && 'ui-card--paused']
@@ -67,6 +68,7 @@ export function Card({ card, compact, sub = card.cue?.text, paused }: CardProps)
         <div className="ui-card-name">
           <div className="ui-card-title">{card.challenge.title}</div>
           {sub && <div className="ui-card-sub">{sub}</div>}
+          <div className="ui-card-goal">{goalLine(card.needed, card.challenge.workout)}</div>
         </div>
       </div>
       <div className="ui-card-body">
@@ -92,6 +94,17 @@ export function Card({ card, compact, sub = card.cue?.text, paused }: CardProps)
         <Corner card={card} />
       </div>
     </div>
+  )
+}
+
+/** The seven days of one week in a line, for the review of several weeks. Decorative: the words go beside it. */
+export function WeekPips({ card, pips }: { card: Pick<CardView, 'challenge'>; pips: Pip[] }) {
+  return (
+    <span className={`ui-strip-pips ui-suit-${card.challenge.suit}`} aria-hidden="true">
+      {pips.map((pip, i) => (
+        <PipShape key={i} card={card} pip={pip} />
+      ))}
+    </span>
   )
 }
 

@@ -254,7 +254,7 @@ describe('rest days (D50)', () => {
       count: 0, needed: 4, restLeft: 2, doneToday: true, canCheckIn: false, canRest: false, canUndo: true,
       pips: ['rest', 'open', 'open', 'open', 'open', 'open', 'open'],
     })
-    expect(sim.card(run).label).toContain('Today is a rest day.')
+    expect(sim.card(run).label).toContain('Monday rest day')
     sim.no(DONE(run, 1), 'alreadyDone')
     sim.ok(UNDO(run, 1))
     expect(sim.card(run)).toMatchObject({ restLeft: 3, doneToday: false })

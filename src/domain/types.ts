@@ -371,6 +371,8 @@ export interface ReviewWeek {
   earnsBoon: boolean
   /** Full week, but four boons are already held. */
   boonsFull: boolean
+  /** The seven days of this week. */
+  pips: Pip[]
 }
 
 /** One card with all its weeks that are over. */

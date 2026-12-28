@@ -189,26 +189,34 @@ describe('card labels for screen readers', () => {
   it('reads as one sentence', () => {
     const sim = new Sim()
     const walk = sim.take('walk')
-    expect(sim.card(walk).label).toBe('Week 1. Walk 20 minutes. 0 of 7 days done. Today is open.')
+    const rest = 'Tuesday to come, Wednesday to come, Thursday to come, Friday to come, Saturday to come, Sunday to come.'
+    expect(sim.card(walk).label).toBe(`Week 1. Walk 20 minutes. Every day. Monday today, open, ${rest}`)
     sim.check(walk, 1)
-    expect(sim.card(walk).label).toBe('Week 1. Walk 20 minutes. 1 of 7 days done. Today is done.')
+    expect(sim.card(walk).label).toBe(`Week 1. Walk 20 minutes. Every day. Monday done, ${rest}`)
   })
 
   it('says when a go-without card opens, and leaves out “None”', () => {
     const sim = new Sim()
     const alcohol = sim.take('alcohol')
     expect(sim.day(1, '09:00').card(alcohol).label).toBe(
-      'Week 1. No alcohol. 0 of 7 days done. Today opens at 18:00.',
+      'Week 1. No alcohol. Every day. Monday today, opens at 18:00, Tuesday to come, Wednesday to come, Thursday to come, ' +
+        'Friday to come, Saturday to come, Sunday to come.',
     )
   })
 
   it('says how many days off are left, or rest days on a workout card (D50)', () => {
     const sim = new Sim()
-    expect(sim.card(sim.take('gym')).label).toBe('Week 1. gym 20 minutes. 0 of 4 days done. 3 rest days left. Today is open.')
+    expect(sim.card(sim.take('gym')).label).toBe(
+      'Week 1. gym 20 minutes. 4 workouts, 3 rest days. Monday today, open, Tuesday to come, Wednesday to come, Thursday to come, ' +
+        'Friday to come, Saturday to come, Sunday to come.',
+    )
     const other = new Sim()
     const make = other.take('outing')
     other.rest(make, 1, 2, 3, 4, 5)
-    expect(other.card(make).label).toBe('Week 1. outing 20 minutes. 0 of 1 day done. 1 day off left. Today is a day off.')
+    expect(other.card(make).label).toBe(
+      'Week 1. outing 20 minutes. 1 active day, 6 days off. Monday day off, Tuesday day off, Wednesday day off, Thursday day off, ' +
+        'Friday day off, Saturday to come, Sunday to come.',
+    )
   })
 })
 
@@ -284,6 +292,18 @@ describe('what Today and the card details need', () => {
     expect(s.card(id).journal).toEqual([
       { date: day(2), person: 'Sam', text: undefined },
       { date: day(1), text: 'first', person: undefined },
+    ])
+  })
+})
+
+describe('the week in the review (D50)', () => {
+  it('keeps the seven days of each week it covers', () => {
+    const sim = new Sim()
+    const walk = sim.take('walk')
+    sim.check(walk, 1, 3, 8)
+    expect(sim.day(15).view().review!.items[0]!.weeks.map((w) => w.pips)).toEqual([
+      ['done', 'missed', 'done', 'missed', 'missed', 'missed', 'missed'],
+      ['done', 'missed', 'missed', 'missed', 'missed', 'missed', 'missed'],
     ])
   })
 })

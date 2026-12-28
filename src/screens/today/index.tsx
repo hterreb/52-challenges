@@ -8,28 +8,26 @@ import { SECOND_RELEASE } from '../../config'
 import { OutingHint } from '../people'
 import { useActions } from './actions'
 import { CheckInControls } from './CheckInControls'
-import { inWords, longDate, restWord, weekday } from './format'
+import { inWords, longDate, restWord, restWords, weekday } from './format'
 import { KeptChecks } from './KeptChecks'
-import { loadClosed, saveClosed, saveTimer } from './local'
+import { loadClosed, saveClosed } from './local'
 import { OpenDays, openDays } from './OpenDays'
 import { ReviewEntry } from './ReviewEntry'
 import './today.css'
 
 export { RunSheet } from './RunSheet'
 export { KeptChecks } from './KeptChecks'
-export { OpenDays, openDays } from './OpenDays'
+export { DaySheet, OpenDays, openDays } from './OpenDays'
+export { NotTodaySheet } from './NotToday'
 export { ReviewEntry } from './ReviewEntry'
 
 /** What is said under the front card: the check-in, or why there is none. */
-function TodayActions({ card, today, closed, close }: {
+function TodayActions({ card, today }: {
   card: CardView
   today: TodayView
-  closed: string[]
-  close: (id: string, closed: boolean) => void
 }) {
   const { open, toast } = useNav()
   const { run, checkIn } = useActions()
-  const notToday = `notToday:${card.runId}:${today.date}`
   const details = (
     <Button variant="quiet" onClick={() => open('run', card.runId)}>
       Card details
@@ -57,7 +55,7 @@ function TodayActions({ card, today, closed, close }: {
 
   const rest = card.canRest && (
     <Button
-      variant="quiet"
+      variant="outline"
       onClick={async () => {
         const outcome = await checkIn(card, today.date, { rest: true })
         if (!outcome.ok) toast(outcome.message)
@@ -66,46 +64,33 @@ function TodayActions({ card, today, closed, close }: {
       {restWord(card)}
     </Button>
   )
-  const shut = !card.canRest && closed.includes(notToday)
+  const restLine = card.joined && restWords(card)
   const reason = !card.joined
     ? 'This card starts on Monday.'
     : card.opensAt
       ? `You can check in from ${card.opensAt}, once the day is mostly over.`
       : !card.canCheckIn
         ? 'Nothing to check in today.'
-        : shut
-          ? 'Closed for today. Tomorrow is a new one.'
-          : undefined
+        : undefined
 
   if (reason) {
     return (
       <div className="ui-stackv">
         <p className="td-say">{reason}</p>
-        <div className="td-row">
-          {shut && card.canCheckIn && (
-            <Button variant="quiet" onClick={() => close(notToday, false)}>
-              Open it again
-            </Button>
-          )}
-          {rest}
-          {details}
-        </div>
+        {restLine && <p className="ui-quiet td-say">{restLine}</p>}
+        {rest}
+        {details}
       </div>
     )
   }
 
   return (
     <div className="ui-stackv">
+      {restLine && <p className="ui-quiet td-say">{restLine}</p>}
       <CheckInControls key={`${today.date}:${card.amount.text}`} card={card} date={today.date} />
       <div className="td-row">
         {rest || (
-          <Button
-            variant="quiet"
-            onClick={() => {
-              saveTimer(card.runId, undefined)
-              close(notToday, true)
-            }}
-          >
+          <Button variant="quiet" onClick={() => open('notToday', card.runId)}>
             Not today
           </Button>
         )}
@@ -121,12 +106,11 @@ export function TodayScreen({ today }: { today: TodayView }) {
   const [picked, setPicked] = useState<string>()
   const [closed, setClosed] = useState(loadClosed)
 
-  const closeAll = (ids: string[], on: boolean) => {
-    const next = [...closed.filter((c) => !ids.includes(c)), ...(on ? ids : [])]
+  const leave = (ids: string[]) => {
+    const next = [...closed.filter((c) => !ids.includes(c)), ...ids]
     saveClosed(next)
     setClosed(next)
   }
-  const close = (id: string, on: boolean) => closeAll([id], on)
 
   const paused = today.pause?.pause
   const front = today.cards.find((c) => c.runId === picked) ?? today.cards[0]
@@ -143,18 +127,18 @@ export function TodayScreen({ today }: { today: TodayView }) {
   const lightId = `light:${today.weekIndex}`
   const heavy = today.suggestLightAfterPause && !closed.includes(lightId) && front && front.nextLevel !== 'light'
 
-  /** The strip's own check: done in one tap, whatever the type. */
+  /** The strip's own check: done in one tap, whatever the type (D35). */
   const stripCheck = async (card: CardView) => {
     if (card.doneToday) return void run({ type: 'undoCheckIn', runId: card.runId, date: today.date }, 'Undone.')
-    const { checkType } = card.challenge
-    const counted = checkType === 'atLeast' || checkType === 'atMost'
-    const outcome = await checkIn(card, today.date, counted ? { value: card.amount.target } : {})
+    const outcome = await checkIn(card, today.date)
     if (!outcome.ok) toast(outcome.message)
   }
 
-  // One piece of news at a time.
+  // One piece of news at a time, after the open days: the review, the light version, a kept habit.
   let news = <KeptChecks today={today} />
-  if (heavy) {
+  if (today.review) {
+    news = <ReviewEntry today={today} />
+  } else if (heavy) {
     news = (
       <Notice
         title="Good to have you back"
@@ -163,7 +147,7 @@ export function TodayScreen({ today }: { today: TodayView }) {
             <Button variant="outline" onClick={() => run({ type: 'changeLevel', runId: front.runId, level: 'light' }, 'Light version it is.')}>
               Use the light version
             </Button>
-            <Button variant="outline" onClick={() => close(lightId, true)}>
+            <Button variant="outline" onClick={() => leave([lightId])}>
               Keep it as it is
             </Button>
           </>
@@ -177,44 +161,12 @@ export function TodayScreen({ today }: { today: TodayView }) {
 
   // A smaller card keeps the check-in on the first screen when something else needs the room.
   const crowded =
-    older.length > 0 || missed.length > 0 || today.review !== undefined || !!heavy || today.keptDue.length > 0 ||
-    (front !== undefined && !front.doneToday && front.challenge.checkType !== 'tap')
+    older.length > 0 || reminders.length > 0 || missed.length > 0 || today.review !== undefined || !!heavy || today.keptDue.length > 0 ||
+    (front !== undefined && !front.doneToday && (front.challenge.checkType !== 'tap' || front.needed < 7))
 
   return (
     <Screen title={paused ? 'Paused' : weekday(today.date)} right={<BoonBalance balance={today.boons} onClick={() => open('boons')} />}>
-      {paused && (
-        <p>
-          {paused.backOn ? `Paused until ${longDate(paused.backOn)}.` : 'Paused for as long as you need.'} No reminders until then,
-          and nothing counts against you.
-        </p>
-      )}
-      {front && (
-        <Stack>
-          {older.map((card) => (
-            <CardStrip key={card.runId} card={card} onSelect={() => setPicked(card.runId)} onCheck={() => stripCheck(card)} />
-          ))}
-          <Card key={front.runId} card={front} compact={crowded} paused={paused && { backOn: paused.backOn }} />
-        </Stack>
-      )}
-      <ReviewEntry today={today} />
-      <div className="td-news">
-        <OpenDays days={missed} today={today.date} onLeave={() => closeAll(missed.map(dayId), true)}>
-          {news}
-        </OpenDays>
-      </div>
-      {front && !missed.length && !today.review && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
-      <div className="ui-grow" />
-      {paused ? (
-        <Button onClick={() => run({ type: 'endPause' }, 'Good to have you back.')}>Come back early</Button>
-      ) : (
-        front && (
-          <>
-            <TodayActions key={front.runId} card={front} today={today} closed={closed} close={close} />
-            {SECOND_RELEASE && <OutingHint challengeId={front.challenge.id} />}
-            {front.challenge.safety === 'smoking' && <p className="ui-quiet td-say">{safetyChecks.smoking.limits[0]}</p>}
-          </>
-        )
-      )}
+      {/* Above the card, so that it is seen without scrolling (D19). */}
       {reminders.map((card) => (
         <Notice
           key={card.runId}
@@ -228,6 +180,40 @@ export function TodayScreen({ today }: { today: TodayView }) {
           {safetyChecks.alcohol.reminder}
         </Notice>
       ))}
+      {paused && (
+        <p>
+          {paused.backOn ? `Paused until ${longDate(paused.backOn)}.` : 'Paused for as long as you need.'} No reminders until then,
+          and nothing counts against you.
+        </p>
+      )}
+      {front && (
+        <div className={older.length ? 'td-stack' : undefined}>
+          <Stack>
+            {older.map((card) => (
+              <CardStrip key={card.runId} card={card} onSelect={() => setPicked(card.runId)} onCheck={() => stripCheck(card)} />
+            ))}
+            <Card key={front.runId} card={front} compact={crowded} paused={paused && { backOn: paused.backOn }} />
+          </Stack>
+        </div>
+      )}
+      <div className="td-news">
+        <OpenDays days={missed} today={today.date} onLeave={() => leave(missed.map(dayId))}>
+          {news}
+        </OpenDays>
+      </div>
+      {front && !missed.length && !today.review && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
+      <div className="ui-grow" />
+      {paused ? (
+        <Button onClick={() => run({ type: 'endPause' }, 'Good to have you back.')}>Come back early</Button>
+      ) : (
+        front && (
+          <>
+            <TodayActions key={front.runId} card={front} today={today} />
+            {SECOND_RELEASE && <OutingHint challengeId={front.challenge.id} />}
+            {front.challenge.safety === 'smoking' && <p className="ui-quiet td-say">{safetyChecks.smoking.limits[0]}</p>}
+          </>
+        )
+      )}
       {!paused && today.canAddCard && (
         <Button variant="outline" onClick={() => open('choose')}>
           Add a card

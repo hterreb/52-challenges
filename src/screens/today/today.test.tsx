@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../App'
 import { NavProvider } from '../../nav'
@@ -56,18 +56,66 @@ describe('Today', () => {
     expect(await checkIns()).toHaveLength(0)
   })
 
-  it('closes the question with “Not today” and changes no data', async () => {
+  it('offers three things on “Not today”, and opening or going back changes no data (D36)', async () => {
     await take('lib:walk')
     const before = await loadState()
-    const first = render(<App />)
-    await press('Not today')
-    await says('Closed for today. Tomorrow is a new one.')
-    none('Done for today')
-    expect(await loadState()).toEqual(before)
-    first.unmount()
     render(<App />)
-    await press('Open it again')
+    await press('Not today')
+    const sheet = within(await screen.findByRole('dialog', { name: 'Not today' }))
+    await button(/^Go lighter/)
+    expect(sheet.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Close',
+      'Go lighter10 minutes. This week then earns no boon.',
+      'PauseA holiday, illness or a hard time.',
+      'Leave itToday stays open. You can still fill it in.',
+      'Back',
+    ])
+    await press('Back')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await press('Not today')
+    await press(/^Leave it/)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await button('Done for today')
+    expect(await loadState()).toEqual(before)
+  })
+
+  it('goes lighter from “Not today”', async () => {
+    await take('lib:walk')
+    render(<App />)
+    await press('Not today')
+    await press(/^Go lighter/)
+    await says('Light version it is.')
+    expect((await loadState()).runWeeks[0]).toMatchObject({ level: 'light', switchedToLight: true })
+  })
+
+  it('leads from “Not today” to the pauses', async () => {
+    await take('lib:walk')
+    render(<App />)
+    await press('Not today')
+    await press(/^Pause/)
+    expect(await screen.findByRole('dialog', { name: 'Your boons' })).toBeTruthy()
+    expect(screen.queryByRole('dialog', { name: 'Not today' })).toBeNull()
+  })
+
+  it('announces a toast inside the sheet that is in front', async () => {
+    await take('lib:walk')
+    render(<App />)
+    await press('Card details')
+    await press('Switch to the light version')
+    const said = await says('Light version it is.')
+    expect(said.closest('dialog')).toBe(screen.getByRole('dialog'))
+    expect(said.closest('[role="status"]')).toBeTruthy()
+  })
+
+  it('leaves no traces behind after “Erase everything”', async () => {
+    await take('lib:meditate')
+    at(2)
+    render(<App />)
+    await press('Leave it')
+    await press(/^Start .* timer/)
+    expect(localStorage.length).toBeGreaterThan(0)
+    await act(() => eraseEverything())
+    expect(localStorage.length).toBe(0)
   })
 
   it('opens the boons', async () => {
@@ -118,7 +166,8 @@ describe('check-in types', () => {
     expect((await screen.findByRole<HTMLInputElement>('spinbutton')).value).toBe('30')
     await press('Done for today')
     await says('Done for today. See you tomorrow.')
-    expect((await checkIns())[0]!.value).toBe(30)
+    // One tap counts, and no number is made up for the person (D35).
+    expect((await checkIns())[0]!.value).toBeUndefined()
   })
 
   it('timer: keeps its time over a reload and a pause, and keeps the screen on', async () => {
@@ -146,12 +195,19 @@ describe('check-in types', () => {
     Reflect.deleteProperty(navigator, 'wakeLock')
   })
 
-  it('timer: “Done already” is always there', async () => {
+  it('timer: one tap counts without it, and “Done already” ends a running one (D35)', async () => {
     await take('lib:meditate')
-    render(<App />)
-    await press('Done already')
+    const first = render(<App />)
+    await press('Done for today')
     await says('Done for today. See you tomorrow.')
     expect(await checkIns()).toHaveLength(1)
+    first.unmount()
+    at(2)
+    render(<App />)
+    await press(/^Start .* timer/)
+    await press('Done already')
+    await says('Done for today. See you tomorrow.')
+    expect(await checkIns()).toHaveLength(2)
   })
 
   it('an amount without a number asks for none', async () => {
@@ -289,25 +345,24 @@ describe('past days that are still open (D47)', () => {
     expect(screen.queryByText('Yesterday is open')).toBeNull()
   })
 
-  it('lists several days, and fills them one by one', async () => {
+  it('lists several days under one notice, and asks about each on a sheet of its own', async () => {
     at(4)
     render(<App />)
     await says('Three days are open')
     await press('Monday')
+    const sheet = () => within(screen.getByRole('dialog'))
     await says('How was Monday?')
+    expect(sheet().queryByRole('button', { name: /day off|Rest day/i })).toBeNull()
     await press('Back')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await press('Tuesday')
     await press('I did it')
     await says('Tuesday is filled in')
-    await press('Next')
-    await says('Two days are open')
+    fireEvent.click(sheet().getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await says('Monday and Yesterday are open')
     none('Tuesday')
-    await press('Yesterday')
-    await press('I did it')
-    await says('Yesterday is filled in')
-    await press('Next')
-    await says('Monday is open')
-    expect((await checkIns()).map((c) => c.date).sort()).toEqual([date(2), date(3)])
+    expect((await checkIns()).map((c) => c.date)).toEqual([date(2)])
   })
 
   it('offers a rest day for a past day too', async () => {
@@ -327,7 +382,7 @@ describe('past days that are still open (D47)', () => {
   it('keeps a long list behind one button', async () => {
     at(7)
     render(<App />)
-    await says('6 days are open')
+    await says('Six days are open')
     none('Monday')
     await press('Show the days')
     await button('Monday')
@@ -352,6 +407,10 @@ describe('a week that waits for its review (D27)', () => {
     await take('lib:walk')
     at(23)
     render(<App />)
+    // One notice at a time: the open days come first.
+    await says('Yesterday is open')
+    expect(screen.queryByText('Three weeks are ready')).toBeNull()
+    await press('Leave it')
     await says('Three weeks are ready')
   })
 })
@@ -433,6 +492,11 @@ describe('the stack', () => {
       await ok({ type: 'checkIn', runId: journal, date: today() })
     }
     at(next + 7, '09:00')
+    const first = render(<App />)
+    await says('Last week is ready')
+    none('Still doing it')
+    first.unmount()
+    await ok({ type: 'reviewWeek', weeks: [date(next)], decisions: [{ runId: journal, next: 'keepGoing' }] })
     render(<App />)
     await press('Still doing it')
     await says('Good to hear.')

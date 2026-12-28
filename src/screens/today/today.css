@@ -56,3 +56,30 @@
   margin: 0 auto;
   padding: var(--space-3) min(var(--space-5), 7vw) 0;
 }
+.td-option {
+  display: block;
+  width: 100%;
+  min-height: var(--size-touch);
+  padding: var(--space-3) 1rem;
+  background: var(--card);
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-control);
+  text-align: left;
+  line-height: 1.3;
+}
+.td-option b,
+.td-option small {
+  display: block;
+}
+.td-option small {
+  font-size: 1rem;
+  color: var(--ink-soft);
+}
+/* In a stack the front card gives up height, so that its check-in stays on the first screen. */
+.td-stack .ui-card {
+  --pip: 2.25rem;
+  aspect-ratio: auto;
+}
+.td-stack .ui-strip {
+  padding-block: var(--space-2) var(--space-5);
+}

@@ -8,9 +8,9 @@ import { setIconBadge } from './badge'
 /** A card that waits for the evening counts too: it can still be checked in today. */
 const openCards = (today: TodayView): CardView[] => today.cards.filter((card) => card.canCheckIn || card.opensAt)
 
-/** True while something can still be done today. A waiting weekly review counts. */
+/** True while today still wants a check-in. A rest day is one, and a waiting review has nothing to do with today. */
 export function isTodayOpen(today: TodayView): boolean {
-  return today.mode !== 'paused' && (today.review !== undefined || openCards(today).length > 0)
+  return today.mode !== 'paused' && openCards(today).length > 0
 }
 
 /** Lock-screen text. It names a challenge only if the person turned that on. `today` is missing if reading failed. */

@@ -15,6 +15,8 @@ export function CheckInControls({ card, date }: { card: CardView; date: LocalDat
   const { checkType } = card.challenge
   const { target, unit, text: goal } = card.amount
   const [value, setValue] = useState(target ?? 0)
+  // A number counts only if the person gave one (D35).
+  const [given, setGiven] = useState(false)
   const [text, setText] = useState('')
   const [person, setPerson] = useState('')
   const [notReached, setNotReached] = useState(false)
@@ -43,13 +45,14 @@ export function CheckInControls({ card, date }: { card: CardView; date: LocalDat
           step={unit === 'minutes' && target >= 10 ? 5 : 1}
           onChange={(n) => {
             setValue(n)
+            setGiven(true)
             setNotReached(false)
           }}
         />
         <p role="status" className="td-say">
           {notReached && `Thanks for telling it like it is. The goal is ${goal}, so today isn’t filled in.`}
         </p>
-        {button({ value })}
+        {button(given ? { value } : {})}
       </div>
     )
   }

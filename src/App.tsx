@@ -11,7 +11,7 @@ import { OutingsSheet, PeopleSheet } from './screens/people'
 import { AddCardOffer, ReviewSheet } from './screens/review'
 import { CrashGuard, PrivacySheet, SettingsSheet, StorageProblemScreen, SupportSheet } from './screens/settings'
 import { SetupFlow } from './screens/setup'
-import { KeptChecks, ReviewEntry, RunSheet, TodayScreen } from './screens/today'
+import { DaySheet, KeptChecks, NotTodaySheet, ReviewEntry, RunSheet, TodayScreen } from './screens/today'
 import { YearScreen } from './screens/year'
 import { useDevice, useStorageProblem, useToday } from './store'
 import { BottomBar, Button, Notice } from './ui'
@@ -21,16 +21,14 @@ function TodayTab({ today }: { today: TodayView }) {
     case 'choose':
       return (
         <>
-          <ReviewEntry today={today} />
-          <KeptChecks today={today} />
+          {today.review ? <ReviewEntry today={today} /> : <KeptChecks today={today} />}
           <ChooseScreen />
         </>
       )
     case 'waiting':
       return (
         <>
-          <ReviewEntry today={today} />
-          <KeptChecks today={today} />
+          {today.review ? <ReviewEntry today={today} /> : <KeptChecks today={today} />}
           <WaitingScreen today={today} />
         </>
       )
@@ -71,6 +69,10 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <AddCardOffer />
     case 'review':
       return <ReviewSheet />
+    case 'notToday':
+      return <NotTodaySheet runId={param!} />
+    case 'day':
+      return <DaySheet day={param!} />
   }
 }
 
