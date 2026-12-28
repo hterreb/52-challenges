@@ -237,7 +237,7 @@ test('a card asks its safety question again after a pause', async ({ page }) => 
 
 test('a past day has its own sheet, and “Not today” its three choices (D36, D47)', async ({ page }) => {
   await open(page, ['lib:walk'], at(3))
-  await expect(page.getByText('Monday and Yesterday are open')).toBeVisible()
+  await expect(page.getByText('Monday and yesterday are open')).toBeVisible()
   await page.getByRole('button', { name: 'Monday' }).click()
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'How was Monday?' })).toBeVisible()
   await shot(page, 'past-day')

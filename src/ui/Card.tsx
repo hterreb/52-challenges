@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { amountText, goalLine } from '../domain/engine/views'
 import type { CardView, LocalDate, Pip } from '../domain/types'
 import { BARS, BoonSeal, MOON, SealShape, SuitIcon, SuitShape } from './marks'
@@ -49,7 +49,14 @@ function shortDate(date: LocalDate): string {
   return `${get('weekday')} ${get('day')} ${get('month')}`
 }
 
-const amountLine = ({ amount, needed, challenge }: CardView) => amountText(amount, goalLine(needed, challenge.workout))
+/** '30 minutes, 4 workouts, 3 rest days'. A narrow line breaks after a comma, not inside “4 workouts”. */
+const amountLine = ({ amount, needed, challenge }: CardView) =>
+  amountText(amount, goalLine(needed, challenge.workout)).split(', ').map((part, i, all) => (
+    <Fragment key={i}>
+      {i > 0 && ' '}
+      <span>{i < all.length - 1 ? `${part},` : part}</span>
+    </Fragment>
+  ))
 
 interface CardProps {
   card: CardView

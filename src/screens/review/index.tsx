@@ -75,12 +75,16 @@ const joinEmpty = (weeks: ReviewWeek[]) =>
     return all
   }, [])
 
+/** '4 workouts' or '1 active day' */
+const activeWords = ({ card }: ReviewItem, { needed }: ReviewWeek) =>
+  `${needed} ${card.challenge.workout ? (needed === 1 ? 'workout' : 'workouts') : `active ${plural(needed)}`}`
+
 /** 'All 7 days done.' or '4 workouts and 3 rest days.' */
-function fullWords({ card }: ReviewItem, { needed }: ReviewWeek) {
-  const free = 7 - needed
+function fullWords(item: ReviewItem, week: ReviewWeek) {
+  const free = 7 - week.needed
   if (!free) return 'All 7 days done.'
-  const [active, off] = card.challenge.workout ? [needed === 1 ? 'workout' : 'workouts', free === 1 ? 'rest day' : 'rest days'] : [`active ${plural(needed)}`, `${plural(free)} off`]
-  return `${needed} ${active} and ${free} ${off}.`
+  const off = item.card.challenge.workout ? (free === 1 ? 'rest day' : 'rest days') : `${plural(free)} off`
+  return `${activeWords(item, week)} and ${free} ${off}.`
 }
 
 /** One line about a single week. */
@@ -95,6 +99,7 @@ function headOf(item: ReviewItem, week: ReviewWeek) {
     case 'paused':
       return 'Paused. Nothing counts against you.'
     case 'short':
+      if (week.count >= week.needed) return `${activeWords(item, week)} done. The other days are open.`
       return `${week.count} of ${week.needed} ${plural(week.needed)} done.`
   }
 }
@@ -127,7 +132,6 @@ function RestQuestion({ item, days, last, onPick, onLeave }: {
   const one = days.length === 1
   const off = restWord(card).toLowerCase()
   const offs = workout ? 'rest days' : 'days off'
-  const { needed } = latestOf(item)
   const fill = async () => {
     setBusy(true)
     for (const { date } of days) {
@@ -145,7 +149,7 @@ function RestQuestion({ item, days, last, onPick, onLeave }: {
         <Card card={card} compact />
       </div>
       <p>
-        {`${needed} ${workout ? (needed === 1 ? 'workout' : 'workouts') : `active ${plural(needed)}`} done. `}
+        {`${activeWords(item, latestOf(item))} done. `}
         {`${listed(days.map((d) => weekday(d.date)))} ${one ? 'is' : 'are'} open.`}
       </p>
       <Notice
@@ -393,6 +397,8 @@ function CardStep({ item, goesOn, coming, today, badges, left, last, onAnswer }:
   const answer = (a: Answer) => onAnswer({ ...a, ...(item.askHabit && a.next !== 'finish' && { habitScore }) })
   const change = () => setChanging(true)
   const several = item.weeks.length > 1
+  // The note about the card that makes room takes its place from this card, so that the button stays on the first screen.
+  const dense = goesOn?.what === 'makesRoom' && !goesOn.toldBefore
   // A steady card with a free slot: the guide gives the room to the two questions, not to the card.
   const steady = !several && item.decide && !item.askHabit && !item.smokeFree && !changing
     && goesOn?.what === 'offer' && item.goodWeeksAfter >= 4 && ['full', 'covered'].includes(latestOf(item).result)
@@ -407,7 +413,7 @@ function CardStep({ item, goesOn, coming, today, badges, left, last, onAnswer }:
       ) : several ? (
         <p>{`${inWords(item.weeks.length)} weeks to look back on, for ${card.challenge.title}.`}</p>
       ) : (
-        <div className={latestOf(item).result === 'full' ? 'td-tight rv-turn' : 'td-tight'}>
+        <div className={`td-tight${dense ? ' td-dense' : ''}${latestOf(item).result === 'full' ? ' rv-turn' : ''}`}>
           <Card card={card} compact />
         </div>
       )}

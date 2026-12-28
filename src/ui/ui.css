@@ -171,6 +171,7 @@ button:disabled {
   font-size: 1.0625rem;
   line-height: 1.3;
 }
+.ui-card-goal > span { display: inline-block; }
 .ui-card-goal {
   font-size: var(--text-small);
   font-weight: 700;
@@ -293,7 +294,7 @@ button.ui-strip-info {
 }
 .ui-strip-name {
   display: block;
-  flex: 1 1 9rem;
+  flex: 1 1 7rem;
   min-width: 0;
 }
 .ui-strip-name .ui-card-title,
@@ -790,6 +791,8 @@ button.ui-strip-info {
   min-width: 0;
   hyphens: auto;
 }
+/* A long title breaks, so that “Close” stays beside it. */
+.ui-bar h2 { flex: 1 1 0; }
 .ui-body {
   flex: 1;
   display: flex;

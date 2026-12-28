@@ -106,7 +106,7 @@ describe('weekly review', () => {
     on(8)
     await look()
     await press('Choose day by day')
-    await sees('5 of 5 days done.')
+    await sees('5 active days done. The other days are open.')
     await inside().findByRole('button', { name: 'Saturday' })
   })
 

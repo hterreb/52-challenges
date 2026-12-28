@@ -3,10 +3,6 @@
   gap: var(--space-3);
   align-items: center;
 }
-.rv-result > div {
-  display: grid;
-  gap: var(--space-3);
-}
 .rv-result p {
   margin: 0;
 }
