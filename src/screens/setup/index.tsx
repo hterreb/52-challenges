@@ -70,6 +70,16 @@ export function SetupFlow() {
     }
   }
 
+  // The installed app starts empty, so it offers the file on its first screen (D42).
+  const installed = install.state === 'installed'
+  const backup = (
+    <section className="ui-stackv" aria-labelledby="su-backup">
+      <h2 id="su-backup">Used the app before?</h2>
+      <p>Load your backup file and carry on where you were.</p>
+      <LoadBackup />
+    </section>
+  )
+
   const screen = (title: string, children: ReactNode) => (
     <Screen key={title} title={title}>
       {children}
@@ -82,6 +92,7 @@ export function SetupFlow() {
         'Are you 18 or over?',
         <>
           <p>Each week you get one small challenge. Some are about alcohol, smoking or fasting, so this app is for adults only.</p>
+          {installed && backup}
           <div className="ui-grow" />
           <div className="ui-stackv">
             <Button onClick={() => setStep('topics')}>Yes, I’m 18 or over</Button>
@@ -127,11 +138,7 @@ export function SetupFlow() {
           <Button variant="quiet" onClick={() => setStep('age')}>
             Back
           </Button>
-          <section className="ui-stackv" aria-labelledby="su-backup">
-            <h2 id="su-backup">Used the app before?</h2>
-            <p>Load your backup file and carry on where you were.</p>
-            <LoadBackup />
-          </section>
+          {!installed && backup}
         </>,
       )
   }

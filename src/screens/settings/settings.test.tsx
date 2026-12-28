@@ -93,12 +93,12 @@ it('erasing leaves nothing behind: stored records, screen memory, push, badge an
 
 it('says next to saving that anyone with the file can read it', async () => {
   await openSettings()
-  screen.getByText('Anyone who has a backup file can read it.')
+  screen.getByText('Anyone who has the file can read it, journal entries too.')
 })
 
 it.each([
-  [true, /^Your phone protects your data/],
-  [false, /^Your phone doesn’t protect your data/],
+  [true, /^This phone protects the app’s data/],
+  [false, /^This phone may clear the app’s data/],
 ])('says whether the phone protects the data (%s)', async (persisted, sentence) => {
   const persist = vi.fn(async () => false)
   Object.defineProperty(navigator, 'storage', { configurable: true, value: { persisted: async () => persisted, persist } })
@@ -114,7 +114,7 @@ it('asks for protection in the installed app', async () => {
   Object.defineProperty(navigator, 'storage', { configurable: true, value: { persisted: async () => false, persist } })
   Object.assign(navigator, { standalone: true })
   await openSettings()
-  await screen.findByText(/^Your phone protects your data/)
+  await screen.findByText(/^This phone protects the app’s data/)
   expect(persist).toHaveBeenCalled()
   delete (navigator as { storage?: unknown }).storage
   delete (navigator as { standalone?: unknown }).standalone

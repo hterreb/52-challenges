@@ -63,7 +63,9 @@ export function CardsScreen() {
       <p className="ui-sr" role="status">
         {words ? `${found.length} ${found.length === 1 ? 'card' : 'cards'} found` : ''}
       </p>
-      {found.length === 0 && <p>No card matches. Try another word, or write your own.</p>}
+      {found.length === 0 && (
+        <p>{words ? 'No card matches. Try another word, or write your own.' : 'Every card is hidden. Bring some back below.'}</p>
+      )}
       {own.length > 0 && (
         <section className="ui-stackv" aria-labelledby="cd-own">
           <h2 id="cd-own">Your own cards</h2>

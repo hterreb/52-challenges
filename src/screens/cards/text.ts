@@ -5,13 +5,19 @@ import { dispatch } from '../../store'
 export const SUITS: Suit[] = ['body', 'without', 'mind', 'people']
 
 /** The words for the detail a card asks for (D40). */
-export const DETAIL_LABELS: Record<DetailKind, string> = { limit: 'Your limit', time: 'Your time', prayer: 'Which prayer' }
+export const DETAIL_LABELS: Record<DetailKind, string> = { limit: 'Your limit', time: 'Your bedtime', prayer: 'Which prayer' }
 
 /** The kind of detail any amount of this challenge asks for. */
 export const detailKind = ({ standard, light }: Challenge) => standard.asks ?? light.asks
 
-export const amountText = ({ text, activeDays }: Amount) =>
-  `${text}, ${activeDays === 7 ? 'every day' : `${activeDays} ${activeDays === 1 ? 'day' : 'days'} a week`}`
+const COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six']
+
+/** The amount and its days. “Two this week” and “Four evenings” say the days themselves. */
+export function amountText({ text, activeDays }: Amount) {
+  if (activeDays === 7) return `${text}, every day`
+  if (text.includes('this week') || text.toLowerCase().startsWith(`${COUNT_WORDS[activeDays]} `)) return text
+  return `${text}, ${activeDays} ${activeDays === 1 ? 'day' : 'days'} a week`
+}
 
 /** Why a card cannot be taken, hidden or deleted now. */
 export function refusalText(reason: Refusal): string {
