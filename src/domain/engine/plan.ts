@@ -86,7 +86,7 @@ export function openPlan(m: Model, at = 0) {
     const order = (c: Challenge) => hash(`${settings.planSeed}:${week}:${c.id}`)
     const [best] = pool
       .filter((c) => rank(c) <= most)
-      .sort((a, b) => crowd(a) - crowd(b) || rank(a) - rank(b) || order(a) - order(b))
+      .sort((a, b) => +near.includes(a.id) - +near.includes(b.id) || crowd(a) - crowd(b) || rank(a) - rank(b) || order(a) - order(b))
     return best && savedSetup(best.id)
   }
 

@@ -95,7 +95,7 @@ After a pause, safety checks are asked again before the card continues **[D32]**
 - One challenge at a time until the first is steady. Each new one must become steady before the next is added.
 - Three active challenges at most. Kept ones don’t count towards the three.
 - If you keep a card going, it overwrites the next week’s planned card. The app tells you and saves that card for later. **[D25]**
-- When a slot is open, the review asks if next week’s card should join. Without an answer it is saved for later. **[D26]**
+- When a slot is open, the review asks if next week’s card should join. Without an answer it makes room, as described below. **[D26]**
 - At a perfect pace, new challenges start in weeks 1, 5, 9 and 13, and the first one is kept after week 10. So three is also the most you would ever carry.
 - If the answer to the “without having to remember” question is below 3, the challenge can’t be kept yet, and the app asks again after two more good weeks. **[D6]**
 - The corner number on a card is the good week you are working on, from 1 to 10. It turns to K once the challenge is kept. **[D5]**

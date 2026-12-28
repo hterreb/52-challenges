@@ -65,6 +65,14 @@ describe('planning the year (D23, D24)', () => {
     expect(Math.max(...times) - Math.min(...times)).toBeLessThanOrEqual(1)
   })
 
+  it('keeps the same card out of the next three weeks, even with every topic hidden', () => {
+    const topics: Challenge['topics'] = ['alcohol', 'smoking', 'fasting', 'food', 'workouts', 'prayer', 'money', 'phones', 'social']
+    for (let seed = 1; seed <= 20; seed++) {
+      const ids = setUp(seed, topics).coming.map((c) => c.challenge.id)
+      expect(ids.filter((id, i) => ids.slice(i + 1, i + 4).includes(id)), `seed ${seed}`).toEqual([])
+    }
+  })
+
   it('keeps the suits even over any four weeks, as far as the cards allow', () => {
     for (const seed of [1, 2, 3]) {
       const suits = suitsOf(setUp(seed).coming)
