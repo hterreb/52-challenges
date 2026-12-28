@@ -59,6 +59,8 @@ describe('screenOwn', () => {
     'Fast for a day',
     'Fast from 6pm to 10am',
     'No eating from 20:00 until 12:00',
+    'Fast from 8 pm to 12 noon',
+    'Fast from 12 midnight to 4 pm',
   ])('cannot save the long fast “%s”', (name) => {
     expect(own(name)).toEqual({ safety: 'fasting', refusal: 'fastTooLong' })
   })
@@ -67,6 +69,10 @@ describe('screenOwn', () => {
     expect(own('My evenings', '16 hours', 'Fasting')).toMatchObject({ refusal: 'fastTooLong' })
     expect(own('My fast', 'From 7 pm to 7 am', '14 hours')).toMatchObject({ refusal: 'fastTooLong' })
     expect(own('Evenings', 'Water only', 'One beer')).toEqual({ safety: 'alcohol' })
+  })
+
+  it.each(['Morning fast', 'Evening fast', 'Night fast', 'Weekend fast'])('takes “%s” for a fast', (name) => {
+    expect(own(name)).toEqual({ safety: 'fasting' })
   })
 
   it('allows a fast of 12 hours', () => {
