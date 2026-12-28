@@ -18,6 +18,7 @@ export function preview(challenge: Challenge, amount: Amount, cue?: Cue): CardVi
     doneToday: false,
     canCheckIn: false,
     canRest: false,
+    restProposed: false,
     canUndo: false,
     canSwap: false,
     canSwapForBoon: false,

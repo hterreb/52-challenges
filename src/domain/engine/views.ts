@@ -82,6 +82,9 @@ const dayWords = (pips: Pip[], workout: boolean, opensAt?: LocalTime) => {
   return pips.map((pip, i) => `${DAY_NAMES[i]} ${words[pip]}`).join(', ')
 }
 
+/** When the app proposes a rest, 0 for Monday: every other day between workouts, or the weekend (D60). Any other day is fine too. */
+const restDays = (workout: boolean, needed: number) => (workout ? (needed === 4 ? [1, 3, 5] : []) : needed === 5 ? [5, 6] : [])
+
 /** A card in one week, the current one unless told otherwise. */
 export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.thisWeek): CardView {
   const row = m.rowOn(run.id, weekId)
@@ -134,6 +137,7 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
     todayCheckIn,
     canCheckIn,
     canRest: toFill && restLeft > 0,
+    restProposed: toFill && restLeft > 0 && restDays(challenge.workout, needed).includes(todayIndex),
     canUndo: todayOpen && todayCheckIn !== undefined,
     canSwap: m.canSwap(run),
     canSwapForBoon: m.balance > 0 && m.canSwapForBoon(run),

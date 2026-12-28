@@ -279,6 +279,23 @@ describe('rest days (D50)', () => {
     sim.ok(REST(alcohol, 1))
   })
 
+  it('proposes the weekend for five active days, and every other day between workouts (D60)', () => {
+    const proposed = (id: string, more: object = {}) => {
+      const sim = new Sim()
+      const run = sim.take(id, more)
+      return [1, 2, 3, 4, 5, 6, 7].filter((n) => sim.day(n).card(run).restProposed)
+    }
+    expect(proposed('make')).toEqual([6, 7])
+    expect(proposed('gym')).toEqual([2, 4, 6])
+    expect(proposed('walk')).toEqual([])
+    expect(proposed('alcohol', { level: 'light' })).toEqual([])
+    // Not once the days off are used up.
+    const sim = new Sim()
+    const make = sim.take('make')
+    sim.rest(make, 1, 2)
+    expect(sim.day(6).card(make).restProposed).toBe(false)
+  })
+
   it('stores no number, text or name with a rest day', () => {
     const { sim, run } = setUp()
     sim.ok({ ...REST(run, 1), value: 3, text: 'x', person: 'Sam' })

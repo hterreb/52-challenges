@@ -479,6 +479,8 @@ export interface CardView {
   /** Today can be a rest day, at any time of the day. */
   canRest: boolean
   /** Today's check-in can be taken back. */
+  /** The app proposes to rest today (D60). */
+  restProposed: boolean
   canUndo: boolean
   /** Its first week, and nothing is checked in yet: `swapWeek` brings another card (D23). */
   canSwap: boolean
