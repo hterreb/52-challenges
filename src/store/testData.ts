@@ -30,7 +30,7 @@ export const fullState = (): AppState => ({
   saved: [{ id: 'own:1', updatedAt: 5, ...setup }],
   runs: [{
     id: 'r1', updatedAt: 5, ...setup,
-    startedOn: '2027-01-04', state: 'finished', endedOn: '2027-01-11', askHabitAt: 10,
+    startedOn: '2027-01-04', state: 'finished', endedOn: '2027-01-11', askHabitAt: 10, asksFirst: true,
   }],
   weeks: [{ id: '2027-01-04', updatedAt: 5, reviewedOn: '2027-01-11' }],
   runWeeks: [{ id: '2027-01-04:r1', updatedAt: 5, weekId: '2027-01-04', runId: 'r1', amount, level: 'own', switchedToLight: false, result: 'covered' }],

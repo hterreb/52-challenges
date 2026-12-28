@@ -15,8 +15,8 @@ import { Rows } from './rows'
 import { longDate, Refused, shortDate, Step } from './text'
 import { usePlan, type Plan } from './usePlan'
 
-export const putLine = (title: string, week: number, needsCheck: boolean) =>
-  `${title} is in week ${week}.${needsCheck ? ' There’s a short safety check before its Monday.' : ''}`
+export const putLine = (title: string, week: number, needsCheck: boolean, started = false) =>
+  `${title} is in week ${week}.${needsCheck ? ` There’s a short safety check before ${started ? 'your first check-in' : 'its Monday'}.` : ''}`
 
 type View = { name: 'week' } | { name: 'move' } | { name: 'library' } | { name: 'own' } | { name: 'amount'; id: string; cue?: CueDraft }
 
@@ -68,7 +68,7 @@ export function WeekSheet({ week }: { week: LocalDate }) {
             initialCue={view.cue}
             onBack={back}
             onDone={(needsCheck) => {
-              toast(putLine(picked.title, no, needsCheck))
+              toast(putLine(picked.title, no, needsCheck, week === plan.thisMonday))
               back()
             }}
           />
@@ -85,7 +85,7 @@ function Overview({ plan, week, planned, onView }: { plan: Plan; week: LocalDate
   const [hidden, setHidden] = useState<Hidden>()
   const [problem, setProblem] = useState<Refusal | 'notSaved'>()
   const [busy, setBusy] = useState(false)
-  // A card in its first week runs already, and can still be swapped (D23).
+  // A card in its first week runs already. Until its first check-in, another card can take its place (D23).
   const running = !planned && week === plan.thisMonday ? plan.today.cards.find((c) => c.canSwap) : undefined
   const canChange = planned ? planned.canChange : week > plan.thisMonday
   const card: CardView | undefined = planned ? preview(planned.challenge, planned.amount, planned.cue) : running
@@ -162,7 +162,7 @@ function Overview({ plan, week, planned, onView }: { plan: Plan; week: LocalDate
             Swap for another card
           </Button>
         )}
-        {canChange && (
+        {(canChange || planned || running) && (
           <Button variant="outline" onClick={() => onView({ name: 'library' })}>
             Choose a card
           </Button>

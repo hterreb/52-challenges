@@ -116,9 +116,11 @@ function Questions({ ask, advice, onAdvice, onDone }: {
           : `${plannedFor(ask, today)}${kind === challenge.safety ? '' : `. ${safetyChecks[kind].title}`}`,
         note: !startsOn
           ? 'Much can change during a pause, so we ask again. Your answer isn’t saved.'
-          : waits
-            ? 'Without an answer by Monday, another card takes the week and this one waits for later.'
-            : undefined,
+          : !waits
+            ? undefined
+            : today && startsOn <= today.date
+              ? 'Your first check-in waits for the answer.'
+              : 'Without an answer by Monday, another card takes the week and this one waits for later.',
         onLater: () => onDone(),
       }}
       onSome={() => {

@@ -17,7 +17,7 @@ async function pause(page: Page, kind: 'Holiday' | 'Health', from: string, backO
   await expect(sheet).toHaveCount(0)
 }
 
-test('a holiday over a week boundary: one boon, and a week that reached its goal still counts', async ({ page }) => {
+test('a holiday over a week boundary: one boon, and a week that reached its goal counts, without a boon (D28, D48)', async ({ page }) => {
   await startWith(page, 'Eat with someone')
   await playDays(page, 1, [1, 2, 3])
   await visit(page, at(1, 4, '08:00'))
@@ -31,9 +31,8 @@ test('a holiday over a week boundary: one boon, and a week that reached its goal
   await openReview(page)
   const said = (await answerReview(page)).join('\n')
   // Three active days were the goal, and the paused days count as days off.
-  // The goal is reached, so it is a good week and not a paused one (D28). Whether it also earns a boon is open.
-  expect(said).toContain('3 active days and 4 days off.')
-  expect(said).not.toContain('Paused. Nothing counts against you.')
+  expect(said).toContain('3 active days and 4 days off. It counts. A week with a paused day earns no boon.')
+  await boons(page, 0)
   await expect(page.getByRole('button', { name: 'Done for today' })).toBeVisible()
 })
 

@@ -36,6 +36,8 @@ export function refusalSentence(reason: Refusal): string {
       return 'This card is running. Finish it first.'
     case 'weekStarted':
       return 'That week has started, so its card stays.'
+    case 'oneFoodCard':
+      return 'Only one food card runs at a time.'
     case 'noOtherCard':
       return 'That’s the only one left for now.'
     case 'fastAndWorkout':

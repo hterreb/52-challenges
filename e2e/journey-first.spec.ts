@@ -43,12 +43,23 @@ test('a plan left to chance: 52 cards, and no card twice while others are left',
   for (const risky of ['No alcohol', 'Overnight fast', 'Smoke-free and vape-free']) expect(titles).not.toContain(risky)
 })
 
-test('set up on a Monday, the card that runs already can be swapped, not chosen (D23)', async ({ page }) => {
+test('set up on a Monday, the card that runs already can be swapped or chosen until its first check-in (D23)', async ({ page }) => {
   await setUp(page)
   await page.getByRole('button', { name: /Week 1 · / }).click()
   const week = page.getByRole('dialog', { name: 'Week 1', exact: true })
   await expect(week.getByRole('button', { name: 'Swap for another card' })).toBeVisible()
-  await expect(week.getByRole('button', { name: 'Choose a card' })).toHaveCount(0)
+  await expect(week.getByRole('button', { name: 'Move to another week' })).toHaveCount(0)
+  await chooseInWeek(page, 1, 'Go for a walk')
+  await week.getByRole('button', { name: 'Done', exact: true }).click()
+  expect((await planTitles(page))[0]).toBe('Go for a walk')
+  await usePlan(page)
+  await expect(page.getByRole('img', { name: /^Week 1\. Go for a walk\b/ })).toBeVisible()
+  await tap(page, 'Done for today')
+  await expect(page.getByText('Done. 1 of')).toBeVisible()
+
+  await tab(page, 'Year')
+  await expect(page.getByRole('region', { name: /^Week 1:/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Change this week' })).toHaveCount(0)
 })
 
 test('a plan chosen week by week keeps every choice', async ({ page }) => {
