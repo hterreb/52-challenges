@@ -20,7 +20,7 @@ screen <- view model        <- engine.todayView(state, now) ...   <- state   <- 
 
 - The engine is pure. It never reads the clock, storage or the network. `now` is always passed in.
 - Only `src/store/` touches Dexie. Only `src/net/` calls `fetch`.
-- Screens hold no rules. If a screen needs to know something, the engine puts it in a view model.
+- Screens hold no rules. If a screen needs to know something, the engine puts it in a view model. One exception is left: `browsable()` in `src/screens/cards/` decides which cards can be browsed (D17).
 - Records are never edited in place by a screen. Every record has `updatedAt`, and a delete is a tombstone, so sync can merge record by record (the later `updatedAt` wins).
 - The boon balance is always the sum of the ledger. Ledger IDs are built from what caused them, so a merge cannot count a boon twice.
 
@@ -58,4 +58,4 @@ screen <- view model        <- engine.todayView(state, now) ...   <- state   <- 
 
 ## Hosting
 
-A push to `main` deploys to Cloudflare after all tests have passed (D57, see `deploy.md`). Push keys are Worker secrets and are never committed.
+One Cloudflare Worker at `52.chaser.page` with the D1 database `52-challenges`; `wrangler.jsonc` holds their real names and IDs, which are not secret. A push to `main` deploys after all checks have passed (D57, see `deploy.md`). Push keys are Worker secrets and are never committed.

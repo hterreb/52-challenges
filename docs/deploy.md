@@ -5,9 +5,18 @@
 
 ## Automatic deploy
 
-The `deploy` job in `.github/workflows/ci.yml` runs for a push to `main`, after the jobs `check` and `e2e` have passed. It runs `npm run deploy`: build, apply the new D1 migrations, deploy. Then it checks that `https://52.chaser.page/api/health` answers 200. Do not run `npm run deploy` or `wrangler deploy` by hand.
+`.github/workflows/ci.yml` deploys a push to `main` after the jobs `check`, `e2e` and `security` have passed. Do not run `wrangler deploy` by hand.
 
-A failed run leaves the old version online, except when only the last check fails. If migrations were applied and the deploy then failed, the old Worker runs with the new tables. So a migration must work with the Worker before it.
+1. The job `build` builds the app and removes all source maps. It can read the Sentry values, not the Cloudflare token. It hands the folder `dist` to the next job as an artifact, kept for one day.
+2. The job `deploy` stops with a message if a Cloudflare secret is missing. Nothing changes online.
+3. It installs the packages without their install scripts and fetches the artifact. It does not build.
+4. If the commit is no longer the newest on `main`, it skips the rest and says so. The run is green. This covers a late run and “Re-run”.
+5. It applies the new D1 migrations, then deploys the build.
+6. It checks that `https://52.chaser.page/api/health` answers 200. The answer holds no version, so this does not prove which version is online.
+
+Only one deploy runs at a time. The others wait.
+
+A failed run leaves the old version online, except when only the last check fails. If migrations were applied and the deploy then failed, the old Worker runs with the new tables. So a migration must work with the Worker before it. If the newest commit fails its checks, nothing is deployed until a later commit passes. After more than a day, use “Re-run all jobs”, because the artifact is gone.
 
 The GitHub environment `production` holds these values. Limit the environment to the branch `main`.
 
@@ -15,8 +24,8 @@ The GitHub environment `production` holds these values. Limit the environment to
 | --- | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | Secret | A custom token, see below |
 | `CLOUDFLARE_ACCOUNT_ID` | Secret | The ID of the Cloudflare account |
-| `SENTRY_AUTH_TOKEN` | Secret | A Sentry organisation token, for the source maps. Without it the deploy still works |
-| `VITE_SENTRY_DSN` | Variable | The same value as `SENTRY_DSN` in `wrangler.jsonc`. It is not secret |
+| `SENTRY_AUTH_TOKEN` | Secret | A Sentry organisation token, for the source maps. Optional |
+| `VITE_SENTRY_DSN` | Variable | The same value as `SENTRY_DSN` in `wrangler.jsonc`. It is not secret. Optional |
 
 The Cloudflare token needs these permissions and no more. Do not use the template “Edit Cloudflare Workers”, which gives more.
 
@@ -69,7 +78,7 @@ Sync is off: `SYNC_ENABLED` is `"false"` in `wrangler.jsonc`. Do not set it to `
 
 | Data | Content | Deleted |
 | --- | --- | --- |
-| Reminders | Push address, times, time zone, next send time, hash of the secret | When the person turns reminders off, or the push service says the address is gone (404 or 410) |
+| Reminders | Push address, times, time zone, “quiet until” date, next send time, time of the last contact with the app, hash of the secret | When the person turns reminders off, when the push service says the address is gone (404 or 410), or after 14 months without contact |
 | Sync | Sync ID, hash of the token, encrypted blob, version, time of last use | When the person deletes it, or after 12 months without a read or a write |
 | Usage counts | One number for each day (UTC) and counter | Not deleted. It holds no personal data |
 | Error reports (kept by Sentry, not by our server) | Kind of error, place in the code, app version, browser, and for the server the method and API area. No message, ID, card, text, name or IP address | By Sentry after its retention time |
