@@ -126,7 +126,7 @@ test.describe('iPhone in Safari', () => {
 
   test('installing is offered, and carrying on in Safari works', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1, name: 'Add it to your Home Screen?' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Add it to your phone?' })).toBeVisible()
     await check(page)
     await page.getByRole('button', { name: 'Carry on in Safari' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Are you 18 or over?' })).toBeVisible()

@@ -82,9 +82,9 @@ it('says so when set-up cannot be saved', async () => {
 it('offers iPhone Safari to install, says the data is not shared, and remembers “carry on”', async () => {
   agent(SAFARI)
   const first = render(<App />)
-  await title('Add it to your Home Screen?')
-  expect(screen.getByText(/works fully in Safari/)).toBeTruthy()
-  expect(screen.getByText(/starts empty, because it doesn’t share data with Safari/)).toBeTruthy()
+  await title('Add it to your phone?')
+  expect(screen.getByText(/works fully here in Safari/)).toBeTruthy()
+  expect(screen.getByText(/starts empty, because the two don’t share data/)).toBeTruthy()
   expect(screen.getByText('Tap Share')).toBeTruthy()
   await tap('Carry on in Safari')
   await title('Are you 18 or over?')
@@ -97,7 +97,7 @@ it('offers iPhone Safari to install, says the data is not shared, and remembers 
 it('tells other iPhone browsers to open the page in Safari', async () => {
   agent(CHROME)
   render(<App />)
-  await title('Add it to your Home Screen?')
+  await title('Add it to your phone?')
   expect(screen.getByText(/open this page in Safari/)).toBeTruthy()
 })
 
