@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Challenge } from '../../domain/types'
+import { engine } from '../../domain/engine'
 import { NavProvider, useNav } from '../../nav'
 import { App } from '../../App'
 import { library } from '../../domain/library'
@@ -314,14 +315,21 @@ describe('safety checks for a planned card (D24)', () => {
     await askFromToday()
     const before = location.href
     await tap('Yes, or I’m not sure')
-    await heading('Talk to a doctor first', 3)
+    await heading('Talk to a doctor first', 2)
     expect(screen.getByRole('link', { name: 'Call 999' }).getAttribute('href')).toBe('tel:999')
     expect(screen.getByText('Drinkline')).toBeTruthy()
     await waitFor(async () => expect((await loadState()).settings.hiddenChallenges).toEqual(['lib:alcohol']))
-    expect((await planned()).challengeId).not.toBe('lib:alcohol')
+    const instead = (await planned()).challengeId
+    expect(instead).not.toBe('lib:alcohol')
     expect(JSON.stringify(await loadState())).not.toMatch(/answer|symptom|not sure/i)
     expect(location.href).toBe(before)
     expect(log).not.toHaveBeenCalled()
+    // The week shows which card came instead, and lets the person choose another one.
+    await tap('Choose another card')
+    await heading('Week 1', 2)
+    const { title } = engine.allChallenges(await loadState()).find((c) => c.id === instead)!
+    expect(within(screen.getByRole('dialog')).getByRole('img', { name: new RegExp(title) })).toBeTruthy()
+    screen.getByRole('button', { name: 'Choose a card' })
   })
 
   it('uses general advice and no number for other countries', async () => {
@@ -337,7 +345,7 @@ describe('safety checks for a planned card (D24)', () => {
     await plan('lib:work-out')
     await askFromToday()
     await tap('Yes, or I’m not sure')
-    await heading('Speak to a doctor first', 3)
+    await heading('Speak to a doctor first', 2)
     await tap('Take this card')
     await isPlanned({ challengeId: 'lib:work-out', cleared: true })
     expect((await loadState()).settings.hiddenChallenges).toEqual([])

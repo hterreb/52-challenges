@@ -137,10 +137,7 @@ function Overview({ plan, week, planned, onView }: { plan: Plan; week: LocalDate
         </Notice>
       )}
       {card ? (
-        <>
-          <Card card={card} compact />
-          <p>{card.amount.text}</p>
-        </>
+        <Card card={card} compact />
       ) : (
         <p>{canChange ? 'No card in this week yet.' : 'This week has started, so its card stays.'}</p>
       )}

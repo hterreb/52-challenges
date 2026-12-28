@@ -1,6 +1,6 @@
 /** View models: everything a screen needs to know, worked out from the model. */
 import type {
-  BoonsView, CardView, Challenge, DayAction, LocalDate, LocalTime, Pip, PlannedCard, ReviewItem, ReviewView, ReviewWeek, Run,
+  Amount, BoonsView, CardView, Challenge, DayAction, LocalDate, LocalTime, Pip, PlannedCard, ReviewItem, ReviewView, ReviewWeek, Run,
   RunWeek, TodayView, YearCell, YearDetail, YearView,
 } from '../types'
 import { addDays, daysBetween, weekDays } from './dates'
@@ -49,6 +49,24 @@ export function goalLine(needed: number, workout: boolean) {
   if (!free) return 'Every day'
   if (workout) return `${needed} ${needed === 1 ? 'workout' : 'workouts'}, ${free} ${free === 1 ? 'rest day' : 'rest days'}`
   return `${needed} active ${needed === 1 ? 'day' : 'days'}, ${free} ${free === 1 ? 'day' : 'days'} off`
+}
+
+const COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six']
+
+/**
+ * An amount and its days: '20 minutes, every day'. A card passes its goal line, a list says '4 days a week'.
+ * 'Once a day', 'Two this week' and 'Four evenings' say the days themselves, and the title says 'None'.
+ */
+export function amountText({ text, activeDays }: Amount, goal?: string) {
+  const daily = activeDays === WEEK_DAYS
+  const days = goal ?? (daily ? 'Every day' : `${activeDays} ${activeDays === 1 ? 'day' : 'days'} a week`)
+  if (text === 'None') return days
+  const saysDays = daily
+    ? /^every |\b(a|all|each) day\b/i.test(text)
+    : text.includes('this week') || text.toLowerCase().startsWith(`${COUNT_WORDS[activeDays]} `)
+  if (!saysDays) return `${text}, ${days[0]!.toLowerCase()}${days.slice(1)}`
+  const off = goal?.split(', ')[1]
+  return off ? `${text}, ${off}` : text
 }
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -142,6 +160,7 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
 const waitingCard = (m: Model, { week, challenge, level, cue, detail, amount }: PlannedCard): CardView => ({
   ...cardView(m, {
     id: runIdOf(week, challenge.id), challengeId: challenge.id, level, cue, detail, startedOn: week, state: 'active', askHabitAt: 0, updatedAt: 0,
+    ...(level === 'own' && { ownAmount: amount }),
   }, challenge),
   amount,
 })

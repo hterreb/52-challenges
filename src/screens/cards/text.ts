@@ -1,6 +1,8 @@
 /** Words that the Cards and Settings screens share. */
-import type { Amount, Challenge, Command, DetailKind, Refusal, Suit } from '../../domain/types'
+import type { Challenge, Command, DetailKind, Refusal, Suit } from '../../domain/types'
 import { dispatch } from '../../store'
+
+export { amountText } from '../../domain/engine/views'
 
 export const SUITS: Suit[] = ['body', 'without', 'mind', 'people']
 
@@ -9,15 +11,6 @@ export const DETAIL_LABELS: Record<DetailKind, string> = { limit: 'Your limit', 
 
 /** The kind of detail any amount of this challenge asks for. */
 export const detailKind = ({ standard, light }: Challenge) => standard.asks ?? light.asks
-
-const COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six']
-
-/** The amount and its days. “Two this week” and “Four evenings” say the days themselves. */
-export function amountText({ text, activeDays }: Amount) {
-  if (activeDays === 7) return `${text}, every day`
-  if (text.includes('this week') || text.toLowerCase().startsWith(`${COUNT_WORDS[activeDays]} `)) return text
-  return `${text}, ${activeDays} ${activeDays === 1 ? 'day' : 'days'} a week`
-}
 
 /** Why a card cannot be taken, hidden or deleted now. */
 export function refusalText(reason: Refusal): string {

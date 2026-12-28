@@ -262,7 +262,7 @@ describe('card details (D40)', () => {
 })
 
 describe('gratitude journal (D40)', () => {
-  it('needs one day a week after its first good week, without a question', () => {
+  it('needs one day a week from its second week on, without a question', () => {
     const sim = new Sim()
     const id = sim.take('thanks')
     expect(sim.card(id).needed).toBe(7)
@@ -278,12 +278,34 @@ describe('gratitude journal (D40)', () => {
     expect(sim.view().review!.items[0].weeks).toMatchObject([{ result: 'full', needed: 1 }])
   })
 
-  it('stays at seven after a week that was not good', () => {
+  it.each([['short', [1, 2, 3]], ['empty', []]] as const)('does so after a first week that was %s too', (result, days) => {
     const sim = new Sim()
     const id = sim.take('thanks')
-    sim.check(id, 1, 2, 3)
-    sim.day(8).review()
-    expect(sim.card(id).needed).toBe(7)
+    expect(sim.card(id)).toMatchObject({ needed: 7, nextAmount: { activeDays: 1 } })
+    sim.check(id, ...days)
+    sim.day(8)
+    expect(sim.card(id).needed).toBe(1)
+    sim.review()
+    expect(sim.result(id, 1)).toBe(result)
+    expect(sim.card(id).needed).toBe(1)
+  })
+
+  it('does so when it is taken again, but not when it was swapped away before it ran', () => {
+    const sim = new Sim()
+    const first = sim.take('thanks')
+    sim.check(first, 1)
+    sim.ok({ type: 'stopRun', runId: first })
+    sim.day(8)
+    expect(sim.card(sim.take('thanks')).needed).toBe(1)
+
+    const other = new Sim()
+    other.day(5, '08:00')
+    const never = other.take('thanks')
+    other.ok({ type: 'planCard', week: day(8), challengeId: 'lib:walk' })
+    other.day(8)
+    expect(other.card(never)).toBeUndefined()
+    other.day(15)
+    expect(other.card(other.take('thanks')).needed).toBe(7)
   })
 })
 

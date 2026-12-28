@@ -2,6 +2,7 @@
 import { useCallback, type ReactNode } from 'react'
 import { generalAdvice, supportFor, type SupportKind } from '../../domain/safety'
 import type { LocalDate, Refusal } from '../../domain/types'
+import { addDays } from '../../domain/engine/dates'
 
 function dateParts(date: LocalDate, options: Intl.DateTimeFormatOptions) {
   const [y, m, d] = date.split('-').map(Number)
@@ -13,6 +14,12 @@ function dateParts(date: LocalDate, options: Intl.DateTimeFormatOptions) {
 export function shortDate(date: LocalDate): string {
   const get = dateParts(date, { day: 'numeric', month: 'long' })
   return `${get('day')} ${get('month')}`
+}
+
+/** A week as '5–11 April' or '29 March – 4 April'. `last` is the Monday of the last week, if there are several. */
+export function weekRange(monday: LocalDate, last = monday): string {
+  const to = addDays(last, 6)
+  return monday.slice(0, 7) === to.slice(0, 7) ? `${Number(monday.slice(8))}–${shortDate(to)}` : `${shortDate(monday)} – ${shortDate(to)}`
 }
 
 /** 'Thursday 28 December' */

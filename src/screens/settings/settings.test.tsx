@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
@@ -145,6 +145,27 @@ it('a tap on a reminder shows Today, even from another tab with a sheet open', a
   worker.dispatchEvent(new MessageEvent('message', { data: { type: 'OPEN_TODAY' } }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(screen.getByRole('button', { name: 'Today' }).getAttribute('aria-current')).toBeTruthy()
+  delete (navigator as { serviceWorker?: unknown }).serviceWorker
+})
+
+it('a tap on a reminder closes no sheet that holds typed text', async () => {
+  const worker = Object.assign(new EventTarget(), { getRegistration: async () => undefined })
+  Object.assign(navigator, { serviceWorker: worker })
+  render(<App />)
+  await click('Cards')
+  await click(/Write your own/)
+  const field = await screen.findByLabelText<HTMLInputElement>('What will you do, or go without?')
+  const tapped = () => act(async () => {
+    worker.dispatchEvent(new MessageEvent('message', { data: { type: 'OPEN_TODAY' } }))
+    await new Promise((done) => setTimeout(done, 50))
+  })
+  await userEvent.type(field, 'Sketch')
+  await tapped()
+  expect(field.isConnected).toBe(true)
+  expect(field.value).toBe('Sketch')
+  await userEvent.clear(field)
+  await tapped()
+  expect(screen.queryByRole('dialog')).toBeNull()
   delete (navigator as { serviceWorker?: unknown }).serviceWorker
 })
 

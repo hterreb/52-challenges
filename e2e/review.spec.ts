@@ -92,7 +92,7 @@ test('a full week is reviewed while the next one runs', async ({ page }) => {
   await checkPage(page, 'review-amount')
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Keep going' }).click()
-  await expect(page.getByRole('status')).toHaveText('Week closed.')
+  await expect(page.getByRole('status')).toHaveText('Full week. You earned a boon.')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Monday')
   await expect(page.getByText('Last week is ready')).toBeHidden()

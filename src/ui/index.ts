@@ -31,7 +31,7 @@
  * Layout and messages
  *   Screen       { title; right?; children }           renders <main> with the h1
  *   BottomBar    { current: Tab; onSelect(tab) }       Tab = 'today' | 'cards' | 'year'
- *   Sheet        { title; onClose(); children }        full-screen dialog, open while mounted
+ *   Sheet        { title; right?; onClose(); children } full-screen dialog, open while mounted
  *   Notice       { title; children?; actions?: Button[] }
  *   Badge        { children }                          a chip that is not tappable
  *   Toast        { message?: string; onDone() }        keep it mounted; it calls onDone after 4 s
@@ -45,4 +45,4 @@ import './ui.css'
 export { Card, CardStrip, Stack, WeekPips } from './Card'
 export { BoonBalance, BoonRow, BoonSeal, GoodWeekTrack, SuitIcon, SUIT_NAMES, WeekChip, YearGrid } from './marks'
 export { Button, ChipGroup, ChoiceGroup, ChoiceRow, Field, NumberStepper, ScalePicker, TextArea, ToggleRow, CheckRow } from './controls'
-export { Badge, BottomBar, Notice, Screen, Sheet, Toast, type Tab } from './layout'
+export { Badge, BottomBar, Notice, Screen, Sheet, sheetHoldsText, Toast, type Tab } from './layout'

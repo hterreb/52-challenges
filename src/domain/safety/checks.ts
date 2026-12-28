@@ -73,7 +73,7 @@ export const safetyChecks: Record<SafetyKind, SafetyCheck> = {
     limits: [
       'Patches, gum and other stop-smoking medicines are fine. Your week still counts.',
       'The goal is 28 smoke-free days in a row, so a boon can’t cover a day.',
-      'A pause is fine. Paused days are left out of the count.',
+      'A pause is fine. Paused weeks don’t break the row.',
     ],
     support: 'smoking',
     sources: [{ label: 'NHS: Stoptober', url: 'https://www.nhs.uk/smokefree/stoptober' }],

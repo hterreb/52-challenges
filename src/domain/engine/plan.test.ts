@@ -106,6 +106,12 @@ describe('planning the year (D23, D24)', () => {
     expect(running(sunday.on(week(2)))).toEqual([first.challenge.id])
   })
 
+  it('names an own amount in the label of a card that waits', () => {
+    const sunday = new Sim({ random: true, today: day(7) })
+    plan(sunday, 2, 'walk', { level: 'own', ownAmount: { text: '45 minutes' } })
+    expect(sunday.view().cards[0]).toMatchObject({ amount: { text: '45 minutes' }, label: expect.stringContaining('45 minutes') })
+  })
+
   it('says so when no card is left', () => {
     const sim = new Sim()
     expect(sim.view()).toMatchObject({ mode: 'choose', next: { what: 'nothing' }, cards: [] })

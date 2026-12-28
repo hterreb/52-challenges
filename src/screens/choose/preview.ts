@@ -1,3 +1,4 @@
+import { amountText } from '../../domain/engine/views'
 import type { Amount, CardView, Challenge, Cue } from '../../domain/types'
 
 /** A card that has not started, drawn like a real one. */
@@ -29,6 +30,6 @@ export function preview(challenge: Challenge, amount: Amount, cue?: Cue): CardVi
     lightCostsBoon: false,
     waitsForSafety: false,
     journal: [],
-    label: `${challenge.title}. ${amount.activeDays} ${amount.activeDays === 1 ? 'day' : 'days'} a week.`,
+    label: `${challenge.title}. ${amountText(amount)}.`,
   }
 }
