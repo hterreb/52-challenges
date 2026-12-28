@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
+import { library } from '../../domain/library'
 import { dispatch, eraseEverything, loadState } from '../../store'
 import { setClock } from '../../test/clock'
 import { setUpOnSunday, startCard } from '../../test/plan'
@@ -54,6 +55,12 @@ it('hides a card and brings it back', async () => {
   await click('Unhide Go for a walk')
   await screen.findByRole('button', { name: /Go for a walk.*Light/ })
   expect((await loadState()).settings.hiddenChallenges).toEqual([])
+})
+
+it('says so when every card is hidden', async () => {
+  for (const { id } of library) await dispatch({ type: 'hideChallenge', challengeId: id })
+  await openCards()
+  await screen.findByText('Every card is hidden. Bring some back below.')
 })
 
 it('plans a card into a chosen week, and says why where the engine does not allow it', async () => {

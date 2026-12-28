@@ -179,6 +179,8 @@ it('shows what a file holds before anything is replaced', async () => {
   await load(text)
   const notice = await screen.findByRole('region', { name: 'Replace what’s on this phone?' })
   expect(notice.textContent).toContain('1 person')
+  // What the file holds none of, from a later release, is not named (D43).
+  expect(notice.textContent).not.toContain('outing')
   expect((await loadState()).people).toHaveLength(2)
 
   await click('Replace with this backup')
