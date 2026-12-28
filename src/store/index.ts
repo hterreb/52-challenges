@@ -1,6 +1,6 @@
-import Dexie, { liveQuery } from 'dexie'
+import Dexie, { liveQuery, type Subscription } from 'dexie'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { engine } from '../domain/engine'
 import type { AppState, BoonsView, Command, DeviceSettings, ReduceResult, TodayView, YearView } from '../domain/types'
 import * as backup from './backup'
@@ -72,12 +72,6 @@ export function observeCommands(next: CommandObserver | undefined) {
   observer = next
 }
 
-/** Calls back with all stored data, tombstones included, now and after every change. */
-export function watchStored(onData: (state: AppState) => void): () => void {
-  const watch = liveQuery(store.loadStored).subscribe({ next: onData, error: noteProblem })
-  return () => watch.unsubscribe()
-}
-
 /** Load, reduce and write in one transaction, so that two taps or two tabs cannot spend the same boon. */
 export async function dispatch(command: Command): Promise<ReduceResult> {
   let before: AppState | undefined
@@ -145,16 +139,50 @@ export async function eraseEverything(): Promise<void> {
 
 /* ---------- Reading ---------- */
 
-/** `undefined` while loading, and if storage cannot be read. */
-function useStored<T>(read: () => Promise<T>): T | undefined {
-  return useLiveQuery(async () => {
-    try {
-      return await read()
-    } catch (error) {
-      noteProblem(error)
-      return undefined
-    }
-  }, [])
+/** `undefined` if storage cannot be read. */
+async function reading<T>(read: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await read()
+  } catch (error) {
+    noteProblem(error)
+    return undefined
+  }
+}
+
+/**
+ * The one live query over all tables. Every reader shares it, because after a full year each read takes a third of the
+ * time a check-in may take. It follows writes from this tab, from another one and from sync.
+ */
+let query: Subscription | undefined
+/** Everything that is stored, tombstones included, and the state that screens see. Missing until it is read. */
+let latest: { stored: AppState; state: AppState } | undefined
+const readers = new Set<() => void>()
+
+function follow(reader: () => void): () => void {
+  readers.add(reader)
+  query ??= liveQuery(() =>
+    reading(async () => {
+      const stored = await store.loadStored()
+      return { stored, state: store.currentState(stored) }
+    }),
+  ).subscribe((next) => {
+    latest = next
+    readers.forEach((each) => each())
+  })
+  return () => {
+    readers.delete(reader)
+    if (readers.size) return
+    query?.unsubscribe()
+    query = latest = undefined
+  }
+}
+
+/** Calls back with all stored data, tombstones included, now and after every change. */
+export function watchStored(onData: (state: AppState) => void): () => void {
+  const tell = () => latest && onData(latest.stored)
+  const stop = follow(tell)
+  tell()
+  return stop
 }
 
 /** Calls `onTick` now, on every full minute (so also at midnight) and when the app comes back to the front. */
@@ -185,28 +213,29 @@ export function useNow(): Date {
   return at
 }
 
+/** `undefined` while loading, and if storage cannot be read. */
 export function useAppState(): AppState | undefined {
-  return useStored(store.loadState)
+  return useSyncExternalStore(follow, () => latest?.state)
 }
 
 export function useDevice(): DeviceSettings | undefined {
-  return useStored(store.loadDevice)
+  return useLiveQuery(() => reading(store.loadDevice), [])
 }
 
 export function useToday(): TodayView | undefined {
   const state = useAppState()
   const at = useNow()
-  return state && engine.todayView(state, at)
+  return useMemo(() => state && engine.todayView(state, at), [state, at])
 }
 
 export function useYear(year?: number): YearView | undefined {
   const state = useAppState()
   const at = useNow()
-  return state && engine.yearView(state, at, year)
+  return useMemo(() => state && engine.yearView(state, at, year), [state, at, year])
 }
 
 export function useBoons(): BoonsView | undefined {
   const state = useAppState()
   const at = useNow()
-  return state && engine.boonsView(state, at)
+  return useMemo(() => state && engine.boonsView(state, at), [state, at])
 }

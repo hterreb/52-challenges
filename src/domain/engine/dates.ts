@@ -4,13 +4,23 @@ import type { Instant, LocalDate, LocalTime } from '../types'
 const DAY = 86_400_000
 const pad = (n: number) => String(n).padStart(2, '0')
 
-const dayNumber = (date: LocalDate) =>
-  Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / DAY
+/** The rules ask for the same few hundred days thousands of times, so each is worked out only once. */
+function once<K, V>(work: (key: K) => V): (key: K) => V {
+  const known = new Map<K, V>()
+  return (key) => {
+    if (!known.has(key)) known.set(key, work(key))
+    return known.get(key)!
+  }
+}
 
-const fromDayNumber = (day: number): LocalDate => {
+const dayNumber = once(
+  (date: LocalDate) => Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / DAY,
+)
+
+const fromDayNumber = once((day: number): LocalDate => {
   const d = new Date(day * DAY)
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
-}
+})
 
 export const addDays = (date: LocalDate, days: number) => fromDayNumber(dayNumber(date) + days)
 export const daysBetween = (from: LocalDate, to: LocalDate) => dayNumber(to) - dayNumber(from)

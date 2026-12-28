@@ -108,6 +108,15 @@ test('one tap checks in, and the card has its details behind it', async ({ page 
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
+test('a check-in in one tab shows in another one', async ({ page, context }) => {
+  await open(page, ['lib:walk'], at(1))
+  const other = await context.newPage()
+  await other.goto(`/?now=${at(1)}`)
+  await expect(other.getByRole('button', { name: 'Done for today' })).toBeVisible()
+  await page.getByRole('button', { name: 'Done for today' }).click()
+  await expect(other.getByText('Done for today. See you tomorrow.')).toBeVisible()
+})
+
 test('the day after a miss offers a way on without blocking today', async ({ page }) => {
   await open(page, ['lib:walk'], at(2, '09:00'))
   await expect(page.getByText('Yesterday is open')).toBeVisible()

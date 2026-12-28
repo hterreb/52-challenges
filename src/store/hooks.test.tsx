@@ -1,6 +1,10 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
+import Dexie, { type Table } from 'dexie'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dispatch, eraseEverything, useBoons, useDevice, useNow, useStorageProblem, useToday, useYear, saveDevice } from '.'
+import {
+  applySync, dispatch, eraseEverything, exportForSync, saveDevice, useAppState, useBoons, useDevice, useNow, useStorageProblem, useToday,
+  useYear, watchStored,
+} from '.'
 import { db } from './db'
 
 vi.mock('../domain/engine', async () => ({ engine: (await import('./testData')).fakeEngine }))
@@ -27,6 +31,33 @@ describe('hooks', () => {
     await waitFor(() => expect(result.current.today?.mode).toBe('choose'))
     expect(result.current.boons?.balance).toBe(1)
     await waitFor(() => expect(result.current.device?.theme).toBe('dark'))
+  })
+
+  it('share one read of the data, however many there are', async () => {
+    const seen = vi.fn()
+    const stop = watchStored(seen)
+    const { result } = renderHook(() => ({ today: useToday(), again: useToday(), year: useYear(), boons: useBoons(), state: useAppState() }))
+    await waitFor(() => expect(result.current.today?.mode).toBe('setup'))
+    const read = vi.spyOn(db.Table.prototype, 'toArray')
+    await act(setUp)
+    await waitFor(() => expect(result.current.again?.mode).toBe('choose'))
+    expect(seen).toHaveBeenLastCalledWith(expect.objectContaining({ settings: expect.objectContaining({ adult: true }) }))
+    // Once for the command and once for everyone who reads.
+    expect(read.mock.contexts.filter((table) => (table as Table).name === 'checkIns')).toHaveLength(2)
+    stop()
+  })
+
+  it('show what another tab and a sync write', async () => {
+    await setUp()
+    const { result } = renderHook(() => ({ state: useAppState(), today: useToday() }))
+    await waitFor(() => expect(result.current.today?.mode).toBe('choose'))
+    const otherTab = await new Dexie('fifty-two').open()
+    await act(() => otherTab.table('people').put({ id: 'p1', updatedAt: 1, name: 'Ana', kind: 'friend' }))
+    await waitFor(() => expect(result.current.state?.people).toHaveLength(1))
+    otherTab.close()
+    const stored = await exportForSync()
+    await act(() => applySync({ ...stored, people: [{ id: 'p2', updatedAt: 2, name: 'Ben', kind: 'friend' }] }))
+    await waitFor(() => expect(result.current.state?.people.map((p) => p.name).sort()).toEqual(['Ana', 'Ben']))
   })
 
   it('tick on the minute, at midnight and when the app comes back', () => {
