@@ -2,7 +2,7 @@
 
 > summary: Rules that were settled after the first draft of the spec, with the reason for each.
 > They win over `product-requirements.md` and `design-guide.html` where those are unclear.
-> IDs (D1 to D54) are stable. Code comments and tests refer to them.
+> IDs (D1 to D55) are stable. Code comments and tests refer to them.
 > D22 to D50 come from the spec audit on 28 December 2026. Where they differ from D1 to D21, they win.
 > Replaced: D1 and D2 in full, the 28-day count in D7 (see D31), and the noon limit in D10 (see D47). All others still apply.
 
@@ -61,7 +61,8 @@
 | D51 | The logo is Corner card: a tilted white card with 52 and the four suits. Below 48 pixels it shows only the number. The look is Fresh deck: ink (`#1D2147`) and a pattern of the four suits. It is used for the icon, the splash screen, the website, store pictures and print. The app itself keeps its green table. | It says cards and 52 straight away, and it needs no new colour. |
 | D52 | A review can be answered late, when the next week already runs. If a card has no check-in yet in the running week, the answer applies to this week: a finished card leaves at once, a new amount counts from this Monday. If it has a check-in, this week goes on unchanged and the answer applies from next Monday. A day counts as missed only if it is still empty when the review is answered. | No check-in is ever thrown away. |
 | D53 | The version that was online on 28 December 2026, before the Monday weeks, was a preview. The first version with the new rules clears the data of the preview on the phone and starts with set-up. It does not load backup files of the preview, and says so. | The way data is stored changed. Old data could break the app. |
-| D54 | A card that the person chose and that had to make room waits in “saved for later”. As soon as no other card runs on, it takes the first week that was filled at random, and the random card of that week goes. The app says once that the card is waiting, not every week. A random card that had to make room stays in “saved for later” until the person takes it or the next year is planned. So does a chosen card whose safety check was not answered: the app does not ask again every week. | A card the person chose comes back in the same year, without a notice every week. |
+| D54 | A card that the person chose and that had to make room moves to the next week that was filled at random. The random card of that week goes. If a card that is kept going takes that week too, the chosen card moves on in the same way. If no random week is left, it goes to “saved for later”. A random card that had to make room goes to “saved for later”. | A card the person chose comes back in the same year. |
+| D55 | When a chosen card moves to a later week (D54), the app says so only the first time. After that, the Year view shows its new week. If the safety check of a planned card has had no answer for two weeks, the card goes to “saved for later” and the app stops asking. If the person plans it again, the check is asked again (D24). | The same message every week helps nobody. |
 
 ## Open, and only a person can close them
 
