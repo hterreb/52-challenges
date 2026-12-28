@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mergeStates } from '../../store/merge'
 import { parseState } from '../../store/validate'
 import type { Command } from '../types'
@@ -20,6 +20,8 @@ const paused = (id: string) => {
 }
 
 const copy = (sim: Sim) => Object.assign(new Sim(false), { state: structuredClone(sim.state), now: sim.now })
+
+afterEach(() => void vi.useRealTimers())
 
 describe('the safety check after a pause (D32)', () => {
   it('is asked once the pause is over, however short, and not before', () => {
@@ -142,6 +144,8 @@ describe('the safety check after a pause (D32)', () => {
 
   it('still asks after a restore from a backup, unless it was answered', () => {
     const { sim, run } = paused('fast')
+    // The check of a file takes no time stamp from the future.
+    vi.useFakeTimers({ toFake: ['Date'], now: sim.now })
     const restore = () => Object.assign(copy(sim), { state: parseState(JSON.parse(JSON.stringify(sim.state)))! })
     expect(asked(restore())).toEqual([run])
     sim.ok(answer(run))

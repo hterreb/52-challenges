@@ -2,7 +2,8 @@ import type {
   Amount, AppState, Badge, BadgeKind, BoonEntry, CheckIn, Clearance, Cue, KeptCheck, Outing, OwnAmount, OwnChallenge, Pause, Person,
   PlanWeek, Run, RunWeek, SavedCard, Settings, Synced, TableName, Topic, Week,
 } from '../domain/types'
-import { mondayOf } from '../domain/engine/dates'
+import { isDate, mondayOf } from '../domain/engine/dates'
+import { now } from './clock'
 import { TABLES } from './db'
 
 /*
@@ -73,21 +74,20 @@ const bool: Check<boolean> = (value) => {
 }
 
 const date: Check<string> = (value) => {
-  const day = text(10, /^\d{4}-\d{2}-\d{2}$/)(value)
-  const parsed = new Date(`${day}T00:00:00Z`)
-  ensure(!Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(day), 'date')
-  return day
+  ensure(isDate(value), 'date')
+  return value
 }
 
-/** A week is named after its Monday. The limit keeps a damaged date from filling thousands of years with weeks. */
+/** A week is named after its Monday. */
 const monday: Check<string> = (value) => {
   const day = date(value)
-  ensure(day >= '1970' && mondayOf(day) === day, 'Monday')
+  ensure(mondayOf(day) === day, 'Monday')
   return day
 }
 
 const time = text(5, /^([01]\d|2[0-3]):[0-5]\d$/)
-const instant = integer(0, 8.64e15)
+/** One day ahead at most, for a phone with another clock. The next change must still get a later time. */
+const instant: Check<number> = (value) => integer(0, now().getTime() + 86_400_000)(value)
 const id = text(500, /^[^\u0000-\u001f]+$/)
 const short = text(10_000)
 const long = text(1_000_000)

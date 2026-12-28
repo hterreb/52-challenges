@@ -37,8 +37,12 @@ export const weekDays = (monday: LocalDate) => {
   return Array.from({ length: 7 }, (_, i) => fromDayNumber(first + i))
 }
 
+/**
+ * A date the app takes, from the person, a file or another phone: 2026, the year of its first version, to 2100. Others
+ * are a slip of the finger or made up, and the rules go through every week and pause, so a date far away can freeze them.
+ */
 export const isDate = (value: unknown): value is LocalDate =>
-  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && fromDayNumber(dayNumber(value)) === value
+  typeof value === 'string' && /^(202[6-9]|20[3-9]\d|2100)-\d{2}-\d{2}$/.test(value) && fromDayNumber(dayNumber(value)) === value
 
 export const isTime = (value: unknown): value is LocalTime =>
   typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)

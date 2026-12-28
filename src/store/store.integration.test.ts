@@ -138,7 +138,10 @@ describe('backup', () => {
     ['a check-in of a missing run', (d) => Object.assign(d.checkIns[0], { runId: 'no', id: 'no:2027-01-04' })],
     ['a week that does not start on a Monday', (d) => (d.weeks[0].id = '2027-01-05')],
     ['a run that does not start on a Monday', (d) => (d.runs[0].startedOn = '2027-01-05')],
-    ['a run from a thousand years ago', (d) => (d.runs[0].startedOn = '1027-01-01')],
+    ['a run from before the app', (d) => (d.runs[0].startedOn = '2025-12-29')],
+    ['a day after 2100', (d) => (d.pauses[0].backOn = '2101-01-01')],
+    ['a time stamp from the future', (d) => (d.runs[0].updatedAt = Date.now() + 90_000_000)],
+    ['the highest time stamp there is', (d) => (d.settings.updatedAt = 8.64e15)],
     ['a planned week that does not start on a Monday', (d) => (d.plan[0].id = '2027-01-12')],
     ['an unknown end of a planned week', (d) => (d.plan[0].outcome = 'kept')],
     ['a saved card filed under another one', (d) => (d.saved[0].id = 'lib:x')],
@@ -155,6 +158,15 @@ describe('backup', () => {
     const backup = await backupOf((json) => edit(json.data))
     expect(await restoreBackup(backup)).toEqual({ ok: false, reason: 'damaged' })
     expect(await loadStored()).toEqual(fullState())
+  })
+
+  it('takes the first and the last day of the app, and the clock of a phone that is a little ahead', async () => {
+    await seed()
+    const backup = await backupOf(({ data }) => {
+      Object.assign(data.pauses[0], { from: '2026-01-01', backOn: '2100-12-31' })
+      data.pauses[0].updatedAt = Date.now() + 80_000_000
+    })
+    expect(await restoreBackup(backup)).toEqual({ ok: true })
   })
 
   it.each([
