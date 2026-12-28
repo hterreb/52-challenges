@@ -2,7 +2,7 @@
 
 > summary: Rules that were settled after the first draft of the spec, with the reason for each.
 > They win over `product-requirements.md` and `design-guide.html` where those are unclear.
-> IDs (D1 to D55) are stable. Code comments and tests refer to them.
+> IDs (D1 to D57) are stable. Code comments and tests refer to them.
 > D22 to D50 come from the spec audit on 28 December 2026. Where they differ from D1 to D21, they win.
 > Replaced: D1 and D2 in full, the 28-day count in D7 (see D31), and the noon limit in D10 (see D47). All others still apply.
 
@@ -63,6 +63,8 @@
 | D53 | The version that was online on 28 December 2026, before the Monday weeks, was a preview. The first version with the new rules clears the data of the preview on the phone and starts with set-up. It does not load backup files of the preview, and says so. | The way data is stored changed. Old data could break the app. |
 | D54 | A card that the person chose and that had to make room moves to the next week that was filled at random. The random card of that week goes. If a card that is kept going takes that week too, the chosen card moves on in the same way. If no random week is left, it goes to “saved for later”. A random card that had to make room goes to “saved for later”. | A card the person chose comes back in the same year. |
 | D55 | When a chosen card moves to a later week (D54), the app says so only the first time. After that, the Year view shows its new week. If the safety check of a planned card has had no answer for two weeks, the card goes to “saved for later” and the app stops asking. If the person plans it again, the check is asked again (D24). | The same message every week helps nobody. |
+| D56 | Errors are reported to Sentry (EU region). The server always reports its own errors. The app reports errors only after the person turns on “Send error reports” in the settings; it is off by default, and the Sentry code is not loaded before that. Reports from the app go through our own server, so the phone never contacts Sentry. A report holds the kind of error, the place in the code, the app version and the browser. It never holds the error message, an address with an ID, a card, a text, a name or an IP address. | Errors have to be found, and nothing leaves the phone without consent. |
+| D57 | Every push to `main` goes online by itself, but only after all tests have passed. New database migrations are applied first. There is no other way to deploy. | What is online is always tested and always `main`. |
 
 ## Open, and only a person can close them
 
