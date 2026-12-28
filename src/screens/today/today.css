@@ -101,6 +101,10 @@
 .td-dense .ui-card {
   padding-block: var(--space-2);
 }
+.td-dense .ui-card-name,
+.td-dense .ui-card-body {
+  padding-top: var(--space-1);
+}
 /* The warning stands above the stack (D19), so it gives up a little room too. */
 .ui-body:has(.td-dense) > .ui-notice {
   padding-block: var(--space-2);
