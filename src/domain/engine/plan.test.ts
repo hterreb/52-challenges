@@ -82,6 +82,51 @@ describe('planning the year (D23, D24)', () => {
     }
   })
 
+  it('leaves a card that the person chose or moved out of the random weeks, and changes no week without a reason', () => {
+    for (const hidden of [[], ['food', 'money', 'phones']] as Challenge['topics'][]) {
+      for (let seed = 1; seed <= 30; seed++) {
+        const first = setUp(seed, hidden)
+        const { now } = first
+        let { state } = first
+        const weeks = first.coming.map((c) => c.week)
+        const pool = [...new Set(first.coming.map((c) => c.challenge.id))]
+        const cardsNow = () => real.yearView(state, now).coming.map((c) => c.challenge.id)
+        for (let step = 0; step < 4; step++) {
+          const name = `seed ${seed}, step ${step}, without ${hidden.join() || 'nothing'}`
+          const before = cardsNow()
+          // Fixed, but spread over all weeks and cards.
+          const [a, b] = [(seed * 7919 + step * 17) % weeks.length, (seed * 104729 + step * 31 + 1) % weeks.length]
+          const move = step % 2 === 1 && a !== b
+          const [mine, to] = move ? [before[a], b] : [pool[(seed * 31 + step * 13) % pool.length], a]
+          const result = real.reduce(
+            state,
+            move ? { type: 'exchangeWeeks', weeks: [weeks[a], weeks[b]] } : { type: 'planCard', week: weeks[a], challengeId: mine },
+            now,
+          )
+          if (!result.ok) throw new Error(result.reason)
+          state = real.apply(state, result.changes)
+
+          const cards = cardsNow()
+          const chosen = new Set(state.plan.filter((w) => !w.deleted && w.chosen).map((w) => w.id))
+          const isRandom = (n: number) => !chosen.has(weeks[n])
+          const isTwice = (list: string[], id: string) => list.indexOf(id) !== list.lastIndexOf(id)
+          expect([cards[to], isRandom(to)], name).toEqual([mine, false])
+          // While a card is left over, chance uses no card twice.
+          if (pool.some((id) => !cards.includes(id))) {
+            expect(cards.filter((id, n) => isRandom(n) && isTwice(cards, id)), name).toEqual([])
+          }
+          // Only a random card that is there twice may leave its week.
+          const expected = [...before]
+          expected[to] = mine
+          if (move) expected[a] = before[b]
+          for (const [n, id] of expected.entries()) {
+            if (cards[n] !== id) expect([isRandom(n), isTwice(expected, id)], name).toEqual([true, true])
+          }
+        }
+      }
+    }
+  })
+
   it('is the same for the same seed and another one for another', () => {
     const ids = (seed: number) => setUp(seed).coming.map((c) => c.challenge.id)
     expect(ids(1)).toEqual(ids(1))
