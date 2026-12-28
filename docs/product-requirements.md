@@ -18,7 +18,7 @@ The screens, colours and components are in the companion file, `design-guide.htm
 
 ## How it works
 
-1. **Plan your year.** Each of the 52 weeks gets one card. You choose the ones you want, and the app fills the rest at random. You can swap a card, move it, hide it for good, or write your own. **[D23]**
+1. **Plan your year.** Each week of the calendar year gets one card. You choose the ones you want, and the app recommends the rest. You can swap a card, move it, hide it for good, or write your own. **[D23, D63]**
 2. **Check in each day.** One tap fills in that day.
 3. **Finish the week.** A full week earns a boon, and the first one earns a badge.
 4. **Decide what’s next.** Keep the challenge going, make it harder or lighter, or finish it and get the next planned card.
@@ -33,7 +33,7 @@ Words used throughout:
 | Rest day, day off | A check-in for a day without the challenge. Workout cards have rest days, other cards have days off **[D50]** |
 | Card | How a challenge looks on screen for one week |
 | Suit | One of four areas: Body, Go without, Mind, People and plans |
-| Boon | A token that covers a missed day or pauses everything for a holiday |
+| Boon | A token that covers a missed day, swaps a card in the middle of a week, or pauses everything for a holiday |
 | Good week | A week with all seven days checked in or covered |
 | Stack | The challenges you are running at the same time |
 | Plan | The cards for the coming weeks, one for each week |
@@ -52,9 +52,9 @@ These are the numbers to build from. The reasons are in Part 3.
 - You can answer a review late, when the next week already runs. If a card has no check-in yet in that week, the answer applies to it: a finished card leaves at once and the week’s planned card starts, and a new amount counts from this Monday. If it has a check-in, the answer applies from the next Monday. **[D52]**
 - You can stop a challenge on any day. That week counts as short, and the next card starts on Monday. **[D29]**
 - Every challenge needs seven check-ins a week, one for each day. **[D50]**
-- Each challenge has a set number of active days: seven for most, four for workouts, as few as one for planning an outing. The other days are rest days or days off, and you check them in too. A workout week is four workouts and three rest days. **[D50]**
+- Each challenge has a task on all seven days. Workouts have four, with three rest days. The light version has five, with the weekend off, unless its text says otherwise. You check in rest days and days off too, and you can take them on any day. **[D50, D60]**
 - You can check in for today, and for every past day of a week until you answer its review. **[D47]**
-- “Go without” challenges can only be checked in from 6 pm, or a time you choose, because the day has to be mostly over.
+- “Go without” challenges can only be checked in from 8 pm, or a time you choose, because the day has to be mostly over. **[D58]**
 - Sleep, bedtime, fasting, phone in the bedroom and phone in the first hour count for the day you wake up, and can be checked in from the morning on. **[D38]**
 - “Not today” offers to go lighter, pause, or leave it. It saves nothing by itself. **[D36]**
 
@@ -72,10 +72,11 @@ Two kinds of week have no result: a week touched by a pause, unless the goal is 
 
 | Rule | Value |
 | --- | --- |
-| Starting balance | 1, given on day one |
+| Starting balance | 0 **[D62]** |
 | Earned | 1 for each full week of a challenge |
 | Most you can hold | 4 |
 | Cover a missed day | 1 boon, at most 2 per challenge per week, and never more than half of the active days (so 2 for 4 to 7 days, 1 for 2 or 3 days, 0 for 1 day) **[D3]** |
+| Swap a running card in the middle of a week | 1 boon, once a week. Days already checked in stay filled, and the week counts like a covered week **[D62]** |
 | Holiday pause | 1 boon for up to 7 days, at most 14 days at a time |
 | Health pause | Free, any length, no reason asked |
 | Expiry and sale | Boons never expire and are never sold |
@@ -104,8 +105,9 @@ After a pause, safety checks are asked again before the card continues **[D32]**
 
 ### The year
 
-- Your year is 52 calendar weeks from your first Monday. Every week has one place, including repeats and pauses, so extending never puts you “behind”. **[D22]**
-- The year is planned in set-up. Weeks you leave open get a random card. The Year view shows every coming card, and you can swap or move it before it starts. In its own week you can swap it until the first check-in. After week 52 the next year is planned the same way. **[D23, D49]**
+- The Year view shows a calendar year with 52 or 53 weeks, and how many are left. A switch shows next year, which you can plan at any time. Every week has one place, including repeats and pauses, so extending never puts you “behind”. **[D22, D63]**
+- The year is planned in set-up. Weeks you leave open get a recommended card, picked at random. The Year view shows every coming card: a filled icon if you chose it, an outline if it is recommended. You can swap or move it before it starts. In its own week you can swap it until the first check-in, and after that with a boon. **[D23, D62, D63]**
+- A past week shows its icon and how it ended: full, covered, light, short, paused or empty. **[D64]**
 - A random card never has a safety check, a hidden topic, or a food or fasting clash. The suits stay even, saved cards come first, and no card comes twice while others are left. **[D24]**
 - If you planned a card with a safety check yourself, the app asks the check before its Monday. **[D24]** Without an answer for two weeks, the card is saved for later and the app stops asking. **[D55]**
 - If a card you chose has to make room, it moves to the next week that was filled at random. If no such week is left, it is saved for later. The app says so only the first time. **[D54, D55]**
@@ -142,14 +144,15 @@ I found no app that joins weekly challenges, earned pauses and step-by-step stac
 | 4 | **Cue:** “I’ll do it after…” “Go without” cards have none, except those that count in the morning **[D39]** | The cue shows on the card and sets the reminder time. Without a cue, the reminder comes at the evening time |
 | 5 | **Daily check-in**, six types (below) | It takes one tap from opening the app, and works offline. A number, text, timer or name is optional **[D35]** |
 | 6 | **Weekly review** with badges | Every week with a check-in and no pause ends in one of the three results above, and offers a next step |
-| 7 | **Boons:** cover a day, holiday pause, health pause | The balance can’t go below 0 or above 4, and a pause never costs a good week |
+| 7 | **Boons:** cover a day, swap a card, holiday pause, health pause | The balance can’t go below 0 or above 4, and a pause never costs a good week |
 | 8 | **Stages and stack** | A fourth active challenge can’t be added |
 | 9 | **Your own challenges** | They earn boons, stages and a place in the year like any other card |
-| 10 | **Reminders:** at most one a day per challenge | Lock-screen text never names the challenge unless you turn that on. No reminder comes once the day is done or during a pause **[D41]** |
-| 11 | **Year view** | All 52 weeks show at a glance on a phone |
+| 10 | **Reminders:** at most one a day per challenge, and one more in the morning if a “Go without” day is still open **[D58]** | Lock-screen text never names the challenge unless you turn that on. No reminder comes once the day is done or during a pause **[D41]** |
+| 11 | **Year view** with an icon for each card **[D63, D64]** | All weeks of a calendar year show at a glance on a phone |
 | 12 | **Safety checks** (below) | A flagged challenge can’t start until its check is answered |
 | 13 | **Backup:** save and load a file, and “Erase everything” **[D45]** | A backup restores everything on a new phone. The app says that anyone who has the file can read it |
 | 14 | **Install and offline use** | The app opens and checks in with no connection |
+| 15 | **Tips** on cards: short guides, and links to apps and recipes **[D65]** | Nothing is loaded from another site before a tap. Partner links are marked “Ad” |
 
 Check-in types:
 
@@ -168,9 +171,9 @@ The first release does not show these, even where the code is already written. *
 
 | # | Feature | It works when |
 | --- | --- | --- |
-| 15 | **People list:** names you type in, with a suggestion for today | Tapping a name opens a call or a text |
-| 16 | **Outing planner:** what, when, with whom | It can be added to any calendar |
-| 17 | **Private sync** between devices, encrypted before it leaves the phone | Nobody running the service can read it |
+| 16 | **People list:** names you type in, with a suggestion for today | Tapping a name opens a call or a text |
+| 17 | **Outing planner:** what, when, with whom | It can be added to any calendar |
+| 18 | **Private sync** between devices, encrypted before it leaves the phone | Nobody running the service can read it |
 
 ### Later
 
@@ -202,12 +205,12 @@ Two more rules:
 
 ## Privacy
 
-Everything stays on the phone by default, with no account, ads or trackers.
+Everything stays on the phone by default, with no account and no trackers. Partner links are marked “Ad”, and the app does not count taps on them. **[D65]**
 
 | Data | Where it lives |
 | --- | --- |
 | Challenges, check-ins, journal entries, names of friends | On the phone, and in backup files you save |
-| Reminder times, push address, time zone and a “quiet until” date | On the reminder server, with no challenge name and no reason for the quiet date **[D41, D44]** |
+| Reminder times, push address, time zone and a “quiet until” date and time | On the reminder server, with no challenge name and no reason for the quiet time **[D41, D44, D58]** |
 | Usage counts | Sent only if you agree, with no names or text |
 | Error reports of the app | Sent to Sentry (EU region) only if you turn on “Send error reports”, off by default, through our own server **[D56]** |
 | Error reports of the server | Always sent to Sentry (EU region) **[D56]** |
@@ -256,17 +259,17 @@ There is no baseline yet, so set targets after the first test group. Track:
 
 | Decision | My suggestion |
 | --- | --- |
-| Give everyone one boon on day one? | Yes. The research behind boons gave people their skips upfront |
+| Give everyone one boon on day one? | Decided: no **[D62]**. The research behind boons gave people their skips upfront, so watch how many people finish week one |
 | Make health pauses free? | Yes. Nobody should push through illness to protect progress |
 | Adults only? | Yes for launch, because of the alcohol, smoking and fasting challenges |
-| How does it make money? | Open. Whatever you choose, don’t sell boons or put safety checks behind payment |
+| How does it make money? | Partner links on cards are the first step **[D65]**. Don’t sell boons or put safety checks behind payment |
 | Which countries first? | Open. It decides the helplines, languages and privacy rules |
 
 ---
 
 # Part 2. Challenge library
 
-There are 13 challenges in each suit. **Days** is how many active days a week the standard version has. The rest of the seven are rest days or days off **[D50]**. A light version has the same number unless its text names fewer. **[D9]** Spending, bedtime and prayer cards ask for your limit or time. **[D40]** **Check** marks the ones with a safety check, and **Food** marks the ones that can’t run together.
+There are 13 challenges in each suit. **Days** is how many active days a week the standard version has. The rest of the seven are rest days or days off **[D50]**. A light version has five, with the weekend off. Workouts and “Four …” have four, “One this week” for takeaway has six, and smoke-free has seven. **[D60]** Spending, bedtime and prayer cards ask for your limit or time. **[D40]** **Check** marks the ones with a safety check, and **Food** marks the ones that can’t run together.
 
 ## Body
 
@@ -314,10 +317,10 @@ There are 13 challenges in each suit. **Days** is how many active days a week th
 | Breathing break | 5 minutes | 1 minute | 7 | |
 | Journal | One page | Three lines | 7 | |
 | Read | 20 minutes | Five pages | 7 | |
-| One thing at a time | 30 minutes | 10 minutes | 5 | |
+| One thing at a time | 30 minutes | 10 minutes | 7 | |
 | Quiet time outside | 15 minutes, no headphones | 5 minutes | 7 | |
 | Learn something | 15 minutes | 5 minutes | 7 | |
-| Make something | 20 minutes | 10 minutes | 5 | |
+| Make something | 20 minutes | 10 minutes | 7 | |
 | Tidy | 10 minutes | One surface | 7 | |
 | Screen-free wind-down | 30 minutes before bed | 10 minutes | 7 | |
 | Name your mood | Two sentences | One word | 7 | |
@@ -328,17 +331,17 @@ There are 13 challenges in each suit. **Days** is how many active days a week th
 | --- | --- | --- | --- | --- |
 | One friend a day | A call or a proper chat | A text | 7 | |
 | One relative a day | A call or a proper chat | A text | 7 | |
-| Get back in touch | Someone you’ve lost touch with | One person this week | 3 | |
-| Eat with someone | One shared meal | One this week | 3 | |
+| Get back in touch | A message a day to someone you’ve lost touch with | Five days, weekend off | 7 | |
+| Eat with someone | One shared meal a day | A shared coffee or tea | 7 | |
 | Leave the house | 30 minutes | 10 minutes | 7 | |
 | Plan tomorrow tonight | Three things | One thing | 7 | |
-| Book an outing | Pick a date and invite someone | Pick a date | 1 | |
-| Go on an outing | Two this week | One this week | 2 | |
-| Invite someone | Three invitations | One invitation | 3 | |
+| Plan an outing | One small step a day | The first five steps | 7 | What, when, who, ask, book, the way there, confirm **[D61]** |
+| Share a memory | Send a photo or a story to someone | Five days, weekend off | 7 | **[D61]** |
+| Invite someone | One invitation a day | Five days, weekend off | 7 | |
 | Thank someone | Say it or call | Send a text | 7 | |
-| Do a favour | One a day | Two this week | 5 | |
+| Do a favour | One a day | Five days, weekend off | 7 | |
 | Phones away at the table | Every shared meal | One meal a day | 7 | |
-| Say hello to someone new | One person a day | Three this week | 7 | |
+| Say hello to someone new | One person a day | Five days, weekend off | 7 | |
 
 ---
 
