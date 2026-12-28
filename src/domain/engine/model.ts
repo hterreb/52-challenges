@@ -1,8 +1,8 @@
 /** Facts derived from the state at one moment. Both the reducer and the view models read from here. */
 import type {
-  Amount, AppState, BadgeKind, Challenge, LocalDate, Pause, Refusal, Run, RunWeek, Stage, Suit, Synced, Week, WeekResult,
+  Amount, AppState, BadgeKind, Challenge, LocalDate, Pause, Pip, Refusal, Run, RunWeek, Stage, Suit, Synced, WeekResult,
 } from '../types'
-import { addDays, daysBetween, later, localDate, localTime } from './dates'
+import { addDays, daysBetween, later, localDate, localTime, mondayOf, weekDays } from './dates'
 
 export const MAX_BOONS = 4
 export const MAX_ACTIVE = 3
@@ -11,30 +11,36 @@ export const WEEK_DAYS = 7
 
 export const live = <T extends Synced>(records: T[]) => records.filter((r) => !r.deleted)
 
+const isGood = (result?: WeekResult) => result === 'full' || result === 'covered'
+
+/** What fills a day (D50). */
+type Filled = Extract<Pip, 'done' | 'rest' | 'covered' | 'paused'>
+
 export interface Progress {
-  done: LocalDate[]
-  covered: LocalDate[]
-  /** Done and covered days, never above the days needed. */
-  count: number
-  needed: number
+  /** Monday to Sunday. Undefined: nothing fills the day yet. */
+  days: (Filled | undefined)[]
+  done: number
+  rest: number
+  covered: number
+  /** Days off still free, paused days counted as used. Below 0 the goal is out of reach. */
+  spare: number
 }
+
+/** The card is in the stack on this day, or waits for its first week. */
+export const inStack = (run: Run, date: LocalDate) => run.state === 'active' || (run.endedOn ?? '') > date
 
 /** Sync merges record by record and arrays arrive in any order, so everything read here is sorted or looked up. */
 export type Model = ReturnType<typeof read>
 
 export function read(state: AppState, library: Challenge[], now: Date) {
   const today = localDate(now)
+  const thisWeek = mondayOf(today)
   const settings = state.settings
   const own = live(state.own).sort((a, b) => a.id.localeCompare(b.id))
-  const weeks = live(state.weeks).sort(
-    (a, b) => a.startedOn.localeCompare(b.startedOn) || a.index - b.index || a.id.localeCompare(b.id),
-  )
   const checkIns = live(state.checkIns)
   const boons = live(state.boons)
   const pauses = live(state.pauses).sort((a, b) => a.from.localeCompare(b.from) || a.id.localeCompare(b.id))
-  // A merge can leave several weeks unreviewed. The one that started first stays open; the others count as closed.
-  const [open, ...strays] = weeks.filter((w) => !w.reviewedOn)
-  const nextIndex = Math.max(0, ...weeks.map((w) => w.index)) + 1
+  const closed = new Set(live(state.weeks).map((w) => w.id))
   const balance = boons.reduce((sum, b) => sum + b.amount, 0)
 
   const all: Challenge[] = [...library, ...own]
@@ -42,113 +48,201 @@ export function read(state: AppState, library: Challenge[], now: Date) {
   const challengeOf = (id: string): Challenge | undefined =>
     library.find((c) => c.id === id) ?? state.own.find((c) => c.id === id)
 
-  // Records that point at a challenge, run or week that is not there are ignored.
-  const runs = live(state.runs).filter((r) => challengeOf(r.challengeId))
-  const rows = live(state.runWeeks).filter(
-    (rw) => runs.some((r) => r.id === rw.runId) && weeks.some((w) => w.id === rw.weekId),
-  )
-
   const pauseOn = (date: LocalDate): Pause | undefined =>
     pauses.find((p) => p.from <= date && (p.backOn === undefined || date < p.backOn))
 
-  /** The unpaused days of a week, in order. Fewer than seven only while an open pause blocks the rest. */
-  const weekDays = (week: Week): LocalDate[] => {
-    const days: LocalDate[] = []
-    let date = week.startedOn
-    while (days.length < WEEK_DAYS) {
-      const pause = pauseOn(date)
-      if (!pause) {
-        days.push(date)
-        date = addDays(date, 1)
-      } else if (pause.backOn) date = pause.backOn
-      else break
+  /* ---------- The stack ---------- */
+
+  const byOldest = (a: Run, b: Run) => a.startedOn.localeCompare(b.startedOn) || a.id.localeCompare(b.id)
+  const byNewest = (a: Run, b: Run) => byOldest(b, a)
+
+  const keptChecks = live(state.keptChecks).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  const lastKeptCheck = (runId: string) => keptChecks.filter((k) => k.runId === runId).at(-1)
+
+  /** A fast and a workout never run together (D20). */
+  const clash = (challenge: Challenge, others: Run[]) => {
+    const isFast = (c: Challenge) => c.safety === 'fasting'
+    const isWorkout = (c: Challenge) => c.workout || c.safety === 'workout'
+    return others
+      .map((r) => challengeOf(r.challengeId)!)
+      .some((c) => (isFast(challenge) && isWorkout(c)) || (isWorkout(challenge) && isFast(c)))
+  }
+
+  /** Why a challenge cannot run beside these runs. */
+  const conflict = (challenge: Challenge, others: Run[]): Refusal | undefined => {
+    if (others.some((r) => r.challengeId === challenge.id)) return 'alreadyRunning'
+    if (others.length >= MAX_ACTIVE) return 'stackFull'
+    if (challenge.food && others.some((r) => challengeOf(r.challengeId)!.food)) return 'oneFoodAtATime'
+    return clash(challenge, others) ? 'fastAndWorkout' : undefined
+  }
+
+  /** The day a card leaves for good if two phones disagree: its last check-in, so that nothing filled in is lost. */
+  const lastUsed = (run: Run) =>
+    checkIns.filter((c) => c.runId === run.id).reduce((last, c) => later(last, c.date), run.startedOn)
+
+  const runs: Run[] = []
+  /** Two phones can each add a card. One that breaks a rule beside the older cards counts as stopped. */
+  const overruled: Run[] = []
+  // Records that point at a challenge, run or week that is not there are ignored.
+  for (const run of live(state.runs).filter((r) => challengeOf(r.challengeId)).sort(byOldest)) {
+    const others = runs.filter((r) => inStack(r, later(today, run.startedOn)))
+    if (inStack(run, today) && conflict(challengeOf(run.challengeId)!, others)) {
+      const last = lastUsed(run)
+      const stopped: Run = { ...run, state: 'finished', endedOn: last < today ? last : today }
+      overruled.push(stopped)
+      runs.push(stopped)
+    } else runs.push(run)
+  }
+  const runById = new Map(runs.map((r) => [r.id, r]))
+  const runOf = (row: RunWeek) => runById.get(row.runId)!
+  /** A card that ends next Monday is still active today (D52). */
+  const stateOf = (run: Run): Run['state'] => (inStack(run, today) ? 'active' : run.state)
+  /** Newest first. */
+  const stackOn = (date: LocalDate) => runs.filter((r) => inStack(r, date)).sort(byNewest)
+
+  /* ---------- Weeks ---------- */
+
+  const covers = boons.filter((b) => b.kind === 'cover')
+  const checkInOn = new Map(checkIns.map((c) => [`${c.runId}:${c.date}`, c]))
+  const coverOn = new Set(covers.map((b) => `${b.runId}:${b.date}`))
+  /** The weeks of each run with a check-in or a cover, up to now. */
+  const usedWeeks = new Map<string, Set<LocalDate>>()
+  for (const { runId, date } of [...checkIns, ...covers]) {
+    const weekId = mondayOf(date)
+    if (weekId <= thisWeek) usedWeeks.set(runId!, (usedWeeks.get(runId!) ?? new Set()).add(weekId))
+  }
+
+  const fillOf = (runId: string, date: LocalDate): Filled | undefined => {
+    const key = `${runId}:${date}`
+    const checkIn = checkInOn.get(key)
+    if (checkIn && !checkIn.rest) return 'done'
+    if (coverOn.has(key)) return 'covered'
+    if (checkIn) return 'rest'
+    return pauseOn(date) && 'paused'
+  }
+  const progress = (row: RunWeek): Progress => {
+    const days = weekDays(row.weekId).map((date) => fillOf(row.runId, date))
+    const count = (kind: Filled) => days.filter((d) => d === kind).length
+    const rest = count('rest')
+    return {
+      days, rest, done: count('done'), covered: count('covered'),
+      spare: WEEK_DAYS - row.amount.activeDays - rest - count('paused'),
     }
-    return days
   }
 
-  /** The first day a week after this one can start (D1). */
-  const dayAfter = (week: Week) => addDays(weekDays(week)[WEEK_DAYS - 1] ?? addDays(week.startedOn, 6), 1)
-
-  /** The day a new week would start if it were created now. */
-  const nextStart = () => {
-    const last = weeks.filter((w) => w.reviewedOn).at(-1)
-    return later(later(today, settings.startOn ?? today), last ? dayAfter(last) : today)
+  /** D50: all seven days filled, and enough of them active. */
+  const resultOf = (row: RunWeek): WeekResult => {
+    const { days, done, rest, covered } = progress(row)
+    const needed = row.amount.activeDays
+    if (days.every(Boolean) && done + covered >= needed) return done >= needed ? 'full' : 'covered'
+    if (weekDays(row.weekId).some(pauseOn)) return 'paused'
+    const { endedOn } = runOf(row)
+    const stopped = endedOn !== undefined && endedOn < addDays(row.weekId, WEEK_DAYS)
+    return stopped || done + rest > 0 ? 'short' : 'empty'
   }
 
-  /** A card taken on day 1 or earlier joins the open week. */
-  const joinsOpenWeek = () => open !== undefined && !weekDays(open).some((d) => d < today)
+  const recorded = new Map(live(state.runWeeks).map((rw) => [rw.id, rw]))
+  /**
+   * Every card in every week, oldest week first. A card carries on unchanged each Monday, so a missing record is worked
+   * out here. The week in which a card ended counts only if it was used or written down.
+   */
+  const worked = (run: Run): RunWeek[] => {
+    const { id: runId, level, endedOn } = run
+    const amount = amountFor(challengeOf(run.challengeId)!, run)
+    const weekIds = new Set(usedWeeks.get(runId))
+    for (let id = run.startedOn; id <= thisWeek && (!endedOn || addDays(id, WEEK_DAYS) <= endedOn); id = addDays(id, WEEK_DAYS)) {
+      weekIds.add(id)
+    }
+    return [...weekIds].map((weekId) => ({ id: `${weekId}:${runId}`, weekId, runId, level, amount, updatedAt: 0 }))
+  }
+  const rows: RunWeek[] = [
+    ...[...recorded.values()].filter((rw) => runById.has(rw.runId)),
+    ...runs.flatMap(worked).filter((rw) => !recorded.has(rw.id)),
+  ]
+    // A good week stays good. Anything else follows the check-ins, which another phone can bring in later.
+    .map((rw) => (closed.has(rw.weekId) && !isGood(rw.result) ? { ...rw, result: resultOf(rw) } : rw))
+    .sort((a, b) => a.weekId.localeCompare(b.weekId) || byNewest(runOf(a), runOf(b)))
 
-  /** The day a card taken now would start. */
-  const newCardStart = () => (!open ? nextStart() : joinsOpenWeek() ? open.startedOn : later(today, dayAfter(open)))
+  /** Rows that were only worked out so far. A command writes them before it changes what they are worked out from. */
+  const missingRows = (runId: string) => rows.filter((rw) => rw.runId === runId && !recorded.has(rw.id))
 
-  const progress = (runWeek: RunWeek): Progress => {
-    // The open week also counts days that another phone filed under a different week.
-    const days = runWeek.weekId === open?.id ? weekDays(open) : []
-    const mine = (r: { runId?: string; weekId?: string; date: LocalDate }) =>
-      r.runId === runWeek.runId && (r.weekId === runWeek.weekId || days.includes(r.date))
-    const done = checkIns.filter(mine).map((c) => c.date).sort()
-    const covered = boons
-      .filter((b) => b.kind === 'cover' && mine(b) && !done.includes(b.date))
-      .map((b) => b.date)
-    const needed = runWeek.amount.days
-    return { done, covered, needed, count: Math.min(needed, done.length + covered.length) }
+  const openRows = (runId: string) => rows.filter((rw) => rw.runId === runId && !closed.has(rw.weekId))
+
+  const rowById = new Map(rows.map((rw) => [rw.id, rw]))
+  /** The card's row in the week that holds this day. */
+  const rowOn = (runId: string, date: LocalDate) => rowById.get(`${mondayOf(date)}:${runId}`)
+
+  /** A day can be changed until the review of its week is answered (D47). */
+  const isOpen = (row: RunWeek, date: LocalDate) => {
+    const run = runOf(row)
+    return (
+      !closed.has(row.weekId) && !pauseOn(date) &&
+      (date === today ? inStack(run, today) : date < today && date <= (run.endedOn ?? today))
+    )
   }
 
-  const resultOf = (p: Progress): WeekResult =>
-    p.done.length >= p.needed ? 'full' : p.done.length + p.covered.length >= p.needed ? 'covered' : 'short'
-
-  /** A stray week has no review, so its result is worked out here. */
-  const runWeeks = rows.map((rw) =>
-    !rw.result && strays.some((w) => w.id === rw.weekId) ? { ...rw, result: resultOf(progress(rw)) } : rw,
-  )
-
-  const runWeeksOf = (week: Week) => runWeeks.filter((rw) => rw.weekId === week.id)
-
-  /** The open week's rows for cards that still run. */
-  const openRows = () =>
-    runWeeks.filter((rw) => rw.weekId === open?.id && runs.some((r) => r.id === rw.runId && r.state === 'active'))
-
-  /** Open once day 7 is over, or on day 7 when every running challenge has reached its goal (D1). */
-  const reviewDue = () => {
-    if (!open) return false
-    const last = weekDays(open)[WEEK_DAYS - 1]
-    if (!last || today < last) return false
-    return today > last || openRows().every((rw) => progress(rw).count >= rw.amount.days)
+  /** The Mondays the review covers: every open week that is over, and on Sunday this week once all its days are filled. */
+  const weeksToReview = (): LocalDate[] => {
+    const isDue = (weekId: LocalDate) =>
+      addDays(weekId, WEEK_DAYS) <= today ||
+      (addDays(weekId, WEEK_DAYS - 1) === today &&
+        rows.every((rw) => rw.weekId !== weekId || !inStack(runOf(rw), today) || progress(rw).days.every(Boolean)))
+    return [...new Set(rows.map((rw) => rw.weekId))].filter((weekId) => !closed.has(weekId) && isDue(weekId))
   }
 
-  const goodWeeks = (runId: string) =>
-    runWeeks.filter((rw) => rw.runId === runId && (rw.result === 'full' || rw.result === 'covered')).length
+  /* ---------- Rewards: only from closed weeks (D48) ---------- */
 
-  const byNewest = (a: Run, b: Run) => b.startedOn.localeCompare(a.startedOn) || b.id.localeCompare(a.id)
-  const activeRuns = () => runs.filter((r) => r.state === 'active').sort(byNewest)
+  const closedRows = rows.filter((rw) => closed.has(rw.weekId))
+  const goodWeeks = (runId: string, among = closedRows) =>
+    among.filter((rw) => rw.runId === runId && isGood(rw.result)).length
+
+  /** A check-in on the day after a missed one, pauses aside. Missed: still empty when the review is answered (D52). */
+  const isComeback = (row: RunWeek) =>
+    weekDays(row.weekId).some((date) => {
+      if (!checkInOn.has(`${row.runId}:${date}`)) return false
+      let before = addDays(date, -1)
+      for (let pause = pauseOn(before); pause; pause = pauseOn(before)) before = addDays(pause.from, -1)
+      return rowOn(row.runId, before) !== undefined && !fillOf(row.runId, before)
+    })
+
+  /** Badges that are earned but not held. `closing`: rows with a result that the review is about to close. */
+  const newBadges = (closing: RunWeek[] = []): BadgeKind[] => {
+    const done = [...closedRows, ...closing]
+    const fullSuits = new Set<Suit>()
+    for (const rw of done) if (rw.result === 'full') fullSuits.add(challengeOf(runOf(rw).challengeId)!.suit)
+    // A week away is not a week of the 13, 26 or 52.
+    const weeks = new Set(done.filter((rw) => progress(rw).done + progress(rw).rest > 0).map((rw) => rw.weekId)).size
+    const earned: Record<BadgeKind, boolean> = {
+      firstFullWeek: fullSuits.size > 0,
+      allSuits: fullSuits.size === 4,
+      steady: runs.some((r) => goodWeeks(r.id, done) >= STEADY_WEEKS),
+      kept: runs.some((r) => r.state === 'kept'),
+      comeback: done.some(isComeback),
+      firstOwn: own.length > 0,
+      weeks13: weeks >= 13,
+      weeks26: weeks >= 26,
+      weeks52: weeks >= 52,
+    }
+    const held = new Set(live(state.badges).map((b) => b.id))
+    return (Object.keys(earned) as BadgeKind[]).filter((k) => earned[k] && !held.has(k))
+  }
+
+  /* ---------- A new card ---------- */
+
+  /** The Monday a card taken now starts. A week in which a card ends is used up, so the next one waits (D29). */
+  const newCardStart = (): LocalDate => {
+    const ending = rows.some((rw) => rw.weekId === thisWeek && runOf(rw).endedOn !== undefined)
+    return later(settings.startOn ?? thisWeek, today === thisWeek && !ending ? today : addDays(thisWeek, WEEK_DAYS))
+  }
 
   /** Good weeks the newest card still needs before another can join. */
   const goodWeeksToAdd = () => {
-    const newest = activeRuns()[0]
+    const newest = stackOn(newCardStart())[0]
     return newest ? Math.max(0, STEADY_WEEKS - goodWeeks(newest.id)) : 0
   }
 
-  const keptChecks = live(state.keptChecks).sort(
-    (a, b) => a.date.localeCompare(b.date) || a.updatedAt - b.updatedAt || a.id.localeCompare(b.id),
-  )
-  const lastKeptCheck = (runId: string) => keptChecks.filter((k) => k.runId === runId).at(-1)
-
-  /** A kept habit is asked about seven days after it was kept, and seven days after each answer (D21). */
-  const keptDue = (run: Run) => {
-    const since = lastKeptCheck(run.id)?.date ?? run.endedOn
-    return run.state === 'kept' && weeks.length > 0 && (!since || today >= addDays(since, WEEK_DAYS))
-  }
-
-  /** True if this challenge is a fast and a workout is still being done, or the other way round (D20). */
-  const clashes = (challenge: Challenge) => {
-    const isFast = (c: Challenge) => c.safety === 'fasting'
-    const isWorkout = (c: Challenge) => c.workout || c.safety === 'workout'
-    return runs.some((run) => {
-      const done = run.state === 'active' || (run.state === 'kept' && lastKeptCheck(run.id)?.stillDoing !== false)
-      const other = done && run.challengeId !== challenge.id ? challengeOf(run.challengeId) : undefined
-      return !!other && ((isFast(challenge) && isWorkout(other)) || (isWorkout(challenge) && isFast(other)))
-    })
-  }
+  /** A kept habit still counts beside a fast or a workout, unless its latest check says it is over (D20). */
+  const keptOnes = () => runs.filter((r) => r.state === 'kept' && lastKeptCheck(r.id)?.stillDoing !== false)
 
   /** Why a challenge cannot be taken now. The safety check is asked for separately. */
   const blocked = (id: string): Refusal | undefined => {
@@ -156,45 +250,20 @@ export function read(state: AppState, library: Challenge[], now: Date) {
     const challenge = all.find((c) => c.id === id)
     if (!challenge) return 'unknownChallenge'
     if (settings.hiddenChallenges.includes(id)) return 'notAllowed'
-    const active = activeRuns()
-    if (active.some((r) => r.challengeId === id)) return 'alreadyRunning'
-    if (active.length >= MAX_ACTIVE) return 'stackFull'
-    if (goodWeeksToAdd() > 0) return 'newestNotSteady'
-    const others = active.map((r) => challengeOf(r.challengeId)).filter((c) => c !== undefined)
-    if (challenge.food && others.some((c) => c.food)) return 'oneFoodAtATime'
-    if (clashes(challenge)) return 'fastAndWorkout'
-    return undefined
+    return (
+      conflict(challenge, stackOn(newCardStart())) ??
+      (clash(challenge, keptOnes()) ? 'fastAndWorkout' : goodWeeksToAdd() > 0 ? 'newestNotSteady' : undefined)
+    )
   }
 
-  /** Badges the state has earned but does not hold yet. 'comeback' is given at check-in. */
-  const newBadges = (): BadgeKind[] => {
-    const fullSuits = new Set<Suit>()
-    for (const rw of runWeeks) {
-      if (rw.result !== 'full') continue
-      const run = runs.find((r) => r.id === rw.runId)
-      const suit = run && challengeOf(run.challengeId)?.suit
-      if (suit) fullSuits.add(suit)
-    }
-    const reviewed = weeks.filter((w) => w.reviewedOn).length
-    const earned: Record<Exclude<BadgeKind, 'comeback'>, boolean> = {
-      firstFullWeek: fullSuits.size > 0,
-      allSuits: fullSuits.size === 4,
-      steady: runs.some((r) => goodWeeks(r.id) >= STEADY_WEEKS),
-      kept: runs.some((r) => r.state === 'kept'),
-      firstOwn: own.length > 0,
-      weeks13: reviewed >= 13,
-      weeks26: reviewed >= 26,
-      weeks52: reviewed >= 52,
-    }
-    const held = new Set(live(state.badges).map((b) => b.id))
-    return (Object.keys(earned) as (keyof typeof earned)[]).filter((k) => earned[k] && !held.has(k))
-  }
+  /** A kept habit is asked about seven days after it was kept, and seven days after each answer (D21). */
+  const keptDue = (run: Run) =>
+    run.state === 'kept' && today >= addDays(lastKeptCheck(run.id)?.date ?? run.endedOn ?? today, WEEK_DAYS)
 
   return {
-    state, now, today, time: localTime(now), settings, own, runs, weeks, runWeeks, checkIns, boons, pauses, open, strays, nextIndex, openRows,
-    balance,
-    all, challengeOf, pauseOn, weekDays, dayAfter, nextStart, joinsOpenWeek, newCardStart, progress, resultOf, runWeeksOf, reviewDue, goodWeeks,
-    activeRuns, byNewest, goodWeeksToAdd, blocked, clashes, keptDue, newBadges,
+    state, now, today, thisWeek, time: localTime(now), settings, own, runs, overruled, rows, checkIns, boons, pauses, balance, all,
+    challengeOf, closed, pauseOn, runOf, stateOf, stackOn, byNewest, clash, keptOnes, progress, resultOf, missingRows, openRows, rowOn, isOpen,
+    weeksToReview, closedRows, goodWeeks, newBadges, newCardStart, goodWeeksToAdd, blocked, keptDue,
   }
 }
 
@@ -202,16 +271,13 @@ export const amountFor = (challenge: Challenge, run: Pick<Run, 'level' | 'ownAmo
   run.level === 'own' ? (run.ownAmount ?? challenge.standard) : challenge[run.level]
 
 /** D5 */
-export const corner = (run: Run, good: number): number | 'K' => (run.state === 'kept' ? 'K' : Math.min(10, good + 1))
+export const corner = (state: Run['state'], good: number): number | 'K' => (state === 'kept' ? 'K' : Math.min(10, good + 1))
 
-export const stage = (run: Run, good: number): Stage =>
-  run.state === 'kept' ? 'kept' : good >= STEADY_WEEKS ? 'steady' : good >= 1 ? 'tried' : 'new'
-
-/** Days that can no longer be made up (D2). `daysLeft` includes today while today is still open. */
-export const missedCount = (needed: number, have: number, daysLeft: number) => Math.max(0, needed - have - daysLeft)
+export const stage = (state: Run['state'], good: number): Stage =>
+  state === 'kept' ? 'kept' : good >= STEADY_WEEKS ? 'steady' : good >= 1 ? 'tried' : 'new'
 
 /** Boons for a holiday pause: one for each started week. */
 export const holidayCost = (from: LocalDate, backOn: LocalDate) => Math.ceil(daysBetween(from, backOn) / 7)
 
-/** D3 */
+/** D3: `needed` are the active days. */
 export const coverLimit = (needed: number) => Math.min(2, Math.floor(needed / 2))

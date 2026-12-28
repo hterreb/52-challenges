@@ -1,22 +1,23 @@
 import { useCallback } from 'react'
+import { addDays } from '../../domain/engine/dates'
 import type { CardView, Command, LocalDate, Refusal } from '../../domain/types'
 import { useNav } from '../../nav'
 import { useAskForReminders } from '../../net'
 import { dispatch } from '../../store'
+import { restWord } from './format'
 import { saveTimer } from './local'
 
 const SENTENCES: Partial<Record<Refusal, string>> = {
   tooEarlyInDay: 'It’s a bit early. You can check in later today.',
-  tooLateForYesterday: 'Yesterday closed at noon. Today is still yours.',
   alreadyDone: 'That day is already filled in.',
   dayNotOpen: 'That day isn’t open on this card.',
   paused: 'You’re paused. Come back first, then carry on.',
   noBoons: 'You have no boons right now. A full week earns one.',
   coverLimit: 'This card has had all the boons it can take this week.',
   cannotCover: 'A boon can’t cover a day on this card.',
-  nothingMissed: 'Nothing needs covering here.',
+  noRestDays: 'There are no more days off for this card this week.',
+  restDaysLeft: 'There’s still a day off left for that. It needs no boon.',
   unknownRun: 'That card isn’t running any more.',
-  reviewFirst: 'Look at your week first, then try again.',
   notPaused: 'You’re not paused.',
   needsSafetyCheck: 'This needs a safety check first, so it can’t be changed here.',
   fastTooLong: 'A fast can be 12 hours at most.',
@@ -44,7 +45,12 @@ export async function send(command: Command): Promise<Outcome> {
   }
 }
 
+/** The day before is still empty. */
+const missedBefore = (card: CardView, date: LocalDate) =>
+  card.pastDays.some((d) => d.date === addDays(date, -1) && !d.can.includes('undo'))
+
 export interface Entry {
+  rest?: boolean
   value?: number
   text?: string
   person?: string
@@ -65,14 +71,15 @@ export function useActions() {
     [toast],
   )
 
-  /** `welcome`: the day before was missed. */
+  /** Checks in today. */
   const checkIn = useCallback(
-    async (card: CardView, date: LocalDate, entry: Entry = {}, welcome = card.yesterday !== undefined): Promise<Outcome> => {
+    async (card: CardView, date: LocalDate, entry: Entry = {}): Promise<Outcome> => {
       const outcome = await send({ type: 'checkIn', runId: card.runId, date, ...entry })
       if (!outcome.ok) return outcome
       saveTimer(card.runId, undefined)
-      const done = `Done. ${card.count + 1} of ${card.needed}.`
-      toast(welcome ? `Good to have you back. ${done}` : done)
+      const filled = card.pips.filter((pip) => pip === 'done' || pip === 'rest' || pip === 'covered' || pip === 'paused').length + 1
+      const done = `${entry.rest ? restWord(card) : 'Done'}. ${filled} of 7.`
+      toast(!entry.rest && missedBefore(card, date) ? `Good to have you back. ${done}` : done)
       askForReminders()
       return outcome
     },

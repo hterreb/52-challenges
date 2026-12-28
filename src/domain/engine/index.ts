@@ -41,19 +41,7 @@ export function createEngine({ library, screenOwn }: EngineParts): Engine {
     reduce: (state, command, now) =>
       reduce({ screenOwn, apply, read: (s) => model(s, now) }, state, command, now),
     apply,
-    todayView: (state, now) =>
-      todayView(model(state, now), (results) =>
-        // The state as it would be once the week is closed, for the badges the review announces.
-        model(
-          apply(state, [
-            ...results.map((record): Change => ({ table: 'runWeeks', record })),
-            ...state.weeks
-              .filter((w) => !w.reviewedOn && !w.deleted)
-              .map((w): Change => ({ table: 'weeks', record: { ...w, reviewedOn: w.startedOn } as Synced })),
-          ]),
-          now,
-        ),
-      ),
+    todayView: (state, now) => todayView(model(state, now)),
     yearView: (state, now, year) => yearView(model(state, now), year),
     boonsView: (state, now) => boonsView(model(state, now)),
     suggest: (state, now, skip) => suggest(model(state, now), skip),

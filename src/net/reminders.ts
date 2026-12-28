@@ -3,6 +3,7 @@
  * before which it stays quiet. It never learns why.
  */
 import { addDays, localDate } from '../domain/engine/dates'
+import { inStack } from '../domain/engine/model'
 import type { AppState, DeviceSettings, LocalDate, LocalTime } from '../domain/types'
 import { currentSubscription, pushSupport, subscribePush, unsubscribePush, type PushSupport, type SubscribeResult } from '../pwa'
 import { eraseEverything, loadDevice, loadState, now, saveDevice } from '../store'
@@ -18,14 +19,14 @@ const inOrder = queue()
 export const isPaused = (state: AppState, today: LocalDate) =>
   state.pauses.some((p) => !p.deleted && p.from <= today && (p.backOn === undefined || today < p.backOn))
 
-const activeRuns = (state: AppState) => state.runs.filter((run) => run.state === 'active' && !run.deleted)
+const activeRuns = (state: AppState, today: LocalDate) => state.runs.filter((run) => !run.deleted && inStack(run, today))
 
 /**
  * One time for each card, the evening time for a card without one (D39). The same time is one reminder.
  * A card that has not started counts only while no card has.
  */
 export function reminderTimes(state: AppState, today: LocalDate): LocalTime[] {
-  const active = activeRuns(state)
+  const active = activeRuns(state, today)
   const started = active.filter((run) => run.startedOn <= today)
   const times = (started.length ? started : active).map((run) => run.cue?.time ?? state.settings.eveningTime)
   return [...new Set(times)].sort().slice(0, MAX_REMINDER_TIMES)
@@ -33,7 +34,7 @@ export function reminderTimes(state: AppState, today: LocalDate): LocalTime[] {
 
 /** Every running card has a check-in today. A rest day is one too (D50). */
 function dayDone(state: AppState, today: LocalDate): boolean {
-  const running = activeRuns(state).filter((run) => run.startedOn <= today)
+  const running = activeRuns(state, today).filter((run) => run.startedOn <= today)
   return running.length > 0 && running.every((run) => state.checkIns.some((c) => c.runId === run.id && c.date === today && !c.deleted))
 }
 
@@ -50,7 +51,7 @@ export function quietUntil(state: AppState, at: Date): LocalDate | undefined {
   for (const pause of state.pauses.filter((p) => !p.deleted).sort((a, b) => a.from.localeCompare(b.from))) {
     if (pause.from <= day && (pause.backOn === undefined || day < pause.backOn)) day = pause.backOn ?? latest
   }
-  const [firstStart] = activeRuns(state).map((run) => run.startedOn).sort()
+  const [firstStart] = activeRuns(state, today).map((run) => run.startedOn).sort()
   if (firstStart && firstStart > day) day = firstStart
   if (day > today) return day < latest ? day : latest
 }

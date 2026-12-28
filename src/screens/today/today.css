@@ -49,7 +49,8 @@
   padding: var(--space-2) var(--space-3);
 }
 /* Placed by itself above another screen, it keeps to the page’s margins. */
-#root > .td-kept {
+#root > .td-kept,
+#root > .td-review {
   width: 100%;
   max-width: 30rem;
   margin: 0 auto;

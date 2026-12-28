@@ -19,7 +19,7 @@ async function seed(page: Page) {
       hiddenTopics: [], hiddenChallenges: [], eveningTime: '18:00',
     })
     write.objectStore('runs').put({
-      id: 'run:1', updatedAt: 1, challengeId: 'lib:walk', level: 'standard', startedOn: '2027-01-04', state: 'active',
+      id: 'run:2027-01-04:lib:walk', updatedAt: 1, challengeId: 'lib:walk', level: 'standard', startedOn: '2027-01-04', state: 'active',
       askHabitAt: 10, cue: { text: 'After breakfast', time: '08:00' },
     })
     await new Promise((resolve) => (write.oncomplete = resolve))

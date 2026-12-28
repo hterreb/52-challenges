@@ -1,13 +1,11 @@
-/** Set-up: install first on iPhone and iPad, then age, topics and start day. The first card is the next screen. */
+/** Set-up: install first on iPhone and iPad, then age and topics. The first card is the next screen. */
 import { useState, type ReactNode } from 'react'
 import { APP_NAME } from '../../config'
-import { addDays, localDate } from '../../domain/engine/dates'
 import { guessCountry } from '../../domain/safety'
-import type { LocalDate, Topic } from '../../domain/types'
+import type { Topic } from '../../domain/types'
 import { useInstall } from '../../pwa'
-import { dispatch, saveDevice, useDevice, useNow } from '../../store'
-import { Button, ChipGroup, ChoiceGroup, ChoiceRow, Screen, ToggleRow } from '../../ui'
-import { longDate, shortDate } from '../choose/text'
+import { dispatch, saveDevice, useDevice } from '../../store'
+import { Button, Screen, ToggleRow } from '../../ui'
 import { LoadBackup } from '../settings'
 import { InstallScreen } from './Install'
 import './setup.css'
@@ -24,7 +22,7 @@ export const TOPIC_LABELS: Record<Topic, string> = {
   social: 'Calls and outings',
 }
 
-type Step = 'age' | 'minor' | 'topics' | 'start'
+type Step = 'age' | 'minor' | 'topics'
 
 function guessHere() {
   return guessCountry(navigator.languages, Intl.DateTimeFormat().resolvedOptions().timeZone)
@@ -33,13 +31,10 @@ function guessHere() {
 export function SetupFlow() {
   const device = useDevice()
   const install = useInstall()
-  const today = localDate(useNow())
   const [step, setStep] = useState<Step>('age')
   // Also kept here, so that looking around works when the choice cannot be saved.
   const [skipped, setSkipped] = useState(false)
   const [hidden, setHidden] = useState<Topic[]>([])
-  const [when, setWhen] = useState<'today' | 'tomorrow' | 'later'>('today')
-  const [laterDay, setLaterDay] = useState<LocalDate>()
   const [problem, setProblem] = useState<string>()
   const [busy, setBusy] = useState(false)
 
@@ -57,19 +52,12 @@ export function SetupFlow() {
     )
   }
 
-  // The list of later days moves with the calendar.
-  const laterDays = Array.from({ length: 13 }, (_, i) => addDays(today, i + 2))
-  const later = laterDay && laterDays.includes(laterDay) ? laterDay : laterDays[0]!
-  const startOn = when === 'today' ? today : when === 'tomorrow' ? addDays(today, 1) : later
-
   const finish = async () => {
     setBusy(true)
     setProblem(undefined)
     try {
-      const result = await dispatch({ type: 'completeSetup', hiddenTopics: hidden, startOn, country: guessHere() })
-      if (!result.ok) {
-        setProblem(result.reason === 'invalidDates' ? 'That day has passed. Please pick a day again.' : 'That didn’t work. Please reload the app.')
-      }
+      const result = await dispatch({ type: 'completeSetup', hiddenTopics: hidden, country: guessHere() })
+      if (!result.ok) setProblem('That didn’t work. Please reload the app.')
     } catch {
       setProblem('That didn’t save. Please try again.')
     } finally {
@@ -127,7 +115,10 @@ export function SetupFlow() {
             ))}
           </div>
           <div className="ui-grow" />
-          <Button onClick={() => setStep('start')}>Next</Button>
+          {problem && <p role="alert">{problem}</p>}
+          <Button disabled={busy} onClick={finish}>
+            Show my first card
+          </Button>
           <Button variant="quiet" onClick={() => setStep('age')}>
             Back
           </Button>
@@ -136,31 +127,6 @@ export function SetupFlow() {
             <p>Load your backup file and carry on where you were.</p>
             <LoadBackup />
           </section>
-        </>,
-      )
-    case 'start':
-      return screen(
-        'When do you want to start?',
-        <>
-          <p>A week is seven days from the day you start.</p>
-          <ChoiceGroup legend="Start day" hideLegend>
-            <ChoiceRow name="when" label="Today" hint={longDate(today)} checked={when === 'today'} onChange={() => setWhen('today')} />
-            <ChoiceRow name="when" label="Tomorrow" hint={longDate(addDays(today, 1))} checked={when === 'tomorrow'} onChange={() => setWhen('tomorrow')} />
-            <ChoiceRow name="when" label="Another day" hint="In the next two weeks" checked={when === 'later'} onChange={() => setWhen('later')} />
-          </ChoiceGroup>
-          {when === 'later' && (
-            <div className="su-days">
-              <ChipGroup legend="Which day?" options={laterDays.map((d) => ({ value: d, label: shortDate(d) }))} value={later} onChange={setLaterDay} />
-            </div>
-          )}
-          <div className="ui-grow" />
-          {problem && <p role="alert">{problem}</p>}
-          <Button disabled={busy} onClick={finish}>
-            Show my first card
-          </Button>
-          <Button variant="quiet" onClick={() => setStep('topics')}>
-            Back
-          </Button>
         </>,
       )
   }

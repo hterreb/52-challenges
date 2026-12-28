@@ -85,12 +85,16 @@ describe('boons sheet', () => {
     expect(await balance()).toBe(1)
   })
 
-  it('says why it cannot pause while the week waits for its review', async () => {
+  it('covers a day of a week that waits for its review, and can pause meanwhile (D27, D47)', async () => {
     const run = await begin()
-    await check(run, ...week(1, 3))
+    await check(run, ...week(1, 6))
     on(9)
     show()
+    await pick('Cover Sunday 10 January')
+    await press('Cover for 1 boon')
+    await waitFor(async () => expect(await balance()).toBe(0))
     await pick('Health pause')
-    await screen.findByText('Close your week first, then pause.')
+    await press('Pause for free')
+    await waitFor(async () => expect(await pauses()).toHaveLength(1))
   })
 })

@@ -9,18 +9,19 @@ const day = (n: number) => `2027-01-${String(3 + n).padStart(2, '0')}`
 const at = (n: number) => new Date(`${day(n)}T20:00`)
 
 /** One walk, checked in on these days, with week 1 reviewed if asked. */
-function lived(days: number[], thenReview = false): AppState {
+function lived(days: number[], thenReview = false, thenStop = false): AppState {
   let state = engine.initialState(at(1))
   const run = (command: Command, n: number) => {
     const result = engine.reduce(state, command, at(n))
     if (!result.ok) throw new Error(result.reason)
     state = engine.apply(state, result.changes)
   }
-  run({ type: 'completeSetup', hiddenTopics: [], startOn: day(1), country: 'GB' }, 1)
+  run({ type: 'completeSetup', hiddenTopics: [], country: 'GB' }, 1)
   run({ type: 'takeCard', challengeId: 'lib:walk', level: 'standard', cue: { text: 'After lunch' } }, 1)
   const runId = state.runs[0]!.id
   for (const n of days.filter((d) => d <= 7)) run({ type: 'checkIn', runId, date: day(n) }, n)
-  if (thenReview) run({ type: 'reviewWeek', decisions: [{ runId, next: 'keepGoing' }] }, 7)
+  if (thenReview) run({ type: 'reviewWeek', weeks: [day(1)], decisions: [{ runId, next: 'keepGoing' }] }, 7)
+  if (thenStop) run({ type: 'stopRun', runId }, days.at(-1)!)
   for (const n of days.filter((d) => d > 7)) run({ type: 'checkIn', runId, date: day(n) }, n)
   return state
 }
@@ -66,8 +67,18 @@ async function checkPage(page: Page, name: string) {
   await page.setViewportSize({ width: 390, height: 844 })
 }
 
-test('a full week is reviewed and the next one starts', async ({ page }) => {
+/** Opens the review from its entry on Today. */
+async function look(page: Page) {
+  await page.getByRole('button', { name: 'Look back' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+}
+
+test('a full week is reviewed while the next one runs', async ({ page }) => {
   await open(page, lived([1, 2, 3, 4, 5, 6, 7]), 8)
+  await expect(page.getByText('Last week is ready')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Done for today' })).toBeVisible()
+  await checkPage(page, 'review-entry')
+  await look(page)
   await expect(page.getByText('Full week. You earned a boon.')).toBeVisible()
   await checkPage(page, 'review-full')
   await page.getByRole('button', { name: 'Make it lighter or harder' }).click()
@@ -76,18 +87,41 @@ test('a full week is reviewed and the next one starts', async ({ page }) => {
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Keep going' }).click()
   await expect(page.getByRole('status')).toHaveText('Week closed.')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/day$/)
-  await expect(page.getByRole('navigation')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Monday')
+  await expect(page.getByText('Last week is ready')).toBeHidden()
 })
 
 test('a short week offers the light version', async ({ page }) => {
   await open(page, lived([1, 2, 3, 4]), 8)
+  await look(page)
   await expect(page.getByText('Nothing is taken away.')).toBeVisible()
   await checkPage(page, 'review-short')
 })
 
+test('with no card left, the review waits above the choice of a new one', async ({ page }) => {
+  await open(page, lived([1, 2], false, true), 8)
+  await expect(page.getByRole('heading', { level: 1, name: 'Your card this week' })).toBeVisible()
+  await checkPage(page, 'review-choose')
+  await look(page)
+  await page.getByRole('button', { name: 'Close the week' }).click()
+  await expect(page.getByText('Last week is ready')).toBeHidden()
+})
+
+test('three weeks are answered together', async ({ page }) => {
+  await open(page, lived([1, 2, 3, 4, 5, 6, 7, 8]), 23)
+  await look(page)
+  await expect(page.getByRole('dialog', { name: 'Your weeks' }).getByRole('listitem')).toHaveCount(3)
+  await checkPage(page, 'review-weeks')
+  await page.getByRole('button', { name: 'Show the days' }).click()
+  await checkPage(page, 'review-days')
+  await page.getByRole('button', { name: 'Keep going' }).click()
+  await expect(page.getByRole('status')).toHaveText('Weeks closed.')
+})
+
 test('full week motion runs, and not with reduced motion', async ({ page }) => {
   await open(page, lived([1, 2, 3, 4, 5, 6, 7]), 8)
+  await look(page)
   const animation = () => page.locator('.rv-turn').evaluate((e) => getComputedStyle(e).animationName)
   expect(await animation()).toBe('rv-turn')
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -97,12 +131,12 @@ test('full week motion runs, and not with reduced motion', async ({ page }) => {
 test('two days are covered from the boons sheet, and the week counts', async ({ page }) => {
   // Week 1 in full, then five of seven days in week 2.
   await open(page, lived([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 14], true), 15)
-  await expect(page.getByText('5 of 7 days this week.')).toBeVisible()
-  await page.getByRole('button', { name: 'Cover a day with a boon' }).click()
+  await look(page)
+  await expect(page.getByText('5 of 7 days done.')).toBeVisible()
+  await page.getByRole('button', { name: '2 boons. Open boons' }).last().click()
   const sheet = page.getByRole('dialog', { name: 'Your boons' })
   await checkPage(page, 'boons-cover')
   await sheet.getByRole('radio', { name: 'Holiday pause' }).check()
-  await expect(sheet.getByRole('alert')).toHaveText('Close your week first, then pause.')
   await checkPage(page, 'boons-pause')
   await sheet.getByRole('radio', { name: 'Cover Wednesday 13 January' }).check()
   await sheet.getByRole('button', { name: 'Cover for 1 boon' }).click()

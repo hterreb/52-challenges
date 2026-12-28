@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { engine } from '../../domain/engine'
 import type {
-  Amount, BadgeKind, DayCount, Refusal, ReviewDecision, ReviewItem, ReviewView, TodayView,
+  Amount, BadgeKind, DayCount, Refusal, ReviewDecision, ReviewItem, ReviewWeek, TodayView,
 } from '../../domain/types'
 import { useNav } from '../../nav'
-import { dispatch, loadState, now } from '../../store'
+import { dispatch, loadState, now, useToday } from '../../store'
 import {
-  Badge, BoonBalance, BoonSeal, Button, Card, ChoiceGroup, ChoiceRow, Field, Notice, ScalePicker, Screen, Sheet,
+  Badge, BoonBalance, BoonSeal, Button, Card, ChoiceGroup, ChoiceRow, Field, ScalePicker, Sheet,
 } from '../../ui'
+import { OpenDays, openDays } from '../today'
+import { longDate, restWord } from '../today/format'
 import './review.css'
 
 export const BADGE_NAMES: Record<BadgeKind, string> = {
@@ -24,6 +26,7 @@ export const BADGE_NAMES: Record<BadgeKind, string> = {
 
 const REFUSALS: Partial<Record<Refusal, string>> = {
   weekNotOver: 'This week isn’t over yet.',
+  reviewChanged: 'Something changed in the meantime. Please look once more.',
   missingDecision: 'One card still needs an answer.',
   habitScoreNeeded: 'Pick a number from 1 to 5 first.',
   habitNotReady: 'It needs a 3 or more to be kept. You can give it more time.',
@@ -32,11 +35,6 @@ const REFUSALS: Partial<Record<Refusal, string>> = {
   notAllowed: 'We can’t save calorie or weight goals. Choose another amount.',
   invalidInput: 'Please give your own amount a few words and a number of days.',
   unknownRun: 'That card has changed. Please answer again.',
-  dayNotOpen: 'That day isn’t open any more.',
-  tooLateForYesterday: 'It’s past noon, so yesterday is closed.',
-  tooEarlyInDay: 'This one opens later today.',
-  alreadyDone: 'That day is already done.',
-  paused: 'That day is paused. Nothing counts against you.',
 }
 
 const CANNOT_SAVE = 'That didn’t save. Please try again.'
@@ -63,32 +61,66 @@ function stillCount(goodWeeks: number) {
 
 const plural = (n: number) => (n === 1 ? 'day' : 'days')
 
-const RESULT = { full: 'Full week', covered: 'Week covered', short: 'Short week' } as const
+const RESULT = { full: 'Full week', covered: 'Week covered', short: 'Short week', empty: 'Empty week', paused: 'Paused week' } as const
+
+/** 'Full week, one boon' */
+const resultOf = (week: ReviewWeek) => `${RESULT[week.result]}${week.earnsBoon ? ', one boon' : ''}`
+
+const latestOf = (item: ReviewItem) => item.weeks[item.weeks.length - 1]!
+
+/** One line about a single week. */
+function headOf({ result, earnsBoon, count, needed }: ReviewWeek) {
+  switch (result) {
+    case 'full':
+      return earnsBoon ? 'Full week. You earned a boon.' : 'Full week. It counts.'
+    case 'covered':
+      return 'Week covered. It counts.'
+    case 'empty':
+      return 'Nothing checked in.'
+    case 'paused':
+      return 'Paused. Nothing counts against you.'
+    case 'short':
+      return `${count} of ${needed} ${plural(needed)} done.`
+  }
+}
 
 /** What happened, then what is possible. */
-function ResultNote({ item, items, held }: { item: ReviewItem; items: ReviewItem[]; held: boolean }) {
-  const { card, result } = item
-  const head =
-    result === 'full'
-      ? item.earnsBoon ? 'Full week. You earned a boon.' : 'Full week. It counts.'
-      : result === 'covered'
-        ? 'Week covered. It counts.'
-        : `${card.count} of ${card.needed} ${plural(card.needed)} this week.`
+function ResultNote({ item, today }: { item: ReviewItem; today: TodayView }) {
+  const { card, weeks, goodWeeksAfter } = item
+  const latest = latestOf(item)
   // Newest first: only the newest card decides whether another can join.
-  const newest = items[0] === item && items.length < 3
-  const another = items.length === 1 ? 'a second card' : 'a third card'
+  const stack = today.cards.filter((c) => !c.leaving)
+  const newest = stack[0]?.runId === card.runId && stack.length < 3
+  const another = stack.length === 1 ? 'a second card' : 'a third card'
+  // Only the rest days are missing: worth saying, because they can still be filled in.
+  const restMissing = latest.result === 'short' && latest.count === latest.needed && openDays([card]).length > 0
   return (
-    <div className="rv-result">
-      {held && <BoonSeal />}
-      <div>
-        <b>{head}</b>
-        {result === 'short' && <p>Nothing is taken away.{stillCount(card.goodWeeks)}</p>}
-        {item.boonsFull && <p>You’re holding four, the most you can. Use one whenever you like.</p>}
-        {item.becomesSteady && <p>This one’s steady.{newest && ` You can add ${another}.`}</p>}
-        {newest && result !== 'short' && item.goodWeeksAfter === 3 && <p>One more good week and you can add a card.</p>}
-        {item.suggestEightWeeks && <p>In one study, the benefits of meditation showed at eight weeks, not four.</p>}
+    <>
+      {weeks.length > 1 && (
+        <ul className="rv-summary">
+          {weeks.map((week) => (
+            <li key={week.weekId}>
+              <b>From {longDate(week.weekId)}</b>
+              <span>{resultOf(week)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="rv-result">
+        {weeks.some((w) => w.earnsBoon) && <BoonSeal />}
+        <div>
+          {weeks.length === 1 && <b>{headOf(latest)}</b>}
+          {restMissing && <p>{`Fill in every ${restWord(card).toLowerCase()} and the week is full.`}</p>}
+          {!restMissing && (latest.result === 'short' || latest.result === 'empty') && (
+            <p>Nothing is taken away.{stillCount(goodWeeksAfter)}</p>
+          )}
+          {weeks.some((w) => w.boonsFull) && <p>You’re holding four, the most you can. Use one whenever you like.</p>}
+          {item.becomesSteady && <p>This one’s steady.{newest && ` You can add ${another}.`}</p>}
+          {newest && goodWeeksAfter > card.goodWeeks && goodWeeksAfter === 3 && <p>One more good week and you can add a card.</p>}
+          {item.suggestEightWeeks && <p>In one study, the benefits of meditation showed at eight weeks, not four.</p>}
+        </div>
       </div>
-    </div>
+    </>
   )
 }
 
@@ -114,15 +146,15 @@ type Answer = Omit<ReviewDecision, 'runId'>
 /** Light, standard or your own. A good gratitude week puts “Once a week” first. */
 function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: (answer: Answer) => void; onBack: () => void }) {
   const { card, weeklyOption } = item
-  const { challenge } = card
-  const [choice, setChoice] = useState<'weekly' | 'light' | 'standard' | 'own'>(card.level)
-  const [text, setText] = useState(card.amount.text)
-  const [days, setDays] = useState<number>(card.amount.days)
-  const [target, setTarget] = useState(card.amount.target?.toString() ?? '')
+  const { challenge, nextAmount } = card
+  const [choice, setChoice] = useState<'weekly' | 'light' | 'standard' | 'own'>(card.nextLevel)
+  const [text, setText] = useState(nextAmount.text)
+  const [days, setDays] = useState<number>(nextAmount.activeDays)
+  const [target, setTarget] = useState(nextAmount.target?.toString() ?? '')
   const [missing, setMissing] = useState(false)
   const counts = ['atLeast', 'atMost', 'timer'].includes(challenge.checkType)
-  const unit = card.amount.unit ?? (challenge.checkType === 'timer' ? 'minutes' : undefined)
-  const describe = (a: Amount) => `${a.text} · ${a.days} ${plural(a.days)} a week`
+  const unit = nextAmount.unit ?? (challenge.checkType === 'timer' ? 'minutes' : undefined)
+  const describe = (a: Amount) => `${a.text} · ${a.activeDays} ${plural(a.activeDays)} a week`
   const row = (value: typeof choice, label: string, hint?: string) => (
     <ChoiceRow name={`amount-${card.runId}`} label={label} hint={hint} checked={choice === value} onChange={() => setChoice(value)} />
   )
@@ -136,7 +168,7 @@ function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: 
       level: 'own',
       ownAmount: {
         text: text.trim(),
-        days: days as DayCount,
+        activeDays: days as DayCount,
         ...(counts && target !== '' && { target: Number(target), unit }),
       },
     })
@@ -144,7 +176,7 @@ function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: 
 
   return (
     <>
-      <ChoiceGroup legend="From next week">
+      <ChoiceGroup legend="What comes next">
         {weeklyOption && row('weekly', 'Once a week', `${weeklyOption.text}. In research, once a week worked better than three times a week.`)}
         {row('light', 'Light', describe(challenge.light))}
         {row('standard', 'Standard', describe(challenge.standard))}
@@ -153,7 +185,7 @@ function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: 
       {choice === 'own' && (
         <>
           <Field label="What will you do?" value={text} onChange={(e) => setText(e.target.value)} />
-          <ScalePicker legend="Days a week" max={7} value={days} onChange={setDays} />
+          <ScalePicker legend="Active days a week" max={7} value={days} onChange={setDays} />
           {counts && (
             <Field
               label={unit ? `Goal (${unit})` : 'Goal'}
@@ -176,44 +208,28 @@ function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: 
 }
 
 /** One card of the review: what happened and what comes next. */
-function CardStep({ item, items, badges, onAnswer }: { item: ReviewItem; items: ReviewItem[]; badges: BadgeKind[]; onAnswer: (answer: Answer) => void }) {
+function CardStep({ item, today, badges, last, onAnswer }: { item: ReviewItem; today: TodayView; badges: BadgeKind[]; last: boolean; onAnswer: (answer?: Answer) => void }) {
   const { card } = item
-  const { open } = useNav()
   const [changing, setChanging] = useState(false)
   const [score, setScore] = useState<number>()
-  const [problem, setProblem] = useState<string>()
-  const late = card.yesterday?.canCheckIn ? card.yesterday.date : undefined
   const habitScore = score as ReviewDecision['habitScore']
   const answer = (a: Answer) => onAnswer({ ...a, ...(item.askHabit && a.next !== 'finish' && { habitScore }) })
-  const offerLight = item.suggestLight && card.level !== 'light'
+  const offerLight = item.suggestLight && card.nextLevel !== 'light'
   const change = () => setChanging(true)
+  const latest = latestOf(item)
 
   return (
     <>
-      <div className={item.result === 'full' ? 'rv-turn' : undefined}>
-        <Card card={card} compact sub={`${card.count} of ${card.needed} ${plural(card.needed)}`} />
+      <div className={latest.result === 'full' ? 'rv-turn' : undefined}>
+        <Card card={card} compact sub={`${latest.count} of ${latest.needed} ${plural(latest.needed)}`} />
       </div>
-      <ResultNote item={item} items={items} held={item.earnsBoon} />
+      <ResultNote item={item} today={today} />
       <Badges kinds={badges} />
-      {late && (
-        <Notice
-          title="Day 7 is still open"
-          actions={[
-            <Button
-              key="did"
-              variant="outline"
-              onClick={async () => setProblem(await send({ type: 'checkIn', runId: card.runId, date: late }))}
-            >
-              I did it
-            </Button>,
-          ]}
-        >
-          If you did it yesterday, add it before you close the week. You have until noon.
-        </Notice>
-      )}
-      {problem && <p role="alert">{problem}</p>}
+      <OpenDays days={openDays([card])} today={today.date} />
       <div className="ui-grow" />
-      {changing ? (
+      {!item.decide ? (
+        <Button onClick={() => onAnswer()}>{last ? 'Close the week' : 'Next'}</Button>
+      ) : changing ? (
         <AmountPicker item={item} onAnswer={answer} onBack={() => setChanging(false)} />
       ) : item.askHabit ? (
         <>
@@ -260,84 +276,91 @@ function CardStep({ item, items, badges, onAnswer }: { item: ReviewItem; items: 
           </Button>
         </>
       )}
-      {!changing && card.coverable.length > 0 && item.result === 'short' && (
-        <Button variant="quiet" onClick={() => open('boons')}>
-          Cover a day with a boon
-        </Button>
-      )}
     </>
   )
 }
 
-function nextWords(item: ReviewItem, answer: Answer) {
+function nextWords(item: ReviewItem, answer: Answer | undefined) {
+  if (!answer) return undefined
   if (answer.next === 'keep') return 'Kept as a habit'
   if (answer.next === 'finish') return 'Finish and get a new card'
-  if (answer.ownAmount) return `Next: ${answer.ownAmount.text}, ${answer.ownAmount.days} ${plural(answer.ownAmount.days)} a week`
+  if (answer.ownAmount) return `Next: ${answer.ownAmount.text}, ${answer.ownAmount.activeDays} ${plural(answer.ownAmount.activeDays)} a week`
   if (answer.level) return `Next: ${item.card.challenge[answer.level === 'light' ? 'light' : 'standard'].text}`
   return 'Keep going'
 }
 
-export function ReviewScreen({ today }: { today: TodayView }) {
-  const review = today.review as ReviewView
-  const { items, newBadges } = review
+/** Every week that is over and not answered yet, card by card. The current week goes on behind it. */
+export function ReviewSheet() {
   const nav = useNav()
+  const today = useToday()
   const [step, setStep] = useState(0)
   const [answers, setAnswers] = useState<Record<string, Answer>>({})
   const [problem, setProblem] = useState<string>()
   const [busy, setBusy] = useState(false)
 
+  const review = today?.review
+  if (!today || !review) {
+    return (
+      <Sheet title="Your week" onClose={nav.close}>
+        {today && !busy && <p>There’s nothing to look back on right now.</p>}
+      </Sheet>
+    )
+  }
+  const { items, newBadges, weeks } = review
   const item = items[step]
   const single = items.length === 1
+  const several = weeks.length > 1
 
   const close = async (all: Record<string, Answer>) => {
     if (busy) return
     setBusy(true)
+    const asked = items.filter((i) => i.decide && all[i.card.runId])
     const failed = await send({
       type: 'reviewWeek',
-      decisions: items.map((i) => ({ runId: i.card.runId, ...all[i.card.runId]! })),
+      weeks,
+      decisions: asked.map((i) => ({ runId: i.card.runId, ...all[i.card.runId]! })),
     })
-    setBusy(false)
-    setProblem(failed)
-    if (failed) return
-    const kept = items.some((i) => all[i.card.runId]!.next === 'keep')
-    nav.toast(kept ? 'This one’s kept. We’ll ask about it once a week.' : 'Week closed.')
+    if (failed) {
+      setBusy(false)
+      return setProblem(failed)
+    }
+    const kept = asked.some((i) => all[i.card.runId]!.next === 'keep')
+    nav.toast(kept ? 'This one’s kept. We’ll ask about it once a week.' : several ? 'Weeks closed.' : 'Week closed.')
     // With no card left, Today already asks for a new one.
     const after = engine.todayView(await loadState(), now())
-    if (!today.canAddCard && after.canAddCard && after.cards.length) nav.open('slot')
+    if (!today.canAddCard && after.canAddCard && after.cards.length) addEventListener('popstate', () => nav.open('slot'), { once: true })
+    nav.close()
   }
 
-  const onAnswer = (runId: string, answer: Answer) => {
-    const all = { ...answers, [runId]: answer }
+  const onAnswer = (runId: string, answer?: Answer) => {
+    const all = answer ? { ...answers, [runId]: answer } : answers
     setAnswers(all)
     setProblem(undefined)
     if (single) void close(all)
     else setStep(step + 1)
   }
 
-  const earned = items.slice(0, step + 1).filter((i) => i.earnsBoon).length
-  const title = !item
-    ? 'Your week'
-    : item.askHabit
-      ? `${item.goodWeeksAfter} good weeks`
-      : RESULT[item.result]
+  const earned = items.slice(0, step + 1).flatMap((i) => i.weeks).filter((w) => w.earnsBoon).length
+  const title = item?.askHabit ? `${item.goodWeeksAfter} good weeks` : several ? 'Your weeks' : item ? RESULT[latestOf(item).result] : 'Your week'
 
   return (
-    <Screen
-      title={title}
-      right={
+    <Sheet title={title} onClose={nav.close}>
+      <div className="rv-top">
+        <p className="ui-quiet">{item && !single && `Card ${step + 1} of ${items.length}`}</p>
         <span key={earned} className={earned ? 'rv-drop' : undefined}>
           <BoonBalance balance={today.boons + earned} onClick={() => nav.open('boons')} />
         </span>
-      }
-    >
+      </div>
       {item ? (
         <>
-          {!single && (
-            <p className="ui-quiet">
-              Card {step + 1} of {items.length}
-            </p>
-          )}
-          <CardStep key={item.card.runId} item={item} items={items} badges={single ? newBadges : []} onAnswer={(a) => onAnswer(item.card.runId, a)} />
+          <CardStep
+            key={item.card.runId}
+            item={item}
+            today={today}
+            badges={single ? newBadges : []}
+            last={single}
+            onAnswer={(a) => onAnswer(item.card.runId, a)}
+          />
           {problem && <p role="alert">{problem}</p>}
         </>
       ) : (
@@ -346,11 +369,10 @@ export function ReviewScreen({ today }: { today: TodayView }) {
             {items.map((i) => (
               <li key={i.card.runId}>
                 <b>{i.card.challenge.title}</b>
-                <span>
-                  {RESULT[i.result]}
-                  {i.earnsBoon && ', one boon'}
-                </span>
-                <span className="ui-quiet">{nextWords(i, answers[i.card.runId]!)}</span>
+                {i.weeks.map((week) => (
+                  <span key={week.weekId}>{resultOf(week)}</span>
+                ))}
+                <span className="ui-quiet">{nextWords(i, answers[i.card.runId])}</span>
               </li>
             ))}
           </ul>
@@ -358,7 +380,7 @@ export function ReviewScreen({ today }: { today: TodayView }) {
           <div className="ui-grow" />
           {problem && <p role="alert">{problem}</p>}
           <Button disabled={busy} onClick={() => void close(answers)}>
-            Close the week
+            {several ? 'Close these weeks' : 'Close the week'}
           </Button>
           <Button
             variant="quiet"
@@ -371,7 +393,7 @@ export function ReviewScreen({ today }: { today: TodayView }) {
           </Button>
         </>
       )}
-    </Screen>
+    </Sheet>
   )
 }
 

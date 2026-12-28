@@ -4,8 +4,8 @@ import { dispatch } from '../../store'
 
 export const SUITS: Suit[] = ['body', 'without', 'mind', 'people']
 
-export const amountText = ({ text, days }: Amount) =>
-  `${text}, ${days === 7 ? 'every day' : `${days} ${days === 1 ? 'day' : 'days'} a week`}`
+export const amountText = ({ text, activeDays }: Amount) =>
+  `${text}, ${activeDays === 7 ? 'every day' : `${activeDays} ${activeDays === 1 ? 'day' : 'days'} a week`}`
 
 /** Why a card cannot be taken, hidden or deleted now. */
 export function refusalText(reason: Refusal, goodWeeksToAdd = 0): string {

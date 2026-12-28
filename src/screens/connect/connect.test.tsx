@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RemindersSheet, SyncSheet, UsageSheet } from '.'
-import { localDate } from '../../domain/engine/dates'
 import { NavProvider } from '../../nav'
-import { dispatch, eraseEverything, loadDevice, loadState, now } from '../../store'
+import { dispatch, eraseEverything, loadDevice, loadState } from '../../store'
+import { setClock } from '../../test/clock'
 
 const push = vi.hoisted(() => ({ support: 'supported' }))
 vi.mock('../../pwa', async (original) => ({
@@ -15,11 +15,13 @@ vi.mock('../../pwa', async (original) => ({
 
 const fetched = vi.fn()
 beforeEach(async () => {
+  setClock()
   await eraseEverything()
   push.support = 'supported'
   fetched.mockReset()
   vi.stubGlobal('fetch', fetched)
 })
+afterEach(() => vi.useRealTimers())
 
 const show = (sheet: React.ReactNode) => render(<NavProvider>{sheet}</NavProvider>)
 const answer = (status: number, body: object) => new Response(JSON.stringify(body), { status })
@@ -78,7 +80,7 @@ describe('usage sheet', () => {
 
 describe('reminders sheet', () => {
   const running = async () => {
-    await dispatch({ type: 'completeSetup', hiddenTopics: [], startOn: localDate(now()), country: 'GB' })
+    await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
     await dispatch({ type: 'takeCard', challengeId: 'lib:walk', level: 'standard' })
   }
 

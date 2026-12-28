@@ -26,8 +26,8 @@ export type Level = 'light' | 'standard' | 'own'
 export interface Amount {
   /** As shown on the card, such as '20 minutes'. */
   text: string
-  /** Days needed in a week (D9). */
-  days: DayCount
+  /** Active days in a week (D9). The other days are days off, or rest days on a workout card (D50). */
+  activeDays: DayCount
   /** Goal for 'atLeast' and 'atMost', minutes for 'timer'. */
   target?: number
   unit?: string
@@ -70,7 +70,7 @@ export interface Settings extends Synced {
   id: 'settings'
   /** Confirmed 18 or over. */
   adult: boolean
-  /** The first day of the first week. */
+  /** The first Monday (D22). */
   startOn?: LocalDate
   /** ISO country code, or 'other' (D11). */
   country: string
@@ -89,33 +89,39 @@ export interface Cue {
   time?: LocalTime
 }
 
+/** id is `run:${startedOn}:${challengeId}`, so that two devices make the same record. */
 export interface Run extends Synced {
   challengeId: string
   level: Level
   /** Set when level is 'own'. */
   ownAmount?: Amount
   cue?: Cue
+  /** A Monday. */
   startedOn: LocalDate
+  /** What it is, or what it becomes on `endedOn`. */
   state: 'active' | 'finished' | 'kept'
+  /** The day it left the stack. In the future while its last week goes on (D52). */
   endedOn?: LocalDate
   /** Good weeks at which the habit question is asked next. Starts at 10 (D6). */
   askHabitAt: number
 }
 
-/** The shared week (D1). */
+/** A closed week: its review is answered (D48). id is its Monday. A week without a record is still open. */
 export interface Week extends Synced {
-  /** 1, 2, 3 ... Only weeks count here, not pauses. */
-  index: number
-  startedOn: LocalDate
-  /** Set when the review is answered. */
-  reviewedOn?: LocalDate
+  id: LocalDate
+  reviewedOn: LocalDate
 }
 
-export type WeekResult = 'full' | 'covered' | 'short'
+/** 'empty': no check-in at all (D27). 'paused': a pause touched it and the goal was not reached (D28). */
+export type WeekResult = 'full' | 'covered' | 'short' | 'empty' | 'paused'
 
-/** One challenge in one week. id is `${weekId}:${runId}`. */
+/**
+ * One challenge in one week. id is `${weekId}:${runId}`.
+ * A missing record means that the card carried on with the amount of its run.
+ */
 export interface RunWeek extends Synced {
-  weekId: string
+  /** The Monday. */
+  weekId: LocalDate
   runId: string
   amount: Amount
   level: Level
@@ -128,8 +134,9 @@ export interface RunWeek extends Synced {
 /** id is `${runId}:${date}`. */
 export interface CheckIn extends Synced {
   runId: string
-  weekId: string
   date: LocalDate
+  /** A day off, or a rest day on a workout card (D50). */
+  rest?: true
   /** Number reached, or minutes on the timer. */
   value?: number
   /** Journal text. Never leaves the device unencrypted. */
@@ -144,9 +151,8 @@ export interface BoonEntry extends Synced {
   kind: 'start' | 'earned' | 'cover' | 'pause' | 'adjust'
   amount: number
   date: LocalDate
-  /** For 'cover': the run, its week and the day covered (`date`). */
+  /** For 'cover': the run whose day (`date`) is covered. */
   runId?: string
-  weekId?: string
   pauseId?: string
 }
 
@@ -168,12 +174,11 @@ export interface Badge extends Synced {
 }
 
 /**
- * The quick weekly check on a kept habit. id is `${runId}:${weekId}`, with the latest week at the time (D21).
+ * The quick weekly check on a kept habit. id is `${runId}:${Monday of the week it was answered in}` (D21).
  * A "no" lets a fast and a workout run together again (D20).
  */
 export interface KeptCheck extends Synced {
   runId: string
-  weekId: string
   date: LocalDate
   stillDoing: boolean
 }
@@ -254,21 +259,24 @@ export interface DeviceSettings {
 /* ---------- Commands ---------- */
 
 export type Command =
-  | { type: 'completeSetup'; hiddenTopics: Topic[]; startOn: LocalDate; country: string }
+  | { type: 'completeSetup'; hiddenTopics: Topic[]; country: string }
   /** `safetyPassed` must be true for a challenge with a safety check. The answer itself is never stored. */
   | { type: 'takeCard'; challengeId: string; level: Level; ownAmount?: Amount; cue?: Cue; safetyPassed?: boolean }
   | { type: 'hideChallenge'; challengeId: string }
   | { type: 'unhideChallenge'; challengeId: string }
   | { type: 'saveOwn'; challenge: Omit<Challenge, 'id' | 'source'>; id?: string }
   | { type: 'deleteOwn'; id: string }
-  | { type: 'checkIn'; runId: string; date: LocalDate; value?: number; text?: string; person?: string }
+  | { type: 'checkIn'; runId: string; date: LocalDate; rest?: boolean; value?: number; text?: string; person?: string }
   | { type: 'undoCheckIn'; runId: string; date: LocalDate }
   | { type: 'coverDay'; runId: string; date: LocalDate }
   | { type: 'changeLevel'; runId: string; level: Level; ownAmount?: Amount }
   | { type: 'changeCue'; runId: string; cue?: Cue }
   | { type: 'stopRun'; runId: string }
-  /** Closes the week. Needs one decision for each active run. */
-  | { type: 'reviewWeek'; decisions: ReviewDecision[] }
+  /**
+   * Closes the weeks of the review (D48). `weeks` is what the person saw, from `ReviewView.weeks`, so that a week
+   * that ended in the meantime is not closed unseen. One decision for each item with `decide`.
+   */
+  | { type: 'reviewWeek'; weeks: LocalDate[]; decisions: ReviewDecision[] }
   | { type: 'keptCheck'; runId: string; stillDoing: boolean }
   | { type: 'startPause'; kind: 'holiday' | 'health'; from: LocalDate; backOn?: LocalDate }
   | { type: 'endPause' }
@@ -281,7 +289,7 @@ export type Command =
 export interface ReviewDecision {
   runId: string
   next: 'keepGoing' | 'finish' | 'keep'
-  /** Change of amount from the next week on. */
+  /** Change of amount, from the first week without a check-in on (D52). */
   level?: Level
   ownAmount?: Amount
   /** Answer to “I do this without having to remember”, 1 to 5. Needed when the review asks for it. */
@@ -291,17 +299,19 @@ export interface ReviewDecision {
 export type Refusal =
   | 'notSetUp' | 'unknownChallenge' | 'unknownRun' | 'needsSafetyCheck' | 'alreadyRunning'
   | 'stackFull' | 'newestNotSteady' | 'oneFoodAtATime' | 'fastAndWorkout'
-  | 'dayNotOpen' | 'tooEarlyInDay' | 'tooLateForYesterday' | 'alreadyDone'
-  | 'noBoons' | 'coverLimit' | 'cannotCover' | 'nothingMissed'
+  | 'dayNotOpen' | 'tooEarlyInDay' | 'alreadyDone' | 'noRestDays'
+  | 'noBoons' | 'coverLimit' | 'cannotCover' | 'restDaysLeft'
   | 'paused' | 'notPaused' | 'pauseTooLong' | 'invalidDates'
-  | 'weekNotOver' | 'reviewFirst' | 'missingDecision' | 'habitScoreNeeded' | 'habitNotReady'
+  | 'weekNotOver' | 'reviewChanged' | 'missingDecision' | 'habitScoreNeeded' | 'habitNotReady'
   | 'fastTooLong' | 'notAllowed' | 'invalidInput'
 
 export type ReduceResult = { ok: true; changes: Change[] } | { ok: false; reason: Refusal }
 
 /* ---------- View models ---------- */
 
-export type Pip = 'done' | 'covered' | 'missed' | 'today' | 'open'
+/** 'missed': a past day that nothing fills yet. It can still be filled while its week is open (D47). */
+export type Pip = 'done' | 'rest' | 'covered' | 'paused' | 'missed' | 'today' | 'open'
+export type DayAction = 'checkIn' | 'rest' | 'cover' | 'undo'
 export type Stage = 'new' | 'tried' | 'steady' | 'kept'
 
 export interface CardView {
@@ -314,17 +324,27 @@ export interface CardView {
   corner: number | 'K'
   goodWeeks: number
   stage: Stage
-  /** One for each day needed, in the order they fill in. */
+  /** Always seven, Monday to Sunday (D50). */
   pips: Pip[]
-  /** Done and covered days. */
+  /** Active days done or covered, never above `needed`. */
   count: number
+  /** Active days the week needs. */
   needed: DayCount
+  /** Rest days that can still be taken this week. A paused day uses one up. */
+  restLeft: number
+  /** Checked in today, a rest day included. */
   doneToday: boolean
   /** Today's check-in, if there is one. */
   todayCheckIn?: CheckIn
   canCheckIn: boolean
+  /** Today can be a rest day, at any time of the day. */
+  canRest: boolean
+  /** Today's check-in can be taken back. */
+  canUndo: boolean
   /** False while a card waits for the next week. */
   joined: boolean
+  /** This is its last week: what it becomes on the next Monday (D52). */
+  leaving?: 'finished' | 'kept'
   /** The level and amount from the next week on. */
   nextLevel: Level
   nextAmount: Amount
@@ -334,25 +354,36 @@ export interface CardView {
   journal: { date: LocalDate; text?: string; person?: string }[]
   /** Set when the check-in opens later today. */
   opensAt?: LocalTime
-  /** Set while yesterday is missed and can still be acted on (D10). */
-  yesterday?: { date: LocalDate; canCheckIn: boolean; canCover: boolean }
-  /** Missed days that a boon can cover now. */
-  coverable: LocalDate[]
+  /** The past days of every open week, in date order, with what can be done for each now (D47). */
+  pastDays: { date: LocalDate; can: DayAction[] }[]
   /** Days 1 to 3 of every alcohol week show the warning again (D19). */
   showSafetyReminder: boolean
   /** One sentence for screen readers. */
   label: string
 }
 
-export interface ReviewItem {
-  card: CardView
+export interface ReviewWeek {
+  /** The Monday. */
+  weekId: LocalDate
   result: WeekResult
+  count: number
+  needed: DayCount
   earnsBoon: boolean
   /** Full week, but four boons are already held. */
   boonsFull: boolean
-  /** Good weeks after this week is closed. */
+}
+
+/** One card with all its weeks that are over. */
+export interface ReviewItem {
+  /** As it stands in the latest of these weeks. `pastDays` holds the days of these weeks only. */
+  card: CardView
+  /** Oldest first, never empty. */
+  weeks: ReviewWeek[]
+  /** False for a card that was stopped or already has its answer: it only shows its result. */
+  decide: boolean
+  /** Good weeks after the review is answered. */
   goodWeeksAfter: number
-  /** This week makes it steady, so a slot opens. */
+  /** The review makes it steady, so a slot opens. */
   becomesSteady: boolean
   askHabit: boolean
   suggestLight: boolean
@@ -363,7 +394,8 @@ export interface ReviewItem {
 }
 
 export interface ReviewView {
-  weekIndex: number
+  /** The Mondays of the weeks it covers, oldest first. The answer sends them back. */
+  weeks: LocalDate[]
   items: ReviewItem[]
   newBadges: BadgeKind[]
 }
@@ -376,23 +408,26 @@ export interface PauseView {
 
 export interface TodayView {
   /**
-   * setup: not set up yet. choose: no running challenge. waiting: the first week starts later.
-   * running, paused and review speak for themselves.
+   * setup: not set up yet. choose: no card. waiting: the cards start on a later Monday.
+   * running and paused speak for themselves. A review never hides any of these: see `review`.
    */
-  mode: 'setup' | 'choose' | 'waiting' | 'running' | 'paused' | 'review'
+  mode: 'setup' | 'choose' | 'waiting' | 'running' | 'paused'
   date: LocalDate
+  /** The calendar week, counted from the first Monday. 0 before it. */
   weekIndex: number
-  /** 1 to 7 while a week runs. */
-  dayOfWeek?: number
+  /** 1 for Monday to 7 for Sunday. */
+  dayOfWeek: number
+  /** While waiting: the Monday the cards start. */
   startsOn?: LocalDate
   /** Newest first. */
   cards: CardView[]
   boons: number
   pause?: PauseView
+  /** Set while a week that is over waits for its answer. The current week goes on beside it. */
   review?: ReviewView
-  /** The day a card taken now would start. While a pause is open, only a rough guess. */
-  newCardStartsOn?: LocalDate
-  /** A slot is open. A card taken now joins when the next week starts, or today if none runs. */
+  /** The Monday a card taken now would start. */
+  newCardStartsOn: LocalDate
+  /** A slot is open on that Monday. */
   canAddCard: boolean
   /** Good weeks still needed on the newest card before another can join. */
   goodWeeksToAdd?: number
@@ -403,24 +438,26 @@ export interface TodayView {
 }
 
 export interface YearCell {
-  state: 'full' | 'covered' | 'short' | 'paused' | 'now' | 'open'
+  /** 'review': over, with check-ins, and not answered yet. 'open': still to come. */
+  state: WeekResult | 'review' | 'now' | 'open'
   /** Suit of that week's newest card. */
   suit?: Suit
 }
 
-/** What happened in one filled cell of the year. */
+/** What happened in one week of the year. */
 export interface YearDetail {
-  /** First day of the week, or of the seven paused days. */
+  /** The Monday. */
   from: LocalDate
+  /** A pause touched the week. */
   pause?: Pause['kind']
-  /** The cards of that week, newest first. Empty for a pause. */
+  /** The cards of that week, newest first. `result` is set once the week is closed. */
   cards: { runId: string; title: string; suit: Suit; amount: string; count: number; needed: number; result?: WeekResult }[]
 }
 
 export interface YearView {
   /** Always 52. */
   cells: YearCell[]
-  /** One for each filled cell, at the same index as in `cells`. */
+  /** One for each week up to the current one, at the same index as in `cells`. */
   details: YearDetail[]
   /** Position in the year, 1 to 52. */
   position: number

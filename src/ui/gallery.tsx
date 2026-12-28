@@ -15,6 +15,8 @@ const year: YearCell[] = Array.from({ length: 52 }, (_, i) => {
   if (i > 13) return { state: 'open' }
   if (i === 13) return { state: 'now', suit: 'mind' }
   if (i === 7) return { state: 'paused' }
+  if (i === 8) return { state: 'empty', suit: 'people' }
+  if (i === 12) return { state: 'review', suit: 'mind' }
   const suit: Suit = i < 4 ? 'body' : i < 10 ? 'people' : 'mind'
   return { state: i === 5 ? 'short' : i === 2 || i === 11 ? 'covered' : 'full', suit }
 })
@@ -39,7 +41,7 @@ function Gallery() {
         <GoodWeekTrack goodWeeks={2} />
         <Button onClick={() => setPips(['done', 'done', 'done', 'done', 'today', 'open', 'open'])}>Done for today</Button>
         <Button variant="outline">Make it lighter or harder</Button>
-        <Button variant="quiet">Not today</Button>
+        <Button variant="quiet">Rest day</Button>
         <Button disabled>Disabled</Button>
         <Notice title="Yesterday is open" actions={<><Button variant="outline">I did it</Button><Button variant="outline">Use a boon</Button><Button variant="quiet">Leave it</Button></>}>
           Cover it with a boon, or leave it and carry on.
@@ -51,11 +53,8 @@ function Gallery() {
           <Card compact card={cardView({ runId: 'd', suit: 'people', title: 'One friend a day', corner: 2, cue: 'After work', pips: ['done', 'done', 'done', 'today', 'open', 'open', 'open'] })} />
         </Stack>
         <h2>Every day state, kept and paused</h2>
-        <Card card={cardView({ suit: 'without', title: 'No alcohol', corner: 'K', pips: ['done', 'covered', 'missed', 'today', 'open', 'open', 'open'] })} />
-        <Card compact card={cardView({ suit: 'mind', title: 'Make something', pips: ['done', 'done', 'today', 'open', 'open'] })} paused={{ backOn: '2027-01-09' }} />
-        {([1, 2, 3, 4, 6] as const).map((n) => (
-          <Card key={n} compact card={cardView({ suit: 'body', title: n === 1 ? '1 day' : `${n} days`, pips: Array<Pip>(n).fill('open') })} />
-        ))}
+        <Card card={cardView({ suit: 'without', title: 'No alcohol', corner: 'K', pips: ['done', 'rest', 'covered', 'paused', 'missed', 'today', 'open'] })} />
+        <Card compact card={cardView({ suit: 'mind', title: 'Make something', pips: ['done', 'rest', 'paused', 'paused', 'open', 'open', 'open'] })} paused={{ backOn: '2027-01-09' }} />
         <h2>Marks</h2>
         <BoonRow balance={2} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -78,7 +77,7 @@ function Gallery() {
         <ToggleRow label="Smoking and vaping" included={false} onChange={() => {}} />
         <ChipGroup legend="I’ll do it after…" value={cue} onChange={setCue} options={['Breakfast', 'Lunch', 'Work', 'Dinner', 'Something else'].map((l) => ({ value: l.toLowerCase(), label: l }))} />
         <ScalePicker legend="“I do this without having to remember.”" max={5} value={score} onChange={setScore} lowLabel="Not at all" highLabel="Completely" />
-        <ScalePicker legend="Days a week" max={7} value={5} onChange={() => {}} />
+        <ScalePicker legend="Active days a week" max={7} value={5} onChange={() => {}} />
         <NumberStepper label="Time" unit="minutes" value={minutes} onChange={setMinutes} step={5} max={600} />
         <Field label="What will you do, or go without?" defaultValue="Practise guitar" hint="Keep it short." />
         <TextArea label="Today’s note" placeholder="Three good things" />

@@ -14,18 +14,10 @@ export function longDate(date: LocalDate): string {
   return `${get('weekday')} ${get('day')} ${get('month')}`
 }
 
-/** 'Thu 28 Dec' */
-export function shortDate(date: LocalDate): string {
-  const get = dateParts(date, { weekday: 'short', day: 'numeric', month: 'short' })
-  return `${get('weekday')} ${get('day')} ${get('month')}`
-}
-
 /** When a card taken now starts. */
 export function startLine(today: TodayView): string {
-  if (today.mode === 'paused') return 'It joins when your next week starts.'
   const date = today.newCardStartsOn
-  if (!date || date <= today.date) return 'It starts today.'
-  return today.cards.length ? `It joins your next week, on ${longDate(date)}.` : `Your week starts on ${longDate(date)}.`
+  return date <= today.date ? 'It starts today.' : `It starts on ${longDate(date)}.`
 }
 
 export function moreGoodWeeks(n: number): string {

@@ -8,7 +8,7 @@ export const emptyState = (): AppState => ({
   own: [], runs: [], weeks: [], runWeeks: [], checkIns: [], boons: [], pauses: [], badges: [], keptChecks: [], people: [], outings: [],
 })
 
-const amount = { text: '20 minutes', days: 4 as const, target: 20, unit: 'minutes' }
+const amount = { text: '20 minutes', activeDays: 4 as const, target: 20, unit: 'minutes' }
 
 /** One record with every optional field in every table, and two tombstones. */
 export const fullState = (): AppState => ({
@@ -21,20 +21,21 @@ export const fullState = (): AppState => ({
     id: 'r1', updatedAt: 5, challengeId: 'own:1', level: 'own', ownAmount: amount, cue: { text: 'After lunch', time: '13:00' },
     startedOn: '2027-01-04', state: 'finished', endedOn: '2027-01-11', askHabitAt: 10,
   }],
-  weeks: [{ id: 'w1', updatedAt: 5, index: 1, startedOn: '2027-01-04', reviewedOn: '2027-01-11' }],
-  runWeeks: [{ id: 'w1:r1', updatedAt: 5, weekId: 'w1', runId: 'r1', amount, level: 'own', switchedToLight: false, result: 'covered' }],
+  weeks: [{ id: '2027-01-04', updatedAt: 5, reviewedOn: '2027-01-11' }],
+  runWeeks: [{ id: '2027-01-04:r1', updatedAt: 5, weekId: '2027-01-04', runId: 'r1', amount, level: 'own', switchedToLight: false, result: 'covered' }],
   checkIns: [
-    { id: 'r1:2027-01-04', updatedAt: 5, runId: 'r1', weekId: 'w1', date: '2027-01-04', value: 20, text: 'Grüße ✏️\nline two', person: 'Sam' },
+    { id: 'r1:2027-01-04', updatedAt: 5, runId: 'r1', date: '2027-01-04', value: 20, text: 'Grüße ✏️\nline two', person: 'Sam' },
     { id: 'r1:2027-01-06', updatedAt: 6, deleted: true } as never,
+    { id: 'r1:2027-01-07', updatedAt: 5, runId: 'r1', date: '2027-01-07', rest: true },
   ],
   boons: [
-    { id: 'cover:r1:2027-01-05', updatedAt: 6, kind: 'cover', amount: -1, date: '2027-01-05', runId: 'r1', weekId: 'w1' },
+    { id: 'cover:r1:2027-01-05', updatedAt: 6, kind: 'cover', amount: -1, date: '2027-01-05', runId: 'r1' },
     { id: 'pause:p1', updatedAt: 7, kind: 'pause', amount: -1, date: '2027-01-12', pauseId: 'p1' },
     { id: 'start', updatedAt: 4, kind: 'start', amount: 1, date: '2027-01-04' },
   ],
   pauses: [{ id: 'p1', updatedAt: 7, kind: 'holiday', from: '2027-01-12', backOn: '2027-01-19' }],
   badges: [{ id: 'firstOwn', updatedAt: 5, earnedOn: '2027-01-04' }],
-  keptChecks: [{ id: 'r1:w1', updatedAt: 5, runId: 'r1', weekId: 'w1', date: '2027-01-11', stillDoing: true }],
+  keptChecks: [{ id: 'r1:2027-01-11', updatedAt: 5, runId: 'r1', date: '2027-01-11', stillDoing: true }],
   people: [
     { id: 'h1', updatedAt: 5, name: 'Sam', kind: 'friend', phone: '000' },
     { id: 'h2', updatedAt: 8, deleted: true } as never,
@@ -52,7 +53,7 @@ export const fakeEngine: Engine = {
       case 'completeSetup':
         return ok(
           { table: 'settings', record: { ...state.settings, adult: true, updatedAt } as never },
-          { table: 'boons', record: { id: 'start', updatedAt, kind: 'start', amount: 1, date: command.startOn } as never },
+          { table: 'boons', record: { id: 'start', updatedAt, kind: 'start', amount: 1, date: '2027-01-04' } as never },
         )
       case 'coverDay': {
         const balance = state.boons.reduce((sum, entry) => sum + entry.amount, 0)
@@ -72,7 +73,7 @@ export const fakeEngine: Engine = {
   },
   apply: (state) => state,
   todayView: (state, at) => ({
-    mode: state.settings.adult ? 'choose' : 'setup', date: at.toDateString(), weekIndex: 0, cards: [],
+    mode: state.settings.adult ? 'choose' : 'setup', date: at.toDateString(), weekIndex: 0, dayOfWeek: 1, newCardStartsOn: '2027-01-04', cards: [],
     boons: state.boons.reduce((sum, entry) => sum + entry.amount, 0), canAddCard: false, keptDue: [], suggestLightAfterPause: false,
   }),
   yearView: (_state, _at, year = 1) => ({ cells: [], details: [], position: 1, year, challenges: [], badges: [] }),

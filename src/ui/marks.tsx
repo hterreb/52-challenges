@@ -21,6 +21,9 @@ const SHAPES: Record<Suit, { solid: string; outline: string }> = {
   },
   people: { solid: PAIR, outline: PAIR },
 }
+/** A rest day or a day off, and a paused day (D50). */
+export const MOON = 'M13.5 2.5A10 10 0 1 0 21.8 17A8.5 8.5 0 0 1 13.5 2.5Z'
+export const BARS = 'M7 4h1a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM16 4h1a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z'
 const SEAL =
   'M12 2.3A2.81 2.81 0 0 1 16.85 3.6A2.81 2.81 0 0 1 20.4 7.15A2.81 2.81 0 0 1 21.7 12A2.81 2.81 0 0 1 20.4 16.85A2.81 2.81 0 0 1 16.85 20.4A2.81 2.81 0 0 1 12 21.7A2.81 2.81 0 0 1 7.15 20.4A2.81 2.81 0 0 1 3.6 16.85A2.81 2.81 0 0 1 2.3 12A2.81 2.81 0 0 1 3.6 7.15A2.81 2.81 0 0 1 7.15 3.6A2.81 2.81 0 0 1 12 2.3Z'
 
@@ -107,7 +110,9 @@ const CELL_WORDS: Record<YearCell['state'], string> = {
   full: 'Full week',
   covered: 'Covered',
   short: 'Short week',
+  empty: 'Empty',
   paused: 'Paused',
+  review: 'To look back on',
   now: 'This week',
   open: 'To come',
 }
@@ -131,7 +136,7 @@ function MiniWeek({ state, suit }: YearCell) {
 function yearLabel(cells: YearCell[]): string {
   const count = (s: YearCell['state']) => cells.filter((c) => c.state === s).length
   const now = cells.findIndex((c) => c.state === 'now')
-  const parts = [`${count('full')} full`, `${count('covered')} covered`, `${count('short')} short`, `${count('paused')} paused`]
+  const parts = [`${count('full')} full`, `${count('covered')} covered`, `${count('short')} short`, `${count('empty')} empty`, `${count('paused')} paused`]
   return `Your year: ${parts.join(', ')}${now < 0 ? '' : `, this is week ${now + 1}`}.`
 }
 
@@ -139,7 +144,9 @@ const KEY: YearCell[] = [
   { state: 'full', suit: 'body' },
   { state: 'covered', suit: 'body' },
   { state: 'short', suit: 'people' },
+  { state: 'empty' },
   { state: 'paused' },
+  { state: 'review', suit: 'mind' },
   { state: 'now', suit: 'mind' },
   { state: 'open' },
 ]

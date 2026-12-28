@@ -217,19 +217,22 @@ function preview(challenge: Challenge, amount: Amount): CardView {
     corner: 1,
     goodWeeks: 0,
     stage: 'new',
-    pips: Array(amount.days).fill('open'),
+    pips: Array(7).fill('open'),
     count: 0,
-    needed: amount.days,
+    needed: amount.activeDays,
     doneToday: false,
     canCheckIn: false,
-    coverable: [],
+    canRest: false,
+    canUndo: false,
+    restLeft: 7 - amount.activeDays,
+    pastDays: [],
     showSafetyReminder: false,
     joined: false,
     nextLevel: 'standard',
     nextAmount: amount,
     lightNow: false,
     journal: [],
-    label: `${challenge.title}. ${amount.days} ${amount.days === 1 ? 'day' : 'days'} a week.`,
+    label: `${challenge.title}. ${amount.activeDays} ${amount.activeDays === 1 ? 'day' : 'days'} a week.`,
   }
 }
 
@@ -237,7 +240,7 @@ const NUMBERS = ['atLeast', 'atMost', 'timer']
 
 function hint(amount: Amount) {
   // “Two this week” already says how many days.
-  return amount.days === 7 || amount.text.endsWith('this week') ? amount.text : `${amount.text}, ${amount.days} ${amount.days === 1 ? 'day' : 'days'} a week`
+  return amount.activeDays === 7 || amount.text.endsWith('this week') ? amount.text : `${amount.text}, ${amount.activeDays} ${amount.activeDays === 1 ? 'day' : 'days'} a week`
 }
 
 interface OfferProps {
@@ -267,8 +270,8 @@ function Offer({ challenge, today, initialCue, note, problem, busy, onTake, onSw
 
   const numberText = unit ? `${number} ${number === 1 ? unit.replace(/s$/, '') : unit}` : `${number} a day`
   const ownAmount: Amount = counted
-    ? { text: numberText, days: standard.days, target: number, ...(unit && { unit }) }
-    : { text: words.trim(), days: standard.days }
+    ? { text: numberText, activeDays: standard.activeDays, target: number, ...(unit && { unit }) }
+    : { text: words.trim(), activeDays: standard.activeDays }
   const amount = level === 'own' ? ownAmount : challenge[level]
   const missing = level === 'own' && !ownAmount.text
 

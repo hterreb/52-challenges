@@ -16,6 +16,14 @@ export const addDays = (date: LocalDate, days: number) => fromDayNumber(dayNumbe
 export const daysBetween = (from: LocalDate, to: LocalDate) => dayNumber(to) - dayNumber(from)
 export const later = (a: LocalDate, b: LocalDate) => (a > b ? a : b)
 
+/** The Monday of the week that holds this day (D22). It is also the ID of that week. */
+export const mondayOf = (date: LocalDate) => addDays(date, -((((dayNumber(date) + 3) % 7) + 7) % 7))
+/** Monday to Sunday. */
+export const weekDays = (monday: LocalDate) => {
+  const first = dayNumber(monday)
+  return Array.from({ length: 7 }, (_, i) => fromDayNumber(first + i))
+}
+
 export const isDate = (value: unknown): value is LocalDate =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && fromDayNumber(dayNumber(value)) === value
 

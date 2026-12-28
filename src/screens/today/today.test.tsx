@@ -37,7 +37,7 @@ beforeEach(async () => {
   localStorage.clear()
   reminders.mockClear()
   await eraseEverything()
-  await ok({ type: 'completeSetup', hiddenTopics: [], startOn: date(1), country: 'GB' })
+  await ok({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
 })
 afterEach(() => vi.useRealTimers())
 
@@ -201,23 +201,74 @@ describe('people', () => {
   })
 })
 
-describe('the day after a miss', () => {
-  beforeEach(async () => {
-    await take('lib:walk')
-    at(2, '09:00')
+describe('rest days (D50)', () => {
+  it('says “Rest day” for a workout instead of “Not today”, and fills the day with it', async () => {
+    const workout = await take('lib:work-out')
+    render(<App />)
+    await button('Done for today')
+    none('Not today')
+    await press('Rest day')
+    await says('Rest day. 1 of 7.')
+    await says('Rest day. See you tomorrow.')
+    expect(await checkIns()).toMatchObject([{ runId: workout, date: date(1), rest: true }])
+    expect(document.querySelectorAll('.ui-card .ui-pip')).toHaveLength(7)
+    expect(document.querySelectorAll('.ui-card .ui-pip--rest')).toHaveLength(1)
+    await press('Undo')
+    await button('Rest day')
+    expect(await checkIns()).toHaveLength(0)
   })
 
-  it('offers “I did it” until noon, with undo', async () => {
+  it('says “Day off” on other cards, and “Not today” again once none is left', async () => {
+    const card = await take('lib:one-thing')
+    for (const day of [1, 2]) {
+      at(day)
+      await ok({ type: 'checkIn', runId: card, date: date(day), rest: true })
+    }
+    const first = render(<App />)
+    await says('Day off. See you tomorrow.')
+    first.unmount()
+    at(3)
+    render(<App />)
+    await button('Not today')
+    none('Day off')
+  })
+
+  it('takes a day off in the morning, when the check-in is not open yet', async () => {
+    await ok({
+      type: 'saveOwn',
+      challenge: {
+        suit: 'without', name: 'Screens', title: 'No screens in bed', standard: { text: 'All night', activeDays: 5 }, light: { text: 'After ten', activeDays: 5 },
+        checkType: 'tap', topics: [], food: false, workout: false, evening: true, boonCover: true,
+      },
+    })
+    await take((await loadState()).own[0]!.id)
+    at(1, '10:00')
+    render(<App />)
+    await says(/You can check in from 18:00/)
+    none('Done for today')
+    await press('Day off')
+    await says('Day off. 1 of 7.')
+  })
+})
+
+describe('past days that are still open (D47)', () => {
+  let walk: string
+  beforeEach(async () => {
+    walk = await take('lib:walk')
+    at(2, '20:00')
+  })
+
+  it('offers “I did it” for yesterday at any time of the day, with undo', async () => {
     render(<App />)
     await says('Yesterday is open')
     // Today's check-in is not blocked.
     await button('Done for today')
     await press('I did it')
-    await press('Undo yesterday')
-    await says('Yesterday is open')
-    await press('I did it')
     await says('Yesterday is filled in')
     expect((await checkIns())[0]!.date).toBe(date(1))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Undo' })[0]!)
+    await says('Yesterday is open')
+    expect(await checkIns()).toHaveLength(0)
   })
 
   it('spends a boon', async () => {
@@ -238,12 +289,70 @@ describe('the day after a miss', () => {
     expect(screen.queryByText('Yesterday is open')).toBeNull()
   })
 
-  it('has no “I did it” after noon', async () => {
-    at(2, '13:00')
+  it('lists several days, and fills them one by one', async () => {
+    at(4)
+    render(<App />)
+    await says('Three days are open')
+    await press('Monday')
+    await says('How was Monday?')
+    await press('Back')
+    await press('Tuesday')
+    await press('I did it')
+    await says('Tuesday is filled in')
+    await press('Next')
+    await says('Two days are open')
+    none('Tuesday')
+    await press('Yesterday')
+    await press('I did it')
+    await says('Yesterday is filled in')
+    await press('Next')
+    await says('Monday is open')
+    expect((await checkIns()).map((c) => c.date).sort()).toEqual([date(2), date(3)])
+  })
+
+  it('offers a rest day for a past day too', async () => {
+    await ok({ type: 'stopRun', runId: walk })
+    at(8)
+    await take('lib:work-out')
+    at(9)
     render(<App />)
     await says('Yesterday is open')
-    none('I did it')
-    await button('Use a boon')
+    const notice = within(screen.getByRole('region', { name: 'Yesterday is open' }))
+    expect(notice.queryByRole('button', { name: 'Use a boon' })).toBeNull()
+    fireEvent.click(notice.getByRole('button', { name: 'Rest day' }))
+    await says('Yesterday is filled in')
+    expect(await checkIns()).toMatchObject([{ date: date(8), rest: true }])
+  })
+
+  it('keeps a long list behind one button', async () => {
+    at(7)
+    render(<App />)
+    await says('6 days are open')
+    none('Monday')
+    await press('Show the days')
+    await button('Monday')
+  })
+})
+
+describe('a week that waits for its review (D27)', () => {
+  it('does not stand in the way of today', async () => {
+    const walk = await take('lib:walk')
+    await ok({ type: 'checkIn', runId: walk, date: date(1) })
+    at(8)
+    render(<App />)
+    await says('Last week is ready')
+    await press('Done for today')
+    await says('Good to have you back. Done. 1 of 7.')
+    await says('Last week is ready')
+    await press('Look back')
+    await screen.findByRole('dialog', { name: 'Short week' })
+  })
+
+  it('counts the weeks after a long absence', async () => {
+    await take('lib:walk')
+    at(23)
+    render(<App />)
+    await says('Three weeks are ready')
   })
 })
 
@@ -278,7 +387,7 @@ async function goodWeeks(runId: string, weeks: number) {
     }
     at(w * 7 + 8)
     const habit = w === 9
-    await ok({ type: 'reviewWeek', decisions: [{ runId, next: habit ? 'keep' : 'keepGoing', ...(habit && { habitScore: 4 }) }] })
+    await ok({ type: 'reviewWeek', weeks: [date(w * 7 + 1)], decisions: [{ runId, next: habit ? 'keep' : 'keepGoing', ...(habit && { habitScore: 4 }) }] })
   }
   return weeks * 7 + 1
 }
@@ -317,11 +426,9 @@ describe('the stack', () => {
   it('asks about a kept habit once a week', async () => {
     const walk = await take('lib:walk')
     const next = await goodWeeks(walk, 10)
-    // A week that starts three days later, so the check is due in the middle of it.
-    at(next + 3)
     const journal = await take('lib:journal')
-    // Nothing is missed, so no other news stands in the way.
-    for (let d = next + 3; d < next + 7; d++) {
+    // Nothing is open, so no other news stands in the way.
+    for (let d = next; d < next + 7; d++) {
       at(d)
       await ok({ type: 'checkIn', runId: journal, date: today() })
     }

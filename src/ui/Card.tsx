@@ -1,19 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import type { CardView, LocalDate, Pip } from '../domain/types'
-import { BoonSeal, SealShape, SuitIcon, SuitShape } from './marks'
+import { BARS, BoonSeal, MOON, SealShape, SuitIcon, SuitShape } from './marks'
 
-/* Where the pips sit, as [column, half row], in the order the days fill. */
-const SPOTS: Record<number, [number, number][]> = {
-  1: [[1, 2]],
-  2: [[1, 0], [1, 4]],
-  3: [[1, 0], [1, 2], [1, 4]],
-  4: [[0, 0], [2, 0], [0, 4], [2, 4]],
-  5: [[0, 0], [2, 0], [1, 2], [0, 4], [2, 4]],
-  6: [[0, 0], [2, 0], [0, 2], [2, 2], [0, 4], [2, 4]],
-  7: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2], [0, 4], [2, 4]],
-}
+/* Where the seven days sit, as [column, half row], Monday to Sunday from the top left. */
+const SPOTS: [number, number][] = [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2], [0, 4], [2, 4]]
 
-const filled = (p: Pip | undefined) => p === 'done' || p === 'covered'
+const filled = (p: Pip | undefined) => p === 'done' || p === 'rest' || p === 'covered'
 
 /** The index of the pip that was filled since the card was first shown. */
 function useStamp(runId: string, pips: Pip[]): number | undefined {
@@ -28,7 +20,13 @@ function useStamp(runId: string, pips: Pip[]): number | undefined {
 function PipShape({ card, pip, stamp }: { card: CardView; pip: Pip; stamp?: boolean }) {
   return (
     <svg className={`ui-pip ui-pip--${pip}${stamp ? ' ui-stamp' : ''}`} viewBox="0 0 24 24" aria-hidden="true">
-      {pip === 'covered' ? <SealShape held /> : <SuitShape suit={card.challenge.suit} outline={pip !== 'done'} />}
+      {pip === 'covered' ? (
+        <SealShape held />
+      ) : pip === 'rest' || pip === 'paused' ? (
+        <path d={pip === 'rest' ? MOON : BARS} />
+      ) : (
+        <SuitShape suit={card.challenge.suit} outline={pip !== 'done'} />
+      )}
     </svg>
   )
 }
@@ -74,7 +72,7 @@ export function Card({ card, compact, sub = card.cue?.text, paused }: CardProps)
       <div className="ui-card-body">
         <div className="ui-pips">
           {card.pips.map((pip, i) => {
-            const [col, row] = SPOTS[card.pips.length]![i]!
+            const [col, row] = SPOTS[i]!
             return (
               <div key={i} className="ui-spot" style={{ gridColumn: col + 1, gridRow: `${row + 1} / span 2` }}>
                 <PipShape key={pip} card={card} pip={pip} stamp={stamp === i} />
@@ -100,7 +98,7 @@ export function Card({ card, compact, sub = card.cue?.text, paused }: CardProps)
 /** What an older card shows when a newer one lies on it, with its own check. Without `onCheck` there is no check button: the top of a card that is not taken yet. */
 export function CardStrip({ card, onCheck, onSelect }: { card: CardView; onCheck?: () => void; onSelect?: () => void }) {
   const stamp = useStamp(card.runId, card.pips)
-  const off = !card.doneToday && !card.canCheckIn
+  const off = card.doneToday ? !card.canUndo : !card.canCheckIn
   const info = (
     <>
       <Corner card={card} />
@@ -111,7 +109,7 @@ export function CardStrip({ card, onCheck, onSelect }: { card: CardView; onCheck
             <PipShape key={`${i}${pip}`} card={card} pip={pip} stamp={stamp === i} />
           ))}
         </span>
-        {off && card.opensAt && <span className="ui-card-sub">From {card.opensAt}</span>}
+        {card.opensAt && <span className="ui-card-sub">From {card.opensAt}</span>}
       </span>
     </>
   )

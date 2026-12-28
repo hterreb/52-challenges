@@ -23,7 +23,7 @@ function specRows() {
             name,
             standard,
             light,
-            days: Number(days),
+            activeDays: Number(days),
             check: /\bCheck\b/.test(notes),
             food: /\bFood\b/.test(notes),
             note: notes.replace(/\b(Check|Food)\b,?|\*\*\[D\d+\]\*\*/g, '').trim() || undefined,
@@ -41,7 +41,7 @@ describe('library', () => {
       name: c.name,
       standard: c.standard.text,
       light: c.light.text,
-      days: c.standard.days,
+      activeDays: c.standard.activeDays,
       check: c.safety !== undefined,
       food: c.food,
       note: c.note,
@@ -52,7 +52,7 @@ describe('library', () => {
 
   it('gives each light version its own number of days (D9)', () => {
     const fewer = Object.fromEntries(
-      library.filter((c) => c.light.days !== c.standard.days).map((c) => [c.name, c.light.days]),
+      library.filter((c) => c.light.activeDays !== c.standard.activeDays).map((c) => [c.name, c.light.activeDays]),
     )
     expect(fewer).toEqual({
       'Cook dinner': 4,

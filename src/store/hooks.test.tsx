@@ -11,7 +11,7 @@ afterEach(async () => {
   await eraseEverything()
 })
 
-const setUp = () => dispatch({ type: 'completeSetup', hiddenTopics: [], startOn: '2027-01-04', country: 'GB' })
+const setUp = () => dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
 
 describe('hooks', () => {
   it('are undefined while loading, then follow the data', async () => {

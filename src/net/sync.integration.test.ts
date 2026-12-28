@@ -1,8 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { localDate } from '../domain/engine/dates'
 import type { AppState } from '../domain/types'
-import { dispatch, eraseEverything, exportForSync, loadDevice, loadState, now } from '../store'
+import { dispatch, eraseEverything, exportForSync, loadDevice, loadState } from '../store'
 import { fakeServer } from '../test/server'
 import { decrypt, deriveKeys, encrypt, newCode } from './crypto'
 import { deleteFromServer, disableSync, enableSync, noteChange, syncNow } from './sync'
@@ -20,7 +19,7 @@ beforeEach(async () => {
   server.seen.length = 0
 })
 
-const setUp = () => dispatch({ type: 'completeSetup', hiddenTopics: [], startOn: localDate(now()), country: 'GB' })
+const setUp = () => dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
 const addPerson = (name: string) => dispatch({ type: 'savePerson', person: { name, kind: 'friend' } })
 const names = async () => (await loadState()).people.map((p) => p.name).sort()
 const stored = async () => (await server.DB.prepare('SELECT * FROM sync').all()).results as { data: string; version: number }[]

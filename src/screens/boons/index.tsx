@@ -21,14 +21,13 @@ const REFUSALS: Partial<Record<Refusal, string>> = {
   noBoons: 'You don’t hold enough boons for that. You earn one for every full week.',
   coverLimit: 'That’s as many days as boons can cover in this week.',
   cannotCover: 'Boons can’t cover a day for this one. A pause still works.',
-  nothingMissed: 'Nothing is missed, so there is nothing to cover.',
+  restDaysLeft: 'There’s still a day off left for that. It needs no boon.',
   alreadyDone: 'That day is already done.',
   dayNotOpen: 'That day isn’t open any more.',
   paused: 'Those dates overlap a pause you already have.',
   notPaused: 'There is no pause to end.',
   pauseTooLong: 'A holiday pause can be 14 days at most.',
   invalidDates: 'Those dates don’t work. Start today or later, come back after that, and leave a day between two holidays.',
-  reviewFirst: 'Close your week first, then pause.',
   unknownRun: 'That card isn’t running any more.',
 }
 
@@ -175,7 +174,7 @@ function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; a
             />
           </div>
           {planned && planned.from !== from && <p>Today is already done, so the pause starts tomorrow.</p>}
-          <p className="ui-quiet">Your week picks up where it left off.</p>
+          <p className="ui-quiet">Paused days count as days off.</p>
         </>
       )}
       <div className="ui-grow" />

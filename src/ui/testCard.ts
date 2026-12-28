@@ -7,16 +7,17 @@ interface Options {
   title?: string
   corner?: CardView['corner']
   cue?: string
+  /** Seven, Monday to Sunday. */
   pips?: Pip[]
   doneToday?: boolean
   canCheckIn?: boolean
   opensAt?: string
 }
 
-export function cardView({ runId = 'a', suit = 'body', title = 'Walk 20 minutes', corner = 3, cue = 'After lunch', pips = ['today', 'open'], doneToday = false, canCheckIn = true, opensAt }: Options = {}): CardView {
-  const needed = pips.length as CardView['needed']
+export function cardView({ runId = 'a', suit = 'body', title = 'Walk 20 minutes', corner = 3, cue = 'After lunch', pips = ['today', 'open', 'open', 'open', 'open', 'open', 'open'], doneToday = false, canCheckIn = true, opensAt }: Options = {}): CardView {
+  const needed = 7
   const count = pips.filter((p) => p === 'done' || p === 'covered').length
-  const amount = { text: title, days: needed }
+  const amount = { text: title, activeDays: needed } as const
   return {
     runId,
     challenge: { id: `lib:${runId}`, source: 'library', suit, name: title, title, standard: amount, light: amount, checkType: 'tap', topics: [], food: false, workout: false, evening: false, boonCover: true },
@@ -31,13 +32,16 @@ export function cardView({ runId = 'a', suit = 'body', title = 'Walk 20 minutes'
     needed,
     doneToday,
     canCheckIn: canCheckIn && !doneToday,
+    canRest: false,
+    canUndo: doneToday,
+    restLeft: 0,
+    pastDays: [],
     opensAt,
     joined: true,
     nextLevel: 'standard',
     nextAmount: amount,
     lightNow: true,
     journal: [],
-    coverable: [],
     showSafetyReminder: false,
     label: `Week ${corner}. ${title}. ${count} of ${needed} days done.`,
   }

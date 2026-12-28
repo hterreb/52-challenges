@@ -1,12 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, expect, it } from 'vitest'
 import { App } from './App'
-import { dispatch, eraseEverything, now } from './store'
-
-const today = () => {
-  const d = now()
-  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
-}
+import { dispatch, eraseEverything } from './store'
 
 beforeEach(eraseEverything)
 
@@ -17,7 +12,7 @@ it('starts with set-up, without the bottom bar', async () => {
 })
 
 it('shows the three tabs once set up', async () => {
-  await dispatch({ type: 'completeSetup', hiddenTopics: [], startOn: today(), country: 'GB' })
+  await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
   render(<App />)
   const bar = await screen.findByRole('navigation')
   for (const name of ['Today', 'Cards', 'Year']) expect(bar.textContent).toContain(name)

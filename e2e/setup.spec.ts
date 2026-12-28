@@ -25,17 +25,13 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/e2e-large-text.css', (route) => route.fulfill({ contentType: 'text/css', body: 'html { font-size: 200% }' }))
 })
 
-test('set-up leads to the first card, and taking it starts the week', async ({ page }) => {
+test('set-up leads to the first card, which starts on the next Monday', async ({ page }) => {
   await page.goto('/?now=2027-01-02T08:00')
   await expect(page.getByRole('heading', { level: 1, name: 'Are you 18 or over?' })).toBeVisible()
   await check(page)
   await page.getByRole('button', { name: 'Yes, I’m 18 or over' }).click()
   await check(page)
   await page.getByRole('checkbox', { name: 'Alcohol' }).click()
-  await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('radio', { name: 'Another day' }).check()
-  await check(page)
-  await page.getByRole('radio', { name: 'Today' }).check()
   await page.getByRole('button', { name: 'Show my first card' }).click()
 
   await expect(page.getByRole('heading', { level: 1, name: 'Your card this week' })).toBeVisible()
@@ -43,14 +39,14 @@ test('set-up leads to the first card, and taking it starts the week', async ({ p
   await page.getByLabel('After what?').fill('coffee')
   await check(page)
   await page.getByRole('button', { name: 'Take this card' }).click()
-  await expect(page.getByRole('status')).toContainText('Card taken. It starts today.')
-  await expect(page.getByRole('heading', { level: 1, name: 'Your card this week' })).toBeHidden()
+  await expect(page.getByRole('status')).toContainText('Card taken. It starts on Monday 4 January.')
+  await expect(page.getByRole('heading', { level: 1, name: 'Your first week' })).toBeVisible()
+  await check(page)
 })
 
 test('write your own, with the safety check for alcohol', async ({ page }) => {
   await page.goto('/?now=2027-01-02T08:00')
   await page.getByRole('button', { name: 'Yes, I’m 18 or over' }).click()
-  await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: 'Show my first card' }).click()
   await page.getByRole('button', { name: 'Write my own' }).click()
   await page.getByLabel('What will you do, or go without?').fill('No beer')
@@ -90,7 +86,6 @@ test.describe('iPhone in Safari', () => {
     await page.goto('/?now=2027-01-02T08:00')
     await page.getByRole('button', { name: 'Carry on in Safari' }).click()
     await page.getByRole('button', { name: 'Yes, I’m 18 or over' }).click()
-    await page.getByRole('button', { name: 'Next' }).click()
     await page.getByRole('button', { name: 'Show my first card' }).click()
     await page.getByRole('button', { name: 'Year' }).click()
     await page.getByRole('button', { name: 'Settings' }).click()

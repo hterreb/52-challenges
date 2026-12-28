@@ -1,8 +1,8 @@
 import type { Amount, Challenge, DayCount, Suit, Topic } from '../types'
 
-const a = (text: string, days: DayCount = 7, target?: number, unit?: string): Amount => ({
+const a = (text: string, activeDays: DayCount = 7, target?: number, unit?: string): Amount => ({
   text,
-  days,
+  activeDays,
   ...(target !== undefined && { target, unit }),
 })
 

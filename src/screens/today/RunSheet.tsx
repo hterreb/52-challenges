@@ -20,11 +20,11 @@ function Amounts({ card }: { card: CardView }) {
   const unit = checkType === 'timer' ? 'minutes' : (card.nextAmount.unit ?? standard.unit)
   const [level, setLevel] = useState<Level>(card.nextLevel)
   const [text, setText] = useState(card.nextLevel === 'own' ? card.nextAmount.text : '')
-  const [days, setDays] = useState<DayCount>(card.nextAmount.days)
+  const [days, setDays] = useState<DayCount>(card.nextAmount.activeDays)
   const [target, setTarget] = useState(card.nextAmount.target ?? standard.target ?? 0)
 
   // A goal of 0 means something only for 'stay under'.
-  const own: Amount = { text: text.trim(), days, ...(counted && (target > 0 || checkType === 'atMost') && { target, unit }) }
+  const own: Amount = { text: text.trim(), activeDays: days, ...(counted && (target > 0 || checkType === 'atMost') && { target, unit }) }
   const save = () =>
     run({ type: 'changeLevel', runId, level, ...(level === 'own' && { ownAmount: own }) }, 'Saved.')
   const choice = (value: Level, hint: string) => (
@@ -44,7 +44,7 @@ function Amounts({ card }: { card: CardView }) {
             Switch to the light version
           </Button>
           <p className="ui-quiet">
-            {`Light is “${challenge.light.text}”, ${challenge.light.days} ${challenge.light.days === 1 ? 'day' : 'days'} a week. `}
+            {`Light is “${challenge.light.text}”, ${challenge.light.activeDays} ${challenge.light.activeDays === 1 ? 'day' : 'days'} a week. `}
             {card.lightNow
               ? 'It starts now and the days you’ve done stay. This week can still be a good week, but it earns no boon.'
               : 'It starts next week.'}
@@ -59,7 +59,7 @@ function Amounts({ card }: { card: CardView }) {
       {level === 'own' && (
         <>
           <Field label="Your amount, in words" value={text} onChange={(e) => setText(e.target.value)} />
-          <ChipGroup legend="Days a week" options={DAYS} value={days} onChange={setDays} />
+          <ChipGroup legend="Active days a week" options={DAYS} value={days} onChange={setDays} />
           {counted && <NumberStepper label="Your number" unit={unit} value={target} onChange={setTarget} />}
         </>
       )}
@@ -130,7 +130,8 @@ export function RunSheet({ runId }: { runId?: string }) {
       {today && card && (
         <>
           <Card card={card} />
-          {card.doneToday && (
+          {card.leaving && <p>This is its last week.</p>}
+          {card.canUndo && (
             <Button variant="outline" onClick={() => run({ type: 'undoCheckIn', runId: card.runId, date: today.date }, 'Undone.')}>
               Undo today’s check-in
             </Button>

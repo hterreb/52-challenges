@@ -27,7 +27,7 @@ export function OwnForm({ country, old, onSaved }: Props) {
   const { close, toast } = useNav()
   const [title, setTitle] = useState(old?.title ?? '')
   const [suit, setSuit] = useState<Suit>(old?.suit ?? 'body')
-  const [days, setDays] = useState<DayCount>(old?.standard.days ?? 7)
+  const [days, setDays] = useState<DayCount>(old?.standard.activeDays ?? 7)
   const [checkType, setCheckType] = useState<CheckType>(old?.checkType ?? 'tap')
   const [standard, setStandard] = useState(old?.standard.target === undefined ? (old?.standard.text ?? '') : '')
   const [light, setLight] = useState(old?.light.target === undefined ? (old?.light.text ?? '') : '')
@@ -43,8 +43,8 @@ export function OwnForm({ country, old, onSaved }: Props) {
   const unitWord = checkType === 'timer' ? 'minutes' : unit.trim()
   const amount = (words: string, n: number): Amount =>
     counted
-      ? { text: unitWord ? `${n} ${unitWord}` : `${n}`, days, target: n, ...(unitWord && { unit: unitWord }) }
-      : { text: words.trim(), days }
+      ? { text: unitWord ? `${n} ${unitWord}` : `${n}`, activeDays: days, target: n, ...(unitWord && { unit: unitWord }) }
+      : { text: words.trim(), activeDays: days }
   const complete = title.trim() !== '' && (counted ? unitWord !== '' : standard.trim() !== '' && light.trim() !== '')
 
   const send = async (command: Command, done: (id: string) => void) => {
@@ -110,7 +110,7 @@ export function OwnForm({ country, old, onSaved }: Props) {
           ))}
         </div>
       </fieldset>
-      <ScalePicker legend="Days a week" max={7} value={days} onChange={(n) => setDays(n as DayCount)} />
+      <ScalePicker legend="Active days a week" max={7} value={days} onChange={(n) => setDays(n as DayCount)} />
       <ChoiceGroup legend="How do you check in?">
         {CHECK_TYPES.map((t) => (
           <ChoiceRow key={t.value} name="check" label={t.label} hint={t.hint} checked={checkType === t.value} onChange={() => setCheckType(t.value)} />
