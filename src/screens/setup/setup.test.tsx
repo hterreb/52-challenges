@@ -33,7 +33,7 @@ it('reaches the first card on the third screen, with the choices saved', async (
   await tap('Use this plan')
   // On a Monday the first card starts at once.
   await title('Monday')
-  expect(screen.queryByRole('dialog')).toBeNull()
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
   const { settings, runs, plan } = await loadState()
   expect(runs).toHaveLength(1)
