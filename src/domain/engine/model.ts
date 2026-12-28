@@ -180,11 +180,11 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
   /** Something is checked in or covered in this week. */
   const isUsed = (row?: RunWeek) => row !== undefined && progress(row).days.some((d) => d && d !== 'paused')
 
-  /** D50: all seven days filled, and enough of them active. */
+  /** D50: all seven days filled, and enough of them active. With a boon or a paused day it is a good week, not a full one. */
   const resultOf = (row: RunWeek): WeekResult => {
     const { days, done, rest, covered } = progress(row)
     const needed = row.amount.activeDays
-    if (days.every(Boolean) && done + covered >= needed) return done >= needed ? 'full' : 'covered'
+    if (days.every(Boolean) && done + covered >= needed) return done >= needed && !days.includes('paused') ? 'full' : 'covered'
     if (weekDays(row.weekId).some(pauseOn)) return 'paused'
     const { endedOn } = runOf(row)
     const stopped = endedOn !== undefined && endedOn < addDays(row.weekId, WEEK_DAYS)

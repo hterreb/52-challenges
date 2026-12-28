@@ -158,7 +158,10 @@ export interface Week extends Synced {
   reviewedOn: LocalDate
 }
 
-/** 'empty': no check-in at all (D27). 'paused': a pause touched it and the goal was not reached (D28). */
+/**
+ * 'full': seven check-ins. 'covered': a good week without a boon, because a boon or a pause filled a day (D28, D48).
+ * 'empty': no check-in at all (D27). 'paused': a pause touched it and the goal was not reached (D28).
+ */
 export type WeekResult = 'full' | 'covered' | 'short' | 'empty' | 'paused'
 
 /**

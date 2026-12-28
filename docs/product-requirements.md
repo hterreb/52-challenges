@@ -63,7 +63,7 @@ These are the numbers to build from. The reasons are in Part 3.
 | Result | When | What happens |
 | --- | --- | --- |
 | Full week | All seven days checked in, with enough active days | One boon, and it counts as a good week. No boon if you switched to the light version during that week **[D4]** |
-| Covered week | All seven days reached using one or two boons | It counts as a good week |
+| Covered week | All seven days reached using one or two boons, or with paused days | It counts as a good week, but earns no boon **[D28, D48]** |
 | Short week | Fewer than seven days | Nothing is taken away. The app offers the light version |
 
 Two kinds of week have no result: a week touched by a pause, unless the goal is reached **[D28]**, and a week with no check-in at all, which shows as empty **[D27]**.
@@ -80,7 +80,7 @@ Two kinds of week have no result: a week touched by a pause, unless the goal is 
 | Health pause | Free, any length, no reason asked |
 | Expiry and sale | Boons never expire and are never sold |
 
-A pause stops every challenge at once. It starts today or later and can end on any day. A week it touches shows as paused, unless you still reach the goal. A holiday of two boons that ends within 7 days gives one back. **[D28]**
+A pause stops every challenge at once. It starts today or later and can end on any day. A week it touches shows as paused, unless you still reach the goal. Then it is a good week without a boon. A holiday of two boons that ends within 7 days gives one back. **[D28]**
 
 After a pause, safety checks are asked again before the card continues **[D32]**. The app suggests the light version, and says that a switch during a week earns no boon **[D33]**.
 

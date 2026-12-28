@@ -93,6 +93,8 @@ function headOf(item: ReviewItem, week: ReviewWeek) {
     case 'full':
       return `${fullWords(item, week)} ${week.earnsBoon ? 'A boon is yours when you finish here.' : 'It counts.'}`
     case 'covered':
+      // The goal was reached around a pause (D28).
+      if (week.pips.includes('paused')) return `${fullWords(item, week)} It counts. A week with a paused day earns no boon.`
       return 'Week covered. It counts.'
     case 'empty':
       return 'Nothing checked in.'
@@ -165,7 +167,7 @@ function RestQuestion({ item, days, last, onPick, onLeave }: {
           </>
         }
       >
-        {`Fill ${one ? 'it' : 'them'} in and it’s a full week.`}
+        {`Fill ${one ? 'it' : 'them'} in and ${latestOf(item).pips.includes('paused') ? 'the week counts' : 'it’s a full week'}.`}
       </Notice>
       <div className="ui-grow" />
       <Button variant="quiet" disabled={busy} onClick={onLeave}>
