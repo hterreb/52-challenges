@@ -22,11 +22,16 @@ const sees = (text: string | RegExp) => screen.findByText(text)
 /** Opens the review from Today. */
 async function look() {
   const { unmount } = render(<App />)
+  // Open days of this week come first on Today: one notice at a time.
+  await screen.findByRole('button', { name: /^(Look back|Leave (it|them))$/ })
+  const leave = screen.queryByRole('button', { name: /^Leave/ })
+  if (leave) fireEvent.click(leave)
   await press('Look back')
   await screen.findByRole('dialog')
   return unmount
 }
 const inside = () => within(screen.getByRole('dialog'))
+const choose = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('radio', { name }))
 
 describe('weekly review', () => {
   it('says a full week earned a boon, and keeps going with one tap', async () => {
@@ -34,7 +39,7 @@ describe('weekly review', () => {
     await check(run, ...week(1))
     on(8)
     await look()
-    await sees('Full week. You earned a boon.')
+    await sees('All 7 days done. A boon is yours when you finish here.')
     await sees('First full week')
     expect(solid()).toEqual(['Keep going'])
     expect(document.querySelector('.rv-turn')).toBeTruthy()
@@ -51,8 +56,8 @@ describe('weekly review', () => {
     await look()
     await sees('4 of 7 days done.')
     await sees('Nothing is taken away.')
-    expect(solid()).toEqual(['Try the light version'])
-    await press('Try the light version')
+    expect(solid()).toEqual(['Go lighter'])
+    await press('Go lighter')
     // Nothing is checked in yet this week, so the light version counts from this Monday (D52).
     await waitFor(async () => expect((await loadState()).runs[0]!.level).toBe('light'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -67,7 +72,7 @@ describe('weekly review', () => {
     await look()
     await sees('6 of 7 days done.')
     fireEvent.click(await inside().findByRole('button', { name: 'I did it' }))
-    await sees('Full week. You earned a boon.')
+    await sees('All 7 days done. A boon is yours when you finish here.')
     expect((await loadState()).checkIns.map((c) => c.date)).toContain(day(7))
   })
 
@@ -81,18 +86,38 @@ describe('weekly review', () => {
     expect(await balance()).toBe(0)
   })
 
-  it('says that only the days off are missing (D50)', async () => {
+  it('asks about open days off before the result, and one tap fills them (D50)', async () => {
     const run = await begin('one-thing')
     await check(run, ...week(1, 5))
     on(8)
     await look()
+    await screen.findByRole('dialog', { name: 'Last week' })
+    await sees('5 active days done. Saturday and Sunday are open.')
+    await sees('Were those days off?')
+    expect(solid()).toEqual([])
+    await press('Yes, days off')
+    await sees('5 active days and 2 days off. A boon is yours when you finish here.')
+  })
+
+  it('lets those days be chosen one by one', async () => {
+    const run = await begin('one-thing')
+    await check(run, ...week(1, 5))
+    on(8)
+    await look()
+    await press('Choose day by day')
     await sees('5 of 5 days done.')
-    await sees('Fill in every day off and the week is full.')
-    fireEvent.click(await inside().findByRole('button', { name: 'Yesterday' }))
-    fireEvent.click(await inside().findByRole('button', { name: 'Day off' }))
-    fireEvent.click(await inside().findByRole('button', { name: 'Next' }))
-    fireEvent.click(await inside().findByRole('button', { name: 'Day off' }))
-    await sees('Full week. You earned a boon.')
+    await inside().findByRole('button', { name: 'Saturday' })
+  })
+
+  it('leaves them open and finishes: a short week, and the card carries on', async () => {
+    const run = await begin('one-thing')
+    await check(run, ...week(1, 5))
+    on(8)
+    await look()
+    await press('Leave them open and finish')
+    await waitFor(async () => expect(await reviewed()).toBe(1))
+    expect((await loadState()).runs[0]!.state).toBe('active')
+    expect(await balance()).toBe(1)
   })
 
   it('answers every open week at once, with one decision for each card (D27)', async () => {
@@ -100,12 +125,17 @@ describe('weekly review', () => {
     await check(run, ...week(1), 8)
     on(25)
     await look()
-    await screen.findByRole('dialog', { name: 'Your weeks' })
-    const rows = inside().getAllByRole('listitem').map((li) => li.textContent)
-    expect(rows).toEqual(['From Monday 4 JanuaryFull week, one boon', 'From Monday 11 JanuaryShort week', 'From Monday 18 JanuaryEmpty week'])
+    await screen.findByRole('dialog', { name: 'Good to have you back' })
+    await sees('Three weeks to look back on, for Go for a walk.')
+    const rows = inside().getAllByRole('listitem')
+    expect(rows.map((li) => li.textContent!.replace(/\s*–\s*/, '–'))).toEqual([
+      '4–10 JanuaryFull week, one boon', '11–17 January1 of 7 days', '18–24 JanuaryEmpty: nothing checked in',
+    ])
+    expect(rows.map((li) => li.querySelectorAll('.ui-pip').length)).toEqual([7, 7, 7])
     // An empty week never suggests the light version.
-    expect(solid()).toEqual(['Keep going'])
-    await press('Keep going')
+    expect(solid()).toEqual(['Done'])
+    expect((screen.getByRole('radio', { name: 'Keep going' }) as HTMLInputElement).checked).toBe(true)
+    await press('Done')
     await sees('Weeks closed.')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(await reviewed()).toBe(3)
@@ -144,6 +174,7 @@ describe('weekly review', () => {
     on(36)
     const leave = await look()
     await sees('Card 1 of 2')
+    await choose('Keep going')
     await press('Keep going')
     await sees('Card 2 of 2')
     expect(await reviewed()).toBe(4)
@@ -151,9 +182,11 @@ describe('weekly review', () => {
 
     await look()
     await sees('Card 1 of 2')
+    await choose('Keep going')
     await press('Keep going')
     await sees('Card 2 of 2')
-    await press('Finish and get a new card')
+    await choose(/^Finish it/)
+    await press('Finish it')
     expect(await reviewed()).toBe(4)
     await press('Close the week')
     await waitFor(async () => expect(await reviewed()).toBe(5))
@@ -205,7 +238,14 @@ describe('weekly review', () => {
     await check(run, ...week(4))
     on(29)
     await look()
-    await sees('28 smoke-free days. That’s four good weeks in a row.')
+    await screen.findByRole('dialog', { name: '28 days' })
+    await sees('Four good weeks in a row: 28 days smoke-free.')
+    await sees('The NHS says this makes stopping for good five times more likely.')
+    // The fourth week makes the card steady too.
+    await sees('This one’s steady. You can add a second card.')
+    expect(solid()).toEqual(['Keep going'])
+    await press('Keep going')
+    await waitFor(async () => expect(await reviewed()).toBe(4))
   })
 
   it('asks nothing about gratitude after its first good week: it is once a week by itself', async () => {
@@ -213,6 +253,7 @@ describe('weekly review', () => {
     await check(run, ...week(1))
     on(8)
     await look()
+    await choose('Make it lighter or harder')
     await press('Make it lighter or harder')
     expect(screen.queryByRole('radio', { name: 'Once a week' })).toBeNull()
     await sees(/Three good things · 1 day a week/)
@@ -228,6 +269,7 @@ describe('weekly review', () => {
     await check(run, ...week(1))
     on(8)
     await look()
+    await choose('Make it lighter or harder')
     await press('Make it lighter or harder')
     fireEvent.click(screen.getByRole('radio', { name: 'Your own' }))
     fireEvent.change(screen.getByLabelText('What will you do?'), { target: { value: 'Burn 500 calories' } })

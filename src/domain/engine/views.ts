@@ -1,6 +1,6 @@
 /** View models: everything a screen needs to know, worked out from the model. */
 import type {
-  BoonsView, CardView, Challenge, DayAction, Pip, ReviewItem, ReviewView, ReviewWeek, Run, RunWeek, TodayView, YearCell,
+  BoonsView, CardView, Challenge, DayAction, LocalTime, Pip, ReviewItem, ReviewView, ReviewWeek, Run, RunWeek, TodayView, YearCell,
   YearDetail, YearView,
 } from '../types'
 import { addDays, daysBetween, localDate, weekDays } from './dates'
@@ -42,6 +42,25 @@ function pastDays(m: Model, rows: RunWeek[]): CardView['pastDays'] {
   })
 }
 
+/** The goal under a card’s title (D50). */
+export function goalLine(needed: number, workout: boolean) {
+  const free = WEEK_DAYS - needed
+  if (!free) return 'Every day'
+  if (workout) return `${needed} ${needed === 1 ? 'workout' : 'workouts'}, ${free} ${free === 1 ? 'rest day' : 'rest days'}`
+  return `${needed} active ${needed === 1 ? 'day' : 'days'}, ${free} ${free === 1 ? 'day' : 'days'} off`
+}
+
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+
+/** Each day by name, as the screen reader hears it. */
+const dayWords = (pips: Pip[], workout: boolean, opensAt?: LocalTime) => {
+  const words: Record<Pip, string> = {
+    done: 'done', rest: workout ? 'rest day' : 'day off', covered: 'covered by a boon', paused: 'paused',
+    missed: 'not checked in', today: opensAt ? `today, opens at ${opensAt}` : 'today, open', open: 'to come',
+  }
+  return pips.map((pip, i) => `${DAY_NAMES[i]} ${words[pip]}`).join(', ')
+}
+
 /** A card in one week, the current one unless told otherwise. */
 export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.thisWeek): CardView {
   const row = m.rowOn(run.id, weekId)
@@ -75,23 +94,6 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
     challenge.title.toLowerCase().includes(amount.text.toLowerCase()) || amount.text === 'None'
       ? challenge.title
       : `${challenge.title}${/^\d/.test(amount.text) ? ' ' : ', '}${amount.text}`
-  const [off, offs] = challenge.workout ? ['rest day', 'rest days'] : ['day off', 'days off']
-  const todayText = !row
-    ? ' Starts next week.'
-    : todayIndex < 0
-      ? ''
-      : m.pauseOn(m.today)
-        ? ' Paused.'
-        : waitsForSafety
-          ? ' Waits for the safety question.'
-        : todayCheckIn
-          ? todayCheckIn.rest ? ` Today is a ${off}.` : ' Today is done.'
-          : canCheckIn
-            ? ' Today is open.'
-            : opensAt
-              ? ` Today opens at ${opensAt}.`
-              : ''
-
   return {
     runId: run.id,
     challenge,
@@ -129,8 +131,8 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
       row !== undefined && m.safetyKinds(run).includes('alcohol') &&
       (days.filter((d) => !m.pauseOn(d)).slice(0, 3).includes(m.today) || (!m.pauseOn(m.today) && m.afterPause(3).length > 0)),
     label:
-      `${mark === 'K' ? 'Kept' : `Week ${mark}`}. ${name}. ${count} of ${needed} ${needed === 1 ? 'day' : 'days'} done.` +
-      `${restLeft ? ` ${restLeft} ${restLeft === 1 ? off : offs} left.` : ''}${todayText}`,
+      `${mark === 'K' ? 'Kept' : `Week ${mark}`}. ${name}. ${goalLine(needed, challenge.workout)}. ${dayWords(pips, challenge.workout, opensAt)}.` +
+      `${waitsForSafety ? ' Waits for the safety question.' : ''}${row ? '' : ' Starts next week.'}`,
   }
 }
 
@@ -159,7 +161,7 @@ export function reviewEntries(m: Model, weeks = m.weeksToReview()): ReviewEntry[
       const boonsFull = fullBoon && balance >= MAX_BOONS
       const earnsBoon = fullBoon && !boonsFull
       if (earnsBoon) balance++
-      const week: ReviewWeek = { weekId: row.weekId, result, count: Math.min(needed, done + covered), needed, earnsBoon, boonsFull }
+      const week = { weekId: row.weekId, result, count: Math.min(needed, done + covered), needed, earnsBoon, boonsFull }
       return { row: { ...row, result }, week }
     })
 
@@ -169,6 +171,7 @@ export function reviewEntries(m: Model, weeks = m.weeksToReview()): ReviewEntry[
     const challenge = m.challengeOf(run.challengeId)!
     const mine = closing.filter((c) => c.row.runId === run.id)
     const rows = mine.map((c) => c.row)
+    const weeksShown: ReviewWeek[] = mine.map((c) => ({ ...c.week, pips: cardView(m, run, challenge, c.week.weekId).pips }))
     const latest = rows.at(-1)!
     const before = m.goodWeeks(run.id)
     const after = m.goodWeeks(run.id, [...m.closedRows, ...closingRows])
@@ -182,7 +185,7 @@ export function reviewEntries(m: Model, weeks = m.weeksToReview()): ReviewEntry[
       rows,
       item: {
         card: { ...cardView(m, run, challenge, latest.weekId), pastDays: pastDays(m, rows) },
-        weeks: mine.map((c) => c.week),
+        weeks: weeksShown,
         decide,
         goodWeeksAfter: after,
         becomesSteady: newest && before < STEADY_WEEKS && after >= STEADY_WEEKS,

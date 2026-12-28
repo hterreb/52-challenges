@@ -32,6 +32,22 @@ describe('Card', () => {
     expect(screen.getAllByText('3')).toHaveLength(2) // both corners
   })
 
+  it('writes the goal under the title (D50)', () => {
+    const { rerender } = render(<Card card={cardView()} />)
+    expect(screen.getByText('Every day')).toBeTruthy()
+    const workout = cardView()
+    rerender(<Card card={{ ...workout, needed: 4, challenge: { ...workout.challenge, workout: true } }} />)
+    expect(screen.getByText('4 workouts, 3 rest days')).toBeTruthy()
+    rerender(<Card card={{ ...cardView(), needed: 1 }} />)
+    expect(screen.getByText('1 active day, 6 days off')).toBeTruthy()
+  })
+
+  it('shows no “after what” line on a card that lasts all day (D39)', () => {
+    const card = cardView()
+    render(<Card card={{ ...card, challenge: { ...card.challenge, evening: true } }} />)
+    expect(screen.queryByText('After lunch')).toBeNull()
+  })
+
   it('stamps only the pip that was just filled', () => {
     const { container, rerender } = render(<Card card={cardView({ pips: ['done', 'today', ...rest] })} />)
     expect(container.querySelector('.ui-stamp')).toBeNull()

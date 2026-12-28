@@ -36,12 +36,13 @@ describe('reminderText', () => {
     expect(isTodayOpen(done)).toBe(false)
   })
 
-  it('counts a card that opens in the evening, and a review that waits', () => {
+  it('counts a card that opens in the evening, and not a review that waits', () => {
     const evening = view('running', [card('No alcohol', { canCheckIn: false, opensAt: '18:00' })])
     expect(reminderText(evening, true)).toBe('Your card is waiting: No alcohol.')
     expect(isTodayOpen(evening)).toBe(true)
     const review = { weeks: [], items: [], newBadges: [] }
-    expect(isTodayOpen({ ...view('choose'), review })).toBe(true)
+    // Done for today depends on the day’s check-in only, a rest day included.
+    expect(isTodayOpen({ ...view('running', [card('Walk', { canCheckIn: false, doneToday: true })]), review })).toBe(false)
     expect(isTodayOpen({ ...view('paused'), review })).toBe(false)
   })
 

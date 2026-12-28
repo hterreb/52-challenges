@@ -9,12 +9,15 @@ import { useActions, type Entry } from './actions'
 import { Timer } from './Timer'
 
 /** The way to check in that fits the card: one of the six types. */
-export function CheckInControls({ card, date }: { card: CardView; date: LocalDate }) {
+/** `short`: in a stack, a field takes as little height as it can. */
+export function CheckInControls({ card, date, short }: { card: CardView; date: LocalDate; short?: boolean }) {
   const { toast } = useNav()
   const { checkIn } = useActions()
   const { checkType } = card.challenge
   const { target, unit, text: goal } = card.amount
   const [value, setValue] = useState(target ?? 0)
+  // A number counts only if the person gave one (D35).
+  const [given, setGiven] = useState(false)
   const [text, setText] = useState('')
   const [person, setPerson] = useState('')
   const [notReached, setNotReached] = useState(false)
@@ -43,13 +46,14 @@ export function CheckInControls({ card, date }: { card: CardView; date: LocalDat
           step={unit === 'minutes' && target >= 10 ? 5 : 1}
           onChange={(n) => {
             setValue(n)
+            setGiven(true)
             setNotReached(false)
           }}
         />
         <p role="status" className="td-say">
           {notReached && `Thanks for telling it like it is. The goal is ${goal}, so today isn’t filled in.`}
         </p>
-        {button({ value })}
+        {button(given ? { value } : {})}
       </div>
     )
   }
@@ -57,7 +61,7 @@ export function CheckInControls({ card, date }: { card: CardView; date: LocalDat
   if (checkType === 'write') {
     return (
       <div className="ui-stackv">
-        <TextArea label="Write it here" hint="You can leave this empty." rows={2} value={text} onChange={(e) => setText(e.target.value)} />
+        <TextArea label="Write it here" hint={short ? undefined : 'You can leave this empty.'} rows={short ? 1 : 2} value={text} onChange={(e) => setText(e.target.value)} />
         {button({ text: text.trim() || undefined })}
       </div>
     )

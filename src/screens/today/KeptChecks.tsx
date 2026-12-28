@@ -24,7 +24,7 @@ export function KeptChecks({ today }: { today: TodayView }) {
     return (
       <div className="td-kept">
         <Notice
-          title="Bring it back?"
+          title={`${back.title}, two weeks running`}
           actions={
             <>
               <Button variant="outline" onClick={() => open('choose', back.challengeId)}>
@@ -36,7 +36,7 @@ export function KeptChecks({ today }: { today: TodayView }) {
             </>
           }
         >
-          {`${back.title} can have its card again. Your good weeks carry on.`}
+          You said not really, and that happens. Want the card back from Monday? It stays kept until you say yes.
         </Notice>
       </div>
     )

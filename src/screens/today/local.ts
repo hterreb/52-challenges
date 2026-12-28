@@ -17,7 +17,7 @@ function write(key: string, value: unknown) {
   }
 }
 
-/* ---------- questions that were closed ('Not today', 'Leave it') ---------- */
+/* ---------- questions that were closed ('Leave it', 'Keep it as it is') ---------- */
 
 const CLOSED = 'today:closed'
 

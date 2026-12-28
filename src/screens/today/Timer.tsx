@@ -93,12 +93,16 @@ export function Timer({ card, today, onDone }: Props) {
           </p>
         </div>
       )}
-      {!timer && <Button onClick={start}>{`Start ${minutes}-minute timer`}</Button>}
+      {/* One tap counts without the timer too (D35). */}
+      {!timer && <Button onClick={() => onDone(today, {})}>Done for today</Button>}
+      {!timer && <Button variant="outline" onClick={start}>{`Start ${minutes}-minute timer`}</Button>}
       {timer && !reached && <Button onClick={running ? pause : start}>{running ? 'Pause' : 'Carry on'}</Button>}
       {timer && finishButton}
-      <Button variant="quiet" onClick={() => onDone(timer?.date ?? today, {})}>
-        Done already
-      </Button>
+      {timer && (
+        <Button variant="quiet" onClick={() => onDone(timer.date, {})}>
+          Done already
+        </Button>
+      )}
     </div>
   )
 }

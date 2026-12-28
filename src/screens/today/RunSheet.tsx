@@ -57,7 +57,7 @@ function Amounts({ card }: { card: CardView }) {
       <ChoiceGroup legend="From next week">
         {choice('standard', standard.text)}
         {choice('light', challenge.light.text)}
-        {choice('own', 'You set the amount')}
+        {choice('own', 'Your own amount, on the same days')}
       </ChoiceGroup>
       {level === 'own' && (
         <>
@@ -140,7 +140,8 @@ export function RunSheet({ runId }: { runId?: string }) {
           )}
           <Journal card={card} today={today.date} />
           <Amounts key={`${card.nextLevel}:${card.nextAmount.text}`} card={card} />
-          <CueForm card={card} />
+          {/* A card that lasts all day has no “after what” (D39). */}
+          {!card.challenge.evening && <CueForm card={card} />}
           {detailKind(card.challenge) && <DetailForm key={card.runId} card={card} kind={detailKind(card.challenge)!} />}
           {card.challenge.safety === 'smoking' && <p className="ui-quiet">{safetyChecks.smoking.limits[0]}</p>}
           {stopping ? (

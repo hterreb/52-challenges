@@ -22,7 +22,7 @@ describe('a pause in a calendar week (D28)', () => {
     sim.day(4)
     expect(sim.view()).toMatchObject({ mode: 'paused', pause: { day: 2 }, dayOfWeek: 4, keptDue: [] })
     expect(sim.card(walk)).toMatchObject({
-      canCheckIn: false, canRest: false, canUndo: false, label: expect.stringContaining('Paused.'),
+      canCheckIn: false, canRest: false, canUndo: false, label: expect.stringContaining('Thursday paused'),
       pips: ['done', 'done', 'paused', 'paused', 'paused', 'open', 'open'],
     })
     sim.no({ type: 'checkIn', runId: walk, date: day(4) }, 'paused')

@@ -31,6 +31,7 @@
 }
 .rv-summary li {
   display: grid;
+  gap: var(--space-1);
   background: var(--card);
   border: 2px solid var(--edge);
   border-radius: var(--radius-control);

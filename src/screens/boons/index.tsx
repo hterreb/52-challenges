@@ -43,8 +43,16 @@ async function send(command: Command): Promise<string | undefined> {
   }
 }
 
-function CurrentPause({ pause, today, solid }: { pause: Pause; today: LocalDate; solid: boolean }) {
+/** How many boons ending the pause now would give back (D28). */
+function comesBack(state: AppState, at: Date) {
+  const preview = engine.reduce(state, { type: 'endPause' }, at)
+  if (!preview.ok) return 0
+  return preview.changes.reduce((sum, c) => sum + (c.table === 'boons' ? ((c.record as { amount?: number }).amount ?? 0) : 0), 0)
+}
+
+function CurrentPause({ pause, today, solid, back }: { pause: Pause; today: LocalDate; solid: boolean; back: number }) {
   const { toast } = useNav()
+  const returned = back > 0 ? ` ${boonWord(back)} ${back === 1 ? 'comes' : 'come'} back.` : ''
   const [problem, setProblem] = useState<string>()
   const begun = pause.from <= today
   const kind = pause.kind === 'holiday' ? 'Holiday pause' : 'Health pause'
@@ -59,13 +67,14 @@ function CurrentPause({ pause, today, solid }: { pause: Pause; today: LocalDate;
           ? `Paused${until}. Nothing counts against you.`
           : `Planned from ${longDay(pause.from)}${until}.`}
       </p>
+      {back > 0 && <p>{begun ? `Come back now and ${boonWord(back)} ${back === 1 ? 'comes' : 'come'} back.` : `Cancel it and ${boonWord(back)} ${back === 1 ? 'comes' : 'come'} back.`}</p>}
       {problem && <p role="alert">{problem}</p>}
       <Button
         variant={solid ? 'solid' : 'outline'}
         onClick={async () => {
           const failed = await send({ type: 'endPause' })
           setProblem(failed)
-          if (!failed) toast(begun ? 'Pause ended. Good to have you back.' : 'Pause cancelled.')
+          if (!failed) toast(`${begun ? 'Pause ended. Good to have you back.' : 'Pause cancelled.'}${returned}`)
         }}
       >
         {begun ? 'Come back early' : 'Cancel this pause'}
@@ -157,7 +166,7 @@ function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; a
         {view.coverable.map((c, i) =>
           row(covers[i]!, c.date === addDays(today, -1) ? 'Cover yesterday' : `Cover ${longDay(c.date)}`, c.title, '1 boon'),
         )}
-        {pauses.length > 0 && row(pauses[0]!, 'Holiday pause', 'Everything stops, up to 14 days', '1 a week')}
+        {pauses.length > 0 && row(pauses[0]!, 'Holiday pause', 'Up to 14 days, from any day', '1 per 7 days')}
         {pauses.length > 0 && row(pauses[1]!, 'Health pause', 'For illness or a hard time', 'Free')}
       </ChoiceGroup>
       {choice.kind !== 'cover' && (
@@ -174,7 +183,10 @@ function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; a
             />
           </div>
           {planned && planned.from !== from && <p>Today is already done, so the pause starts tomorrow.</p>}
-          <p className="ui-quiet">Paused days count as days off.</p>
+          <p className="ui-quiet">
+            Shows as paused. Paused days count as days off.
+            {choice.kind === 'holiday' && ' With two boons, one comes back if you’re back in 7 days.'}
+          </p>
         </>
       )}
       <div className="ui-grow" />
@@ -199,7 +211,7 @@ export function BoonsSheet() {
           <BoonRow balance={view.balance} max={view.max} />
           <p>You earn one for every full week, and can hold four.</p>
           {view.balance >= view.max && <p>You’re holding four, the most you can. Use one whenever you like.</p>}
-          {view.pause && <CurrentPause pause={view.pause} today={today} solid={!view.coverable.length} />}
+          {view.pause && <CurrentPause pause={view.pause} today={today} solid={!view.coverable.length} back={comesBack(state, at)} />}
           {!view.coverable.length && <p className="ui-quiet">No missed day needs covering right now.</p>}
           <Spend view={view} state={state} at={at} today={today} />
         </>

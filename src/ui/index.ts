@@ -7,6 +7,7 @@
  *                  paused?: { backOn?: LocalDate } }   (a filled pip stamps by itself)
  *   CardStrip    { card: CardView; onCheck?(); }       check button is disabled when it cannot be used;
  *                                                      without onCheck there is none
+ *   WeekPips     { card; pips }                        one week’s seven days in a line
  *   Stack        { children }   older CardStrips first (oldest on top), the front Card last
  * Marks
  *   SuitIcon     { suit; label? }                      SUIT_NAMES: Record<Suit, string>
@@ -41,7 +42,7 @@
 import './tokens.css'
 import './ui.css'
 
-export { Card, CardStrip, Stack } from './Card'
+export { Card, CardStrip, Stack, WeekPips } from './Card'
 export { BoonBalance, BoonRow, BoonSeal, GoodWeekTrack, SuitIcon, SUIT_NAMES, WeekChip, YearGrid } from './marks'
 export { Button, ChipGroup, ChoiceGroup, ChoiceRow, Field, NumberStepper, ScalePicker, TextArea, ToggleRow, CheckRow } from './controls'
 export { Badge, BottomBar, Notice, Screen, Sheet, Toast, type Tab } from './layout'

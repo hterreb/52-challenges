@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Toast, type Tab } from './ui'
 
 /** Full-screen sheets that any screen can open. */
 export type SheetName =
   | 'boons' | 'choose' | 'own' | 'settings' | 'support' | 'privacy'
   | 'people' | 'outings' | 'reminders' | 'sync' | 'usage' | 'card' | 'run' | 'slot' | 'review' | 'safety'
+  | 'notToday' | 'day'
 
 export interface OpenSheet {
   name: SheetName
@@ -31,6 +33,28 @@ export function useNav(): Nav {
   const nav = useContext(NavContext)
   if (!nav) throw new Error('useNav needs NavProvider')
   return nav
+}
+
+/**
+ * A modal sheet covers the page and hides everything outside it from screen readers. So the one toast moves into the
+ * front sheet. It moves first and speaks afterwards, so that the live region is in place when its text changes.
+ */
+function FrontToast({ message, sheets, onDone }: { message?: string; sheets: OpenSheet[]; onDone: () => void }) {
+  const [host] = useState(() => document.createElement('div'))
+  const [shown, setShown] = useState<string>()
+
+  useEffect(() => {
+    // The sheets have opened already: effects run from the children up.
+    const front = [...document.querySelectorAll('dialog[open]')].pop() ?? document.body
+    if (host.parentNode !== front) front.append(host)
+  }, [host, sheets, message])
+  useEffect(() => () => host.remove(), [host])
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(message), 50)
+    return () => clearTimeout(timer)
+  }, [message, sheets])
+
+  return createPortal(<Toast message={shown} onDone={onDone} />, host)
 }
 
 const depthOf = (state: unknown) => (state as { depth?: number } | null)?.depth ?? 0
@@ -76,7 +100,7 @@ export function NavProvider({ children }: { children: ReactNode }) {
   return (
     <NavContext value={nav}>
       {children}
-      <Toast message={message} onDone={() => setMessage(undefined)} />
+      <FrontToast message={message} sheets={sheets} onDone={() => setMessage(undefined)} />
     </NavContext>
   )
 }

@@ -74,6 +74,19 @@ describe('boons sheet', () => {
     expect(screen.queryByRole('radio', { name: /pause/ })).toBeNull()
   })
 
+  it('says what comes back before a two-week holiday is ended early (D28)', async () => {
+    const run = await begin()
+    await goodWeeks([run], 1, 1)
+    on(9)
+    await ok({ type: 'startPause', kind: 'holiday', from: day(9), backOn: day(23) })
+    on(10)
+    show()
+    await screen.findByText('Come back now and 1 boon comes back.')
+    await press('Come back early')
+    await screen.findByText('Pause ended. Good to have you back. 1 boon comes back.')
+    expect(await balance()).toBe(1)
+  })
+
   it('cancels a planned pause and gives the boon back', async () => {
     await begin()
     on(2)

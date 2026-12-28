@@ -41,7 +41,7 @@ export function SafetySheet({ runId }: { runId: string }) {
   if (open && !ask) setAsk(open)
 
   return (
-    <Sheet title="Before you carry on" onClose={close}>
+    <Sheet title="Welcome back" onClose={close}>
       {ask ? <Questions ask={ask} /> : today && <p>There’s nothing to answer for this card.</p>}
     </Sheet>
   )
@@ -83,6 +83,7 @@ function Questions({ ask }: { ask: SafetyAsk }) {
       {...shared}
       suit={ask.challenge.suit}
       onOther={stop}
+      again={{ title: ask.challenge.title, onLater: close }}
       onSome={() => {
         setAdvice(true)
         if (blocks) void answer(false)

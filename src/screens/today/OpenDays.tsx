@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { addDays } from '../../domain/engine/dates'
 import type { CardView, Command, DayAction, LocalDate } from '../../domain/types'
-import { Button, Notice } from '../../ui'
+import { useNav } from '../../nav'
+import { useToday } from '../../store'
+import { Button, Notice, Sheet } from '../../ui'
 import { useActions } from './actions'
 import { inWords, longDate, restWord, weekday } from './format'
 import './today.css'
@@ -19,6 +21,98 @@ export const openDays = (cards: CardView[]): OpenDay[] =>
 const dayName = (date: LocalDate, today: LocalDate) =>
   date === addDays(today, -1) ? 'Yesterday' : date > addDays(today, -7) ? weekday(date) : longDate(date)
 
+type Filled = { runId: string; date: LocalDate }
+
+/** What can be done about one day, as buttons. `onDone` gets the day if it can be undone: a cover stays. */
+function DayChoices({ day, solid, onDone }: { day: OpenDay; solid?: boolean; onDone: (undo?: Filled) => void }) {
+  const { run } = useActions()
+  const { card, date, can } = day
+  const to = { runId: card.runId, date }
+  const choice = (action: DayAction, label: string, command: Command, done: string) =>
+    can.includes(action) && (
+      <Button
+        key={action}
+        variant={solid && action === 'checkIn' ? 'solid' : 'outline'}
+        onClick={async () => {
+          if (await run(command, done)) onDone(action === 'cover' ? undefined : to)
+        }}
+      >
+        {label}
+      </Button>
+    )
+  return (
+    <>
+      {choice('checkIn', 'I did it', { type: 'checkIn', ...to }, 'Done.')}
+      {choice('rest', restWord(card), { type: 'checkIn', ...to, rest: true }, `${restWord(card)}.`)}
+      {choice('cover', 'Use a boon', { type: 'coverDay', ...to }, 'Covered. The day counts.')}
+    </>
+  )
+}
+
+/** The notice right after a day was filled in, so that it can be taken back. */
+function FilledIn({ filled, today, onUndone, next }: { filled: Filled; today: LocalDate; onUndone: () => void; next?: ReactNode }) {
+  const { run } = useActions()
+  return (
+    <Notice
+      title={`${dayName(filled.date, today)} is filled in`}
+      actions={
+        <>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              if (await run({ type: 'undoCheckIn', ...filled }, 'Undone.')) onUndone()
+            }}
+          >
+            Undo
+          </Button>
+          {next}
+        </>
+      }
+    />
+  )
+}
+
+/** One past day, asked about on its own (D47). `day` is the date and the run, as 'YYYY-MM-DD:run'. */
+export function DaySheet({ day }: { day: string }) {
+  const { close } = useNav()
+  const today = useToday()
+  const [filled, setFilled] = useState<Filled>()
+  const date = day.slice(0, 10)
+  const runId = day.slice(11)
+  // A card that was stopped is in the review only.
+  const cards = [...(today?.cards ?? []), ...(today?.review?.items.map((i) => i.card) ?? [])]
+  const open = openDays(cards).find((d) => d.card.runId === runId && d.date === date)
+
+  return (
+    <Sheet title={today ? `${dayName(date, today.date)}` : 'A past day'} onClose={close}>
+      {today && filled && (
+        <>
+          <FilledIn filled={filled} today={today.date} onUndone={() => setFilled(undefined)} />
+          <div className="ui-grow" />
+          <Button onClick={close}>Done</Button>
+        </>
+      )}
+      {today && !filled && (
+        <>
+          {open ? (
+            <>
+              <h3>{`How was ${dayName(date, today.date)}?`}</h3>
+              <p>{open.card.challenge.title}</p>
+            </>
+          ) : (
+            <p>That day is filled in already.</p>
+          )}
+          <div className="ui-grow" />
+          {open && <DayChoices day={open} solid onDone={(undo) => (undo ? setFilled(undo) : close())} />}
+          <Button variant="quiet" onClick={close}>
+            Back
+          </Button>
+        </>
+      )}
+    </Sheet>
+  )
+}
+
 interface Props {
   days: OpenDay[]
   today: LocalDate
@@ -28,88 +122,53 @@ interface Props {
   children?: ReactNode
 }
 
-/** One notice for every open day (D47): with one day its choices, with several first the days. */
+/** One notice for every open day (D47): with one day its choices, with several the days to tap. */
 export function OpenDays({ days, today, onLeave, children }: Props) {
-  const { run } = useActions()
-  const [picked, setPicked] = useState<string>()
+  const { open } = useNav()
   const [shown, setShown] = useState(false)
-  /** The day that was just filled in, so that it can be undone. */
-  const [filled, setFilled] = useState<{ runId: string; date: LocalDate }>()
-  const keyOf = (d: OpenDay) => `${d.card.runId}:${d.date}`
-  const several = days.length > 1
-  const day = several ? days.find((d) => keyOf(d) === picked) : days[0]
+  /** The day that was just filled in from here. */
+  const [filled, setFilled] = useState<Filled>()
   const titled = new Set(days.map((d) => d.card.runId)).size > 1
 
   const leave = onLeave && (
-    <Button key="leave" variant="outline" onClick={onLeave}>
-      {several ? 'Leave them' : 'Leave it'}
+    <Button key="leave" variant="quiet" onClick={onLeave}>
+      {days.length > 1 ? 'Leave them' : 'Leave it'}
     </Button>
   )
 
   if (filled) {
-    const name = dayName(filled.date, today)
     return (
-      <Notice
-        title={`${name} is filled in`}
-        actions={
-          <>
-            <Button
-              variant="outline"
-              onClick={async () => {
-                if (await run({ type: 'undoCheckIn', ...filled }, 'Undone.')) setFilled(undefined)
-              }}
-            >
-              Undo
+      <FilledIn
+        filled={filled}
+        today={today}
+        onUndone={() => setFilled(undefined)}
+        next={
+          days.length > 0 && (
+            <Button variant="outline" onClick={() => setFilled(undefined)}>
+              Next
             </Button>
-            {days.length > 0 && (
-              <Button variant="outline" onClick={() => setFilled(undefined)}>
-                Next
-              </Button>
-            )}
-          </>
+          )
         }
       />
     )
   }
 
-  if (day) {
-    const { card, date, can } = day
-    const to = { runId: card.runId, date }
-    const choice = (action: DayAction, label: string, command: Command, done: string) =>
-      can.includes(action) && (
-        <Button
-          key={action}
-          variant="outline"
-          onClick={async () => {
-            if (!(await run(command, done))) return
-            setPicked(undefined)
-            // A cover stays, so only a check-in can be undone.
-            setFilled(action === 'cover' ? undefined : to)
-          }}
-        >
-          {label}
-        </Button>
-      )
+  const [day] = days
+  if (!day) return children
+
+  if (days.length === 1) {
     return (
       <Notice
-        title={several ? `How was ${dayName(date, today)}?` : `${dayName(date, today)} is open`}
+        title={`${dayName(day.date, today)} is open`}
         actions={
           <>
-            {choice('checkIn', 'I did it', { type: 'checkIn', ...to }, 'Done.')}
-            {choice('rest', restWord(card), { type: 'checkIn', ...to, rest: true }, `${restWord(card)}.`)}
-            {choice('cover', 'Use a boon', { type: 'coverDay', ...to }, 'Covered. The day counts.')}
-            {several ? (
-              <Button variant="outline" onClick={() => setPicked(undefined)}>
-                Back
-              </Button>
-            ) : (
-              leave
-            )}
+            <DayChoices day={day} onDone={setFilled} />
+            {leave}
           </>
         }
       >
-        {titled && `${card.challenge.title}. `}
-        {!can.includes('cover')
+        {titled && `${day.card.challenge.title}. `}
+        {!day.can.includes('cover')
           ? 'If you did it, you can still say so.'
           : onLeave
             ? 'Cover it with a boon, or leave it and carry on.'
@@ -118,32 +177,33 @@ export function OpenDays({ days, today, onLeave, children }: Props) {
     )
   }
 
-  if (several) {
-    // After a long break the days stay behind one button.
-    const list = shown || days.length <= 4
-    return (
-      <Notice
-        title={`${inWords(days.length)} days are open`}
-        actions={
-          <>
-            {list ? (
-              days.map((d) => (
-                <Button key={keyOf(d)} variant="outline" onClick={() => setPicked(keyOf(d))}>
-                  {`${dayName(d.date, today)}${titled ? `: ${d.card.challenge.title}` : ''}`}
-                </Button>
-              ))
-            ) : (
-              <Button variant="outline" onClick={() => setShown(true)}>
-                Show the days
+  // After a long break the days stay behind one button.
+  const list = shown || days.length <= 4
+  return (
+    <Notice
+      title={
+        days.length === 2 && !titled
+          ? `${dayName(days[0]!.date, today)} and ${dayName(days[1]!.date, today)} are open`
+          : `${inWords(days.length)} days are open`
+      }
+      actions={
+        <>
+          {list ? (
+            days.map((d) => (
+              <Button key={`${d.card.runId}:${d.date}`} variant="outline" onClick={() => open('day', `${d.date}:${d.card.runId}`)}>
+                {`${dayName(d.date, today)}${titled ? `: ${d.card.challenge.title}` : ''}`}
               </Button>
-            )}
-            {leave}
-          </>
-        }
-      >
-        {list ? 'Tap a day to fill it in. There’s no hurry.' : 'You can still fill them in. There’s no hurry.'}
-      </Notice>
-    )
-  }
-  return children
+            ))
+          ) : (
+            <Button variant="outline" onClick={() => setShown(true)}>
+              Show the days
+            </Button>
+          )}
+          {leave}
+        </>
+      }
+    >
+      {list ? 'Tap a day to fill it in. There’s no hurry.' : 'You can still fill them in. There’s no hurry.'}
+    </Notice>
+  )
 }
