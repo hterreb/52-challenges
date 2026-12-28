@@ -13,7 +13,7 @@ export const BATCH_SIZE = 20
 const RETRY_AFTER_MS = 5 * 60_000
 /** Refused on this many days in a row, an address is given up. Not at once: a refusal can also mean that our own key is wrong. */
 export const MAX_FAILED_DAYS = 3
-/** Cloudflare’s own answer when a host does not exist or cannot be reached. Never from a push service. */
+/** Cloudflare’s own answer when a host name does not exist. Not a fault of a push service, so it counts as a failure. */
 const NO_HOST = 530
 
 function parse(body: unknown): ReminderRequest | undefined {
@@ -109,7 +109,7 @@ async function countFailure(env: Env, row: Row, now: number): Promise<void> {
 export async function sendDue(env: Env, now: number): Promise<void> {
   const vapid = vapidOf(env)
   if (!vapid) return
-  // Addresses that fail wait behind those that work, so that made-up ones delay nobody.
+  // Addresses that failed before wait behind the others, so that made-up ones do not delay real ones day after day.
   const { results } = await env.DB.prepare('SELECT * FROM reminders WHERE next_send <= ? ORDER BY failed_days, next_send LIMIT ?')
     .bind(now, BATCH_SIZE)
     .all<Row>()
