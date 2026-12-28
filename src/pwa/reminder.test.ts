@@ -56,6 +56,14 @@ describe('reminderText', () => {
   })
 })
 
+describe('a card that waits for the safety answer', () => {
+  it('still gets the reminder, which leads to the question (D32)', () => {
+    const waiting = view('running', [card('No alcohol', { canCheckIn: false, waitsForSafety: true })])
+    expect(reminderText(waiting, false)).toBe('Your card is waiting.')
+    expect(isTodayOpen(waiting)).toBe(true)
+  })
+})
+
 describe('showReminder', () => {
   const setup = () => {
     const badge = { setAppBadge: vi.fn(async () => {}), clearAppBadge: vi.fn(async () => {}) }
