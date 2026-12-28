@@ -139,3 +139,32 @@ test('year, a card, settings and a backup round trip', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test('a step of a sheet starts at its top, and the message leaves the answers free', async ({ page }) => {
+  await seed(page)
+  await page.getByRole('button', { name: 'Year', exact: true }).click()
+  await page.getByRole('button', { name: /^Week 7:/ }).click()
+  await page.getByRole('button', { name: 'Change this week' }).click()
+  const sheet = page.getByRole('dialog')
+  const close = sheet.getByRole('button', { name: 'Close' })
+  await sheet.getByRole('button', { name: 'Move to another week' }).click()
+  await expect(close).toBeInViewport({ ratio: 1 })
+  await sheet.getByRole('button', { name: 'Back', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Choose a card' }).click()
+  await expect(close).toBeInViewport({ ratio: 1 })
+
+  await sheet.getByRole('button', { name: /No alcohol/ }).click()
+  await sheet.getByRole('button', { name: 'Put it in week 7' }).click()
+  const message = page.locator('.ui-toast p')
+  await expect(message).toBeVisible()
+  await sheet.getByRole('button', { name: 'Answer the safety question' }).click()
+  const question = page.getByRole('dialog').last()
+  for (const name of ['None of these', 'Yes, or I’m not sure', 'Ask me later', 'Close']) {
+    const button = (await question.getByRole('button', { name }).boundingBox())!
+    const said = (await message.boundingBox())!
+    const apart =
+      button.x >= said.x + said.width || said.x >= button.x + button.width ||
+      button.y >= said.y + said.height || said.y >= button.y + button.height
+    expect(apart, name).toBe(true)
+  }
+})

@@ -901,14 +901,15 @@ button.ui-strip-info {
   font-size: 1rem;
   line-height: 1.2;
 }
+/* At the top, over the title. The buttons are at the bottom and on the right, so it hides none of them. */
 .ui-toast {
   position: fixed;
-  left: var(--space-4);
-  right: var(--space-4);
-  bottom: calc(6rem + env(safe-area-inset-bottom));
+  top: calc(var(--space-2) + env(safe-area-inset-top));
+  left: var(--space-3);
+  /* Room for “Close”, the boons or the week number. */
+  right: min(7.5rem, 32vw);
   z-index: 3;
   pointer-events: none;
-  text-align: center;
 }
 .ui-toast p {
   display: inline-block;
