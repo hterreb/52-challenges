@@ -92,7 +92,7 @@ export interface Settings extends Synced {
   country: string
   hiddenTopics: Topic[]
   hiddenChallenges: string[]
-  /** When 'go without' challenges can be checked in. Default '18:00'. */
+  /** When 'go without' challenges can be checked in. Default '20:00' (D58). */
   eveningTime: LocalTime
 }
 

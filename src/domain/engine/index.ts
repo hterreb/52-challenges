@@ -39,7 +39,7 @@ export function createEngine({ library, screenOwn }: EngineParts): Engine {
       // updatedAt 0: a fresh install never overwrites real settings in a merge.
       settings: {
         id: 'settings', updatedAt: 0, adult: false, country: 'other',
-        hiddenTopics: [], hiddenChallenges: [], eveningTime: '18:00',
+        hiddenTopics: [], hiddenChallenges: [], eveningTime: '20:00',
       },
       own: [], plan: [], saved: [], runs: [], weeks: [], runWeeks: [], checkIns: [], boons: [],
       pauses: [], badges: [], keptChecks: [], clearances: [], people: [], outings: [],
