@@ -7,7 +7,8 @@ import type { Command, TodayView } from '../../domain/types'
 import { dispatch, eraseEverything, loadState } from '../../store'
 
 const reminders = vi.hoisted(() => vi.fn())
-vi.mock('../../net', async (original) => ({ ...(await original<object>()), useAskForReminders: () => reminders }))
+const uncounted = vi.hoisted(() => vi.fn())
+vi.mock('../../net', async (original) => ({ ...(await original<object>()), useAskForReminders: () => reminders, leaveUncounted: uncounted }))
 
 /** Monday 4 January 2027 is day 1. */
 const at = (day: number, time = '20:00') => {
@@ -567,5 +568,72 @@ describe('card details', () => {
     await press('Stop it')
     await says('Card stopped.')
     expect((await loadState()).runs[0]!.state).toBe('finished')
+  })
+})
+
+describe('the safety question after a pause', () => {
+  /** A card taken on Monday, a pause on Tuesday, and now it is Wednesday. */
+  async function afterPause(challengeId: string) {
+    const runId = await take(challengeId)
+    at(2)
+    await ok({ type: 'startPause', kind: 'health', from: date(2), backOn: date(3) })
+    at(3)
+    render(<App />)
+    return runId
+  }
+
+  it('waits for the answer before the card goes on', async () => {
+    await afterPause('lib:overnight-fast')
+    await says('Answer the safety question first. Then you can check in.')
+    none('Done for today')
+    await press('Answer the safety question')
+    await press('None of these')
+    await button('Done for today')
+    none('Answer the safety question')
+    expect((await loadState()).clearances).toHaveLength(1)
+  })
+
+  it('stops and hides a card that is not suitable, and keeps the advice on screen', async () => {
+    await afterPause('lib:overnight-fast')
+    await press('Answer the safety question')
+    await press('Yes, or I’m not sure')
+    await says('Please don’t fast. A doctor can tell you what is safe for you.')
+    await vi.waitFor(async () => expect((await loadState()).settings.hiddenChallenges).toEqual(['lib:overnight-fast']))
+    expect((await loadState()).runs[0]!.state).toBe('finished')
+    expect(uncounted).toHaveBeenCalledWith('lib:overnight-fast')
+    await says('Please don’t fast. A doctor can tell you what is safe for you.')
+    await press('Back to today')
+  })
+
+  it('names the card, says why it asks again, and can be answered later (D32)', async () => {
+    await afterPause('lib:overnight-fast')
+    await press('Answer the safety question')
+    await screen.findByRole('dialog', { name: 'Welcome back' })
+    await says(/^Before .* carries on$/)
+    await says('Much can change during a pause, so we ask again. Your answer isn’t saved.')
+    await press('Ask me later')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await button('Answer the safety question')
+    expect((await loadState()).clearances).toHaveLength(0)
+  })
+})
+
+describe('after a pause (D33)', () => {
+  it('suggests the light version, and keeping it as it is holds over the Monday', async () => {
+    await take('lib:walk')
+    at(5)
+    await ok({ type: 'startPause', kind: 'health', from: date(5), backOn: date(6) })
+    at(6)
+    const first = render(<App />)
+    // The open days of the week come first.
+    await press('Leave them')
+    await says('A lighter first week helps: 10 minutes. This week then earns no boon.')
+    await button('Go lighter')
+    await press('Keep it as it is')
+    first.unmount()
+    at(8)
+    render(<App />)
+    await says('Last week is ready')
+    expect(screen.queryByText('Good to have you back')).toBeNull()
   })
 })

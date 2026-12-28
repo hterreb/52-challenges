@@ -1,6 +1,8 @@
 /** Facts derived from the state at one moment. Both the reducer and the view models read from here. */
+import type { screenOwn } from '../safety'
 import type {
-  Amount, AppState, BadgeKind, Challenge, LocalDate, Pause, Pip, Refusal, Run, RunWeek, Stage, Suit, Synced, WeekResult,
+  Amount, AppState, BadgeKind, Challenge, LocalDate, Pause, Pip, Refusal, Run, RunWeek, SafetyKind, Stage, Suit, Synced,
+  WeekResult,
 } from '../types'
 import { addDays, daysBetween, later, localDate, localTime, mondayOf, weekDays } from './dates'
 
@@ -32,7 +34,7 @@ export const inStack = (run: Run, date: LocalDate) => run.state === 'active' || 
 /** Sync merges record by record and arrays arrive in any order, so everything read here is sorted or looked up. */
 export type Model = ReturnType<typeof read>
 
-export function read(state: AppState, library: Challenge[], now: Date) {
+export function read(state: AppState, library: Challenge[], screen: typeof screenOwn, now: Date) {
   const today = localDate(now)
   const thisWeek = mondayOf(today)
   const settings = state.settings
@@ -99,6 +101,47 @@ export function read(state: AppState, library: Challenge[], now: Date) {
   const stateOf = (run: Run): Run['state'] => (inStack(run, today) ? 'active' : run.state)
   /** Newest first. */
   const stackOn = (date: LocalDate) => runs.filter((r) => inStack(r, date)).sort(byNewest)
+
+  /* ---------- Safety after a pause (D32) ---------- */
+
+  /** The safety checks of a card: its challenge's, and one that an own amount brings in (D8). */
+  const safetyKinds = (run: Run): SafetyKind[] => {
+    const challenge = challengeOf(run.challengeId)!
+    const { name, title } = challenge
+    const own = run.level === 'own' ? run.ownAmount : undefined
+    const fromAmount = own && screen({ name, title, standard: own, light: own }).safety
+    return [...new Set([fromAmount, challenge.safety].filter((k) => k !== undefined))]
+  }
+
+  /** The pause took a day from the running card. A kept habit goes on after it has left the stack. */
+  const touches = (run: Run, pause: Pause) => {
+    const first = later(pause.from, run.startedOn)
+    return first < pause.backOn! && (run.state !== 'finished' || inStack(run, first))
+  }
+
+  const cleared = new Set(live(state.clearances).map((c) => c.id))
+  /** Pauses that are over and have no answer yet. An answer covers every pause before it too. */
+  const unanswered = (run: Run): Pause[] => {
+    if (!safetyKinds(run).length) return []
+    const until = pauses.filter((p) => cleared.has(`${run.id}:${p.id}`)).reduce((last, p) => later(last, p.backOn!), '')
+    return pauses.filter((p) => p.backOn !== undefined && p.backOn <= today && p.backOn > until && touches(run, p))
+  }
+
+  /**
+   * The card cannot be checked in on this day before the question is answered. The workout check only advises (D24),
+   * and a kept habit is never blocked.
+   */
+  const awaitsSafety = (run: Run, date: LocalDate) =>
+    stateOf(run) !== 'kept' && safetyKinds(run).some((k) => k !== 'workout') &&
+    unanswered(run).some((p) => date >= p.backOn!)
+
+  /** The question is open now. A kept habit is asked with its next weekly check, and until it is answered. */
+  const asksSafety = (run: Run) => {
+    const open = unanswered(run)
+    if (!open.length || pauseOn(today)) return false
+    if (stateOf(run) !== 'kept') return inStack(run, today)
+    return keptDue(run) || open.some((p) => (lastKeptCheck(run.id)?.date ?? '') >= p.backOn!)
+  }
 
   /* ---------- Weeks ---------- */
 
@@ -176,7 +219,7 @@ export function read(state: AppState, library: Challenge[], now: Date) {
   const isOpen = (row: RunWeek, date: LocalDate) => {
     const run = runOf(row)
     return (
-      !closed.has(row.weekId) && !pauseOn(date) &&
+      !closed.has(row.weekId) && !pauseOn(date) && !awaitsSafety(run, date) &&
       (date === today ? inStack(run, today) : date < today && date <= (run.endedOn ?? today))
     )
   }
@@ -260,10 +303,15 @@ export function read(state: AppState, library: Challenge[], now: Date) {
   const keptDue = (run: Run) =>
     run.state === 'kept' && today >= addDays(lastKeptCheck(run.id)?.date ?? run.endedOn ?? today, WEEK_DAYS)
 
+  /** An ended pause that covered a day, for this many days from the first day back. */
+  const afterPause = (days: number) =>
+    pauses.filter((p) => p.backOn !== undefined && p.from < p.backOn && p.backOn <= today && today < addDays(p.backOn, days))
+
   return {
     state, now, today, thisWeek, time: localTime(now), settings, own, runs, overruled, rows, checkIns, boons, pauses, balance, all,
     challengeOf, closed, pauseOn, runOf, stateOf, stackOn, byNewest, clash, keptOnes, progress, resultOf, missingRows, openRows, rowOn, isOpen,
     weeksToReview, closedRows, goodWeeks, newBadges, newCardStart, goodWeeksToAdd, blocked, keptDue,
+    safetyKinds, unanswered, awaitsSafety, asksSafety, afterPause,
   }
 }
 

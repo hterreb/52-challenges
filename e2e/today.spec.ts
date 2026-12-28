@@ -212,3 +212,17 @@ test('people from the list can be picked without scrolling', async ({ page }) =>
   await accessible(page)
   await noSidewaysScroll(page)
 })
+
+test('a card asks its safety question again after a pause', async ({ page }) => {
+  await open(page, ['lib:overnight-fast'], at(4), (state) => {
+    state.pauses.push({ id: 'pause:x', updatedAt: 1, kind: 'health', from: '2027-01-05', backOn: '2027-01-06' })
+  })
+  await expect(page.getByText('Answer the safety question first. Then you can check in.')).toBeVisible()
+  await reachable(page, 'Answer the safety question')
+  await accessible(page)
+  await page.getByRole('button', { name: 'Answer the safety question' }).click()
+  await expect(page.getByRole('button', { name: 'None of these' })).toBeVisible()
+  await accessible(page)
+  await page.getByRole('button', { name: 'None of these' }).click()
+  await expect(page.getByRole('button', { name: 'Done for today' })).toBeVisible()
+})

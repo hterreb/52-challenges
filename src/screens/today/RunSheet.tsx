@@ -45,9 +45,11 @@ function Amounts({ card }: { card: CardView }) {
           </Button>
           <p className="ui-quiet">
             {`Light is “${challenge.light.text}”, ${challenge.light.activeDays} ${challenge.light.activeDays === 1 ? 'day' : 'days'} a week. `}
-            {card.lightNow
-              ? 'It starts now and the days you’ve done stay. This week can still be a good week, but it earns no boon.'
-              : 'It starts next week.'}
+            {!card.lightNow
+              ? 'It starts next week.'
+              : card.lightCostsBoon
+                ? 'It starts now and the days you’ve done stay. This week can still be a good week, but it earns no boon.'
+                : 'It counts from this Monday and costs no boon.'}
           </p>
         </>
       )}

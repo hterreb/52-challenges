@@ -13,6 +13,7 @@ import { KeptChecks } from './KeptChecks'
 import { loadClosed, saveClosed } from './local'
 import { OpenDays, openDays } from './OpenDays'
 import { ReviewEntry } from './ReviewEntry'
+import { SafetyNotice } from './Safety'
 import './today.css'
 
 export { RunSheet } from './RunSheet'
@@ -20,6 +21,7 @@ export { KeptChecks } from './KeptChecks'
 export { DaySheet, OpenDays, openDays } from './OpenDays'
 export { NotTodaySheet } from './NotToday'
 export { ReviewEntry } from './ReviewEntry'
+export { SafetyNotice, SafetySheet } from './Safety'
 
 /** What is said under the front card: the check-in, or why there is none. */
 function TodayActions({ card, today }: {
@@ -67,11 +69,13 @@ function TodayActions({ card, today }: {
   const restLine = card.joined && restWords(card)
   const reason = !card.joined
     ? 'This card starts on Monday.'
-    : card.opensAt
+    : card.waitsForSafety
+      ? 'Answer the safety question first. Then you can check in.'
+      : card.opensAt
       ? `You can check in from ${card.opensAt}, once the day is mostly over.`
-      : !card.canCheckIn
-        ? 'Nothing to check in today.'
-        : undefined
+        : !card.canCheckIn
+          ? 'Nothing to check in today.'
+          : undefined
 
   if (reason) {
     return (
@@ -124,8 +128,10 @@ export function TodayScreen({ today }: { today: TodayView }) {
   const missed = paused
     ? []
     : openDays(front ? [front, ...older] : []).filter((d) => d.date >= monday && !closed.includes(dayId(d)))
-  const lightId = `light:${today.weekIndex}`
-  const heavy = today.suggestLightAfterPause && !closed.includes(lightId) && front && front.nextLevel !== 'light'
+  // The suggestion lasts seven days, so “Keep it as it is” holds for as long, over a Monday too.
+  const lightId = `light:${today.date}`
+  const lightClosed = closed.some((id) => id.startsWith('light:') && id.slice(6) > addDays(today.date, -7))
+  const heavy = today.suggestLightAfterPause && !today.askSafety.length && !lightClosed && front && front.nextLevel !== 'light'
 
   /** The strip's own check: done in one tap, whatever the type (D35). */
   const stripCheck = async (card: CardView) => {
@@ -134,7 +140,7 @@ export function TodayScreen({ today }: { today: TodayView }) {
     if (!outcome.ok) toast(outcome.message)
   }
 
-  // One piece of news at a time, after the open days: the review, the light version, a kept habit.
+  // One piece of news at a time, after the safety question and the open days: the review, the light version, a kept habit.
   let news = <KeptChecks today={today} />
   if (today.review) {
     news = <ReviewEntry today={today} />
@@ -145,7 +151,7 @@ export function TodayScreen({ today }: { today: TodayView }) {
         actions={
           <>
             <Button variant="outline" onClick={() => run({ type: 'changeLevel', runId: front.runId, level: 'light' }, 'Light version it is.')}>
-              Use the light version
+              Go lighter
             </Button>
             <Button variant="outline" onClick={() => leave([lightId])}>
               Keep it as it is
@@ -154,14 +160,14 @@ export function TodayScreen({ today }: { today: TodayView }) {
         }
       >
         {`A lighter first week helps: ${front.challenge.light.text}.`}
-        {front.lightNow && ' This week then earns no boon.'}
+        {front.lightCostsBoon && ' This week then earns no boon.'}
       </Notice>
     )
   }
 
   // A smaller card keeps the check-in on the first screen when something else needs the room.
   const crowded =
-    older.length > 0 || reminders.length > 0 || missed.length > 0 || today.review !== undefined || !!heavy || today.keptDue.length > 0 ||
+    older.length > 0 || reminders.length > 0 || today.askSafety.length > 0 || missed.length > 0 || today.review !== undefined || !!heavy || today.keptDue.length > 0 ||
     (front !== undefined && !front.doneToday && (front.challenge.checkType !== 'tap' || front.needed < 7))
 
   return (
@@ -197,11 +203,15 @@ export function TodayScreen({ today }: { today: TodayView }) {
         </div>
       )}
       <div className="td-news">
-        <OpenDays days={missed} today={today.date} onLeave={() => leave(missed.map(dayId))}>
-          {news}
-        </OpenDays>
+        {today.askSafety.length ? (
+          <SafetyNotice today={today} />
+        ) : (
+          <OpenDays days={missed} today={today.date} onLeave={() => leave(missed.map(dayId))}>
+            {news}
+          </OpenDays>
+        )}
       </div>
-      {front && !missed.length && !today.review && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
+      {front && !missed.length && !today.review && !today.askSafety.length && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
       <div className="ui-grow" />
       {paused ? (
         <Button onClick={() => run({ type: 'endPause' }, 'Good to have you back.')}>Come back early</Button>

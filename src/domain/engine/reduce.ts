@@ -5,7 +5,7 @@ import type {
 import type { screenOwn } from '../safety'
 import { addDays, daysBetween, isDate, isTime } from './dates'
 import { MAX_BOONS, WEEK_DAYS, amountFor, coverLimit, holidayCost, inStack, type Model } from './model'
-import { canCover, reviewEntries } from './views'
+import { canCover, lightCostsBoon, reviewEntries } from './views'
 
 export interface Context {
   screenOwn: typeof screenOwn
@@ -76,6 +76,7 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
     const row = m.rowOn(run.id, date)
     need(date <= today && row && !m.closed.has(row.weekId), 'dayNotOpen')
     need(!m.pauseOn(date), 'paused')
+    need(!m.awaitsSafety(run, date), 'needsSafetyCheck')
     need(m.isOpen(row, date), 'dayNotOpen')
     return { row, progress: m.progress(row), filled: m.progress(row).days[daysBetween(row.weekId, date)] }
   }
@@ -98,6 +99,12 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
     need(!screened.refusal, screened.refusal)
     need(!(challenge.safety === 'fasting' && /hour/i.test(ownAmount.unit ?? '') && (ownAmount.target ?? 0) > 12), 'fastTooLong')
     return screened.safety
+  }
+
+  /** The record keeps this week in the year, also without a check-in (D29). */
+  const stop = (run: Run) => {
+    fillIn(m.missingRows(run.id))
+    put('runs', { ...run, state: 'finished', endedOn: inStack(run, today) ? today : run.endedOn })
   }
 
   for (const run of m.overruled) put('runs', run)
@@ -258,7 +265,7 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
       // Light starts now, in this week only (D4). Everything else waits for the next one.
       const row = m.rowOn(run.id, today)
       if (row && !m.closed.has(row.weekId) && level === 'light' && row.level !== 'light') {
-        put('runWeeks', { ...row, level, amount: amountFor(challenge, next), switchedToLight: true })
+        put('runWeeks', { ...row, level, amount: amountFor(challenge, next), switchedToLight: lightCostsBoon(m, row) || undefined })
       }
       break
     }
@@ -271,10 +278,26 @@ function handle(context: Context, state: AppState, command: Command, now: Date):
     }
 
     case 'stopRun': {
+      stop(findRun(command.runId, 'active', 'kept').run)
+      break
+    }
+
+    case 'answerSafety': {
+      setUp()
       const { run } = findRun(command.runId, 'active', 'kept')
-      // The record keeps this week in the year, also without a check-in (D29).
-      fillIn(m.missingRows(run.id))
-      put('runs', { ...run, state: 'finished', endedOn: inStack(run, today) ? today : run.endedOn })
+      need(typeof command.suitable === 'boolean')
+      need(!m.pauseOn(today), 'paused')
+      need(m.asksSafety(run), 'alreadyDone')
+      if (command.suitable) {
+        // Only the latest pause is noted: it stands for the ones before it.
+        const last = m.unanswered(run).reduce((a, b) => (b.backOn! > a.backOn! ? b : a))
+        put('clearances', { id: `${run.id}:${last.id}`, runId: run.id, pauseId: last.id })
+      } else {
+        stop(run)
+        patchSettings({
+          hiddenChallenges: [...settings.hiddenChallenges.filter((id) => id !== run.challengeId), run.challengeId],
+        })
+      }
       break
     }
 
