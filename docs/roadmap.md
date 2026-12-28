@@ -40,6 +40,12 @@ A wave starts when the one before it is merged and its tests pass. In wave 3b, �
 
 The second release needs a security review of sync and the legal review (D14). The human steps are listed at the end of `decisions.md`.
 
+The security review of 28 December 2026 found three points in sync. Fix them before the second release:
+
+- **Erased data comes back:** if “Erase everything” runs while sync waits for an answer, the answer writes all data back. `applySync` in `src/net/sync.ts` must check in the same transaction that sync is still on.
+- **The copy on the server stays:** “Erase everything” does not delete it and does not say so. Afterwards nobody has the code to delete it for 12 months (`eraseWithReminders` in `src/net/reminders.ts`).
+- **Sync can fill the database:** each made-up ID may store 1 MB, and the free plan has 500 MB. Reminders share this database, so they stop too.
+
 ## Open
 
 The app is online at `https://52.chaser.page` since 28 December 2026. These steps are open:
