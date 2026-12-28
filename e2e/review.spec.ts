@@ -67,8 +67,11 @@ async function checkPage(page: Page, name: string) {
   await page.setViewportSize({ width: 390, height: 844 })
 }
 
-/** Opens the review from its entry on Today. */
+/** Opens the review from its entry on Today. The open days of this week come first there. */
 async function look(page: Page) {
+  const leave = page.getByRole('button', { name: /^Leave (it|them)$/ })
+  await expect(leave.or(page.getByRole('button', { name: 'Look back' }))).toBeVisible()
+  if (await leave.isVisible()) await leave.click()
   await page.getByRole('button', { name: 'Look back' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
 }
@@ -79,8 +82,9 @@ test('a full week is reviewed while the next one runs', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Done for today' })).toBeVisible()
   await checkPage(page, 'review-entry')
   await look(page)
-  await expect(page.getByText('Full week. You earned a boon.')).toBeVisible()
+  await expect(page.getByText('All 7 days done. A boon is yours when you finish here.')).toBeVisible()
   await checkPage(page, 'review-full')
+  await page.getByRole('radio', { name: 'Make it lighter or harder' }).check()
   await page.getByRole('button', { name: 'Make it lighter or harder' }).click()
   await page.getByRole('radio', { name: 'Your own' }).check()
   await checkPage(page, 'review-amount')
@@ -111,11 +115,11 @@ test('with no card left, the review waits above the choice of a new one', async 
 test('three weeks are answered together', async ({ page }) => {
   await open(page, lived([1, 2, 3, 4, 5, 6, 7, 8]), 23)
   await look(page)
-  await expect(page.getByRole('dialog', { name: 'Your weeks' }).getByRole('listitem')).toHaveCount(3)
+  await expect(page.getByRole('dialog', { name: 'Good to have you back' }).getByRole('listitem')).toHaveCount(3)
   await checkPage(page, 'review-weeks')
   await page.getByRole('button', { name: 'Show the days' }).click()
   await checkPage(page, 'review-days')
-  await page.getByRole('button', { name: 'Keep going' }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Weeks closed.')
 })
 
@@ -144,4 +148,24 @@ test('two days are covered from the boons sheet, and the week counts', async ({ 
   await sheet.getByRole('button', { name: 'Cover for 1 boon' }).click()
   await sheet.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByText('Week covered. It counts.')).toBeVisible()
+})
+
+test('open rest days are asked about before the week closes', async ({ page }) => {
+  // Four workouts on Monday to Thursday, and no rest day yet.
+  let state = engine.initialState(at(1))
+  const run = (command: Command, n: number) => {
+    const result = engine.reduce(state, command, at(n))
+    if (!result.ok) throw new Error(result.reason)
+    state = engine.apply(state, result.changes)
+  }
+  run({ type: 'completeSetup', hiddenTopics: [], country: 'GB' }, 1)
+  run({ type: 'takeCard', challengeId: 'lib:work-out', level: 'standard', safetyPassed: true }, 1)
+  for (const n of [1, 2, 3, 4]) run({ type: 'checkIn', runId: state.runs[0]!.id, date: day(n) }, n)
+  await open(page, state, 8)
+  await look(page)
+  await expect(page.getByText('4 workouts done. Friday, Saturday and Sunday are open.')).toBeVisible()
+  await checkPage(page, 'review-rest-open')
+  await page.getByRole('button', { name: 'Yes, rest days' }).click()
+  await expect(page.getByText('4 workouts and 3 rest days. A boon is yours when you finish here.')).toBeVisible()
+  await checkPage(page, 'review-workout')
 })

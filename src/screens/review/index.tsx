@@ -146,7 +146,9 @@ function RestQuestion({ item, days, last, onPick, onFinish }: {
   }
   return (
     <>
-      <Card card={card} compact />
+      <div className="td-tight">
+        <Card card={card} compact />
+      </div>
       <p>
         {`${needed} ${workout ? (needed === 1 ? 'workout' : 'workouts') : `active ${plural(needed)}`} done. `}
         {`${listed(days.map((d) => weekday(d.date)))} ${one ? 'is' : 'are'} open.`}
@@ -343,7 +345,7 @@ function CardStep({ item, today, badges, last, onAnswer }: { item: ReviewItem; t
       {several ? (
         <p>{`${inWords(item.weeks.length)} weeks to look back on, for ${card.challenge.title}.`}</p>
       ) : (
-        <div className={latestOf(item).result === 'full' ? 'rv-turn' : undefined}>
+        <div className={latestOf(item).result === 'full' ? 'td-tight rv-turn' : 'td-tight'}>
           <Card card={card} compact />
         </div>
       )}

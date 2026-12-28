@@ -75,14 +75,35 @@
   font-size: 1rem;
   color: var(--ink-soft);
 }
-/* In a stack the front card gives up height, so that its check-in stays on the first screen. */
-.td-stack .ui-card {
+/* With more to show, the front card gives up height, so that the check-in stays on the first screen. */
+.td-tight .ui-card {
   --pip: 2.25rem;
   aspect-ratio: auto;
 }
-.td-stack .ui-strip {
+.td-tight .ui-card-foot {
+  display: none;
+}
+.td-dense .ui-pips {
+  --pip: 2rem;
+  display: flex;
+}
+.td-dense .ui-spot {
+  flex: 1 1 0;
+  justify-content: flex-start;
+}
+.td-tight .ui-strip {
   padding-block: var(--space-2) var(--space-5);
 }
 .td-detail {
   margin-top: var(--space-2);
+}
+.ui-body:has(.td-dense) {
+  gap: var(--space-2);
+}
+.td-dense .ui-card-name :is(.ui-card-sub, .ui-card-goal) {
+  display: inline;
+  margin-right: var(--space-2);
+}
+.td-dense .ui-card {
+  padding-block: var(--space-2);
 }

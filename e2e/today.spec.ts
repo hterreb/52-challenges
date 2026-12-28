@@ -130,13 +130,14 @@ test('several open days are listed, and a workout offers a rest day (D47, D50)',
   await accessible(page)
   await noSidewaysScroll(page)
   await page.getByRole('button', { name: 'Tuesday' }).click()
-  await expect(page.getByText('How was Tuesday?')).toBeVisible()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByRole('heading', { name: 'How was Tuesday?' })).toBeVisible()
   await shot(page, 'open-day')
   await accessible(page)
   await noSidewaysScroll(page)
-  await page.getByRole('region', { name: 'How was Tuesday?' }).getByRole('button', { name: 'Rest day' }).click()
-  await expect(page.getByText('Tuesday is filled in')).toBeVisible()
-  await page.getByRole('button', { name: 'Next' }).click()
+  await sheet.getByRole('button', { name: 'Rest day' }).click()
+  await expect(sheet.getByText('Tuesday is filled in')).toBeVisible()
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByRole('button', { name: 'Leave them' }).click()
   await page.getByRole('button', { name: 'Rest day' }).click()
   await expect(page.getByText('Rest day. 2 of 7.')).toBeVisible()
@@ -225,4 +226,74 @@ test('a card asks its safety question again after a pause', async ({ page }) => 
   await accessible(page)
   await page.getByRole('button', { name: 'None of these' }).click()
   await expect(page.getByRole('button', { name: 'Done for today' })).toBeVisible()
+})
+
+test('a past day has its own sheet, and “Not today” its three choices (D36, D47)', async ({ page }) => {
+  await open(page, ['lib:walk'], at(3))
+  await expect(page.getByText('Monday and Yesterday are open')).toBeVisible()
+  await page.getByRole('button', { name: 'Monday' }).click()
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'How was Monday?' })).toBeVisible()
+  await shot(page, 'past-day')
+  await accessible(page)
+  await noSidewaysScroll(page)
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Not today' }).click()
+  await expect(page.getByRole('button', { name: /^Go lighter/ })).toBeVisible()
+  await shot(page, 'not-today')
+  await accessible(page)
+  await noSidewaysScroll(page)
+  // A toast is seen and announced above a sheet.
+  await page.getByRole('button', { name: /^Go lighter/ }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Light version it is.' })).toBeVisible()
+})
+
+test('a toast lies above an open sheet', async ({ page }) => {
+  await open(page, ['lib:walk'], at(1))
+  await page.getByRole('button', { name: 'Card details' }).click()
+  await page.getByRole('button', { name: 'Switch to the light version' }).click()
+  const toast = page.getByRole('dialog').getByRole('status')
+  await expect(toast).toHaveText('Light version it is.')
+  const onTop = await toast.locator('p').evaluate((p) => {
+    const box = p.getBoundingClientRect()
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+    ;(p.parentElement!.parentElement as HTMLElement).style.pointerEvents = 'auto'
+    p.style.pointerEvents = 'auto'
+    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === p || hit === p
+  })
+  expect(onTop).toBe(true)
+})
+
+test('a card asks for its detail before the first check-in (D40)', async ({ page }) => {
+  await open(page, ['lib:pray'], at(1))
+  await expect(page.getByText('One thing first')).toBeVisible()
+  await shot(page, 'detail-ask')
+  await reachable(page, 'Save')
+  await accessible(page)
+  await noSidewaysScroll(page)
+})
+
+test('in a stack of three, the check-in of a writing card is on the first screen', async ({ page }) => {
+  // Older cards are written onto the device directly: each would need four good weeks.
+  await open(page, ['lib:journal'], at(1), (state) => {
+    const run = state.runs[0]!
+    for (const challengeId of ['lib:walk', 'lib:friend']) {
+      state.runs.push({ ...run, id: `run:2026-12-28:${challengeId}`, challengeId, startedOn: '2026-12-28' })
+    }
+  })
+  await expect(page.getByLabel('Write it here')).toBeVisible()
+  await shot(page, 'stack-write')
+  await reachable(page, /^Done for today$/)
+  await accessible(page)
+  await noSidewaysScroll(page)
+})
+
+test('after a pause the light version is suggested (D33)', async ({ page }) => {
+  await open(page, ['lib:walk'], at(3), (state) => {
+    state.pauses.push({ id: 'pause:x', updatedAt: 1, kind: 'health', from: '2027-01-04', backOn: '2027-01-06' })
+  })
+  await expect(page.getByText('A lighter first week helps: 10 minutes.')).toBeVisible()
+  await shot(page, 'light-after-pause')
+  await reachable(page, 'Done for today')
+  await accessible(page)
+  await noSidewaysScroll(page)
 })

@@ -9,7 +9,8 @@ import { useActions, type Entry } from './actions'
 import { Timer } from './Timer'
 
 /** The way to check in that fits the card: one of the six types. */
-export function CheckInControls({ card, date }: { card: CardView; date: LocalDate }) {
+/** `short`: in a stack, a field takes as little height as it can. */
+export function CheckInControls({ card, date, short }: { card: CardView; date: LocalDate; short?: boolean }) {
   const { toast } = useNav()
   const { checkIn } = useActions()
   const { checkType } = card.challenge
@@ -60,7 +61,7 @@ export function CheckInControls({ card, date }: { card: CardView; date: LocalDat
   if (checkType === 'write') {
     return (
       <div className="ui-stackv">
-        <TextArea label="Write it here" hint="You can leave this empty." rows={2} value={text} onChange={(e) => setText(e.target.value)} />
+        <TextArea label="Write it here" hint={short ? undefined : 'You can leave this empty.'} rows={short ? 1 : 2} value={text} onChange={(e) => setText(e.target.value)} />
         {button({ text: text.trim() || undefined })}
       </div>
     )
