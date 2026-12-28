@@ -115,6 +115,9 @@ test('the running week, the other tabs and settings are readable for everyone', 
 
   await tab(page, 'Year')
   await fine(page, 'year')
+  await page.getByText('Impressum').click()
+  await expect(page.getByText('Example Street 1')).toBeVisible()
+  await fine(page, 'Impressum')
   await tap(page, 'Settings')
   await fine(page, 'settings')
   for (const [row, where] of [

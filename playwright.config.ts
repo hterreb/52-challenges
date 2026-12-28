@@ -25,7 +25,7 @@ export default defineConfig({
   ],
   webServer: {
     command: `npm run build && npm run preview -- --port ${PORT} --strictPort --bypass-lock`,
-    env: { VITE_E2E: '1' },
+    env: { VITE_E2E: '1', VITE_IMPRINT: 'Anna Example\nExample Street 1\n12345 Example Town\nhello@example.com' },
     url: `http://localhost:${PORT}`,
     // Never reuse: a server on this port may serve another worktree's build.
     reuseExistingServer: false,

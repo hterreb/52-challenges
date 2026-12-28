@@ -29,3 +29,15 @@
   align-items: center;
   min-height: var(--size-touch);
 }
+
+.st-imprint summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-touch);
+  color: var(--ink-soft);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.st-imprint address { margin-top: var(--space-2); font-style: normal; }
+.st-imprint address span { display: block; overflow-wrap: anywhere; }

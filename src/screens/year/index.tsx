@@ -4,6 +4,7 @@ import type { BadgeKind, Challenge, LocalDate, PlannedCard, WeekResult, YearCell
 import { useNav } from '../../nav'
 import { useYear } from '../../store'
 import { Button, CardIcon, ChipGroup, Notice, Screen, SUIT_NAMES, WeekChip, WeekPips, weekWords, YearGrid } from '../../ui'
+import { Imprint } from '../settings'
 import { amountText } from '../cards/text'
 import { Rows } from '../choose/rows'
 import { longDate as weekDate, shortDate, weekRange } from '../choose/text'
@@ -171,6 +172,8 @@ export function YearScreen() {
       <Button variant="outline" onClick={() => open('settings')}>
         Settings
       </Button>
+      {/* Two taps from every screen (D66). */}
+      <Imprint />
 
       <section className="ui-stackv" aria-labelledby="yr-cards">
         <h2 id="yr-cards">Your challenges</h2>

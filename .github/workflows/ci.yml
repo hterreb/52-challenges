@@ -77,7 +77,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [check, e2e, security]
     runs-on: ubuntu-latest
-    environment: production # for the Sentry values
+    environment: production # for the Impressum and the Sentry values
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,8 +87,19 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
+      # A partner link makes the app a business, and German law then asks for an Impressum (D66).
+      - name: Stop if there is an “Ad” link but no Impressum
+        env:
+          VITE_IMPRINT: ${{ secrets.VITE_IMPRINT }}
+        run: |
+          ads=$(node -p "Object.values(require('./src/domain/library/tips.ts').TIPS).filter((tip) => tip.link?.ad).length")
+          if [ "$ads" != 0 ] && [ -z "$VITE_IMPRINT" ]; then
+            echo "::error::$ads cards have an “Ad” link, but the secret VITE_IMPRINT is missing in the environment production. Nothing was changed online. See docs/deploy.md."
+            exit 1
+          fi
       - run: npm run build
         env:
+          VITE_IMPRINT: ${{ secrets.VITE_IMPRINT }}
           VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       # The upload plugin deletes them. This also covers a plugin that did not.

@@ -7,7 +7,7 @@ import { useInstall } from '../../pwa'
 import { dispatch, saveDevice, useDevice } from '../../store'
 import { useNav } from '../../nav'
 import { Button, Screen, ToggleRow } from '../../ui'
-import { LoadBackup } from '../settings'
+import { Imprint, LoadBackup } from '../settings'
 import { InstallScreen } from './Install'
 import './setup.css'
 
@@ -83,6 +83,7 @@ export function SetupFlow() {
   const screen = (title: string, children: ReactNode) => (
     <Screen key={title} title={title}>
       {children}
+      <Imprint />
     </Screen>
   )
 

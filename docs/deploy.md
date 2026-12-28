@@ -7,7 +7,7 @@
 
 `.github/workflows/ci.yml` deploys a push to `main` after the jobs `check`, `e2e` and `security` have passed. Do not run `wrangler deploy` by hand.
 
-1. The job `build` builds the app and removes all source maps. It can read the Sentry values, not the Cloudflare token. It hands the folder `dist` to the next job as an artifact, kept for one day.
+1. The job `build` builds the app and removes all source maps. It can read the Impressum and the Sentry values, not the Cloudflare token. It hands the folder `dist` to the next job as an artifact, kept for one day.
 2. The job `deploy` stops with a message if a Cloudflare secret is missing. Nothing changes online.
 3. It installs the packages without their install scripts and fetches the artifact. It does not build.
 4. If the commit is no longer the newest on `main`, it skips the rest and says so. The run is green. This covers a late run and “Re-run”.
@@ -26,6 +26,7 @@ The GitHub environment `production` holds these values. Limit the environment to
 | `CLOUDFLARE_ACCOUNT_ID` | Secret | The ID of the Cloudflare account |
 | `SENTRY_AUTH_TOKEN` | Secret | A Sentry organisation token, for the source maps. Optional |
 | `VITE_SENTRY_DSN` | Variable | The same value as `SENTRY_DSN` in `wrangler.jsonc`. It is not secret. Optional |
+| `VITE_IMPRINT` | Secret | The Impressum: name, street, town and email, each on its own line. The app shows it to everyone. It is a secret only to keep it out of this public repository and its logs. Without it, the app shows no Impressum, and a build with an “Ad” link stops |
 
 The Cloudflare token needs these permissions and no more. Do not use the template “Edit Cloudflare Workers”, which gives more.
 

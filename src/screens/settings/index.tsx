@@ -11,9 +11,11 @@ import { NOT_SAVED, send } from '../cards/text'
 import { Backup } from './Backup'
 import { countryName } from './country'
 import { ENTRY_LEFT, Erase } from './Erase'
+import { Imprint } from './Imprint'
 import './settings.css'
 
 export { LoadBackup } from './Backup'
+export { Imprint } from './Imprint'
 export { PrivacySheet } from './Privacy'
 export { CrashGuard, StorageProblemScreen } from './StorageProblem'
 export { SupportSheet } from './Support'
@@ -142,6 +144,7 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
       <section className="ui-stackv" aria-labelledby="st-about">
         <h3 id="st-about">About</h3>
         <Row name="privacy" label="Privacy" />
+        <Imprint />
         <p>
           {APP_NAME}. {APP_DESCRIPTION}
         </p>
