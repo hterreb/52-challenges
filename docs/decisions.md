@@ -2,7 +2,7 @@
 
 > summary: Rules that were settled after the first draft of the spec, with the reason for each.
 > They win over `product-requirements.md` and `design-guide.html` where those are unclear.
-> IDs (D1 to D51) are stable. Code comments and tests refer to them.
+> IDs (D1 to D54) are stable. Code comments and tests refer to them.
 > D22 to D50 come from the spec audit on 28 December 2026. Where they differ from D1 to D21, they win.
 > Replaced: D1 and D2 in full, the 28-day count in D7 (see D31), and the noon limit in D10 (see D47). All others still apply.
 
@@ -59,6 +59,9 @@
 | D49 | After week 52 the app plans the next 52 weeks in the same way. Cards that are saved for later and cards the person has not had yet come first. Running cards, good weeks, boons and badges carry on. | A new year is not a new start from zero. |
 | D50 | Every card needs seven check-ins a week, one for each day. A card with fewer than seven active days fills the other days with a rest day, which is a check-in too. A workout card needs four workouts and three rest days. On all other cards it is called a “day off”. A week is full when all seven days are checked in and enough of them are active. There are never more rest days than seven minus the active days. A fifth workout fills its day but earns nothing extra. While rest days are left, the second button says “Rest day” or “Day off” instead of “Not today”. A rest day can be checked in at any time of the day. Boons cover active days only, because a rest day can still be checked in later (D47). A paused day counts as a day off, so a paused week can still reach its goal (D28). Every card shows seven shapes, and a rest day has its own shape. | One rule for every card, and rest is part of the plan. |
 | D51 | The logo is Corner card: a tilted white card with 52 and the four suits. Below 48 pixels it shows only the number. The look is Fresh deck: ink (`#1D2147`) and a pattern of the four suits. It is used for the icon, the splash screen, the website, store pictures and print. The app itself keeps its green table. | It says cards and 52 straight away, and it needs no new colour. |
+| D52 | A review can be answered late, when the next week already runs. If a card has no check-in yet in the running week, the answer applies to this week: a finished card leaves at once, a new amount counts from this Monday. If it has a check-in, this week goes on unchanged and the answer applies from next Monday. A day counts as missed only if it is still empty when the review is answered. | No check-in is ever thrown away. |
+| D53 | The version that was online on 28 December 2026, before the Monday weeks, was a preview. The first version with the new rules clears the data of the preview on the phone and starts with set-up. It does not load backup files of the preview, and says so. | The way data is stored changed. Old data could break the app. |
+| D54 | A card that the person chose and that had to make room takes the next week that was filled at random. The random card of that week goes. A random card that had to make room stays in “saved for later”. If no random week is left, the chosen card stays there too. | A card the person chose comes back in the same year. |
 
 ## Open, and only a person can close them
 
