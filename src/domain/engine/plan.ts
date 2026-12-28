@@ -304,10 +304,14 @@ export function openPlan(m: Model, at = 0) {
     coming().filter((w) => (w.id === thisWeek || w.id === m.nextMonday) && isUnanswered(w) && !isPaused(w.id))
 
   /** The card that had to make room this week, if the app says so. */
-  const madeRoom = (): MakesRoom | undefined => {
-    const challenge = byId.get(weeks.get(thisWeek)?.gaveWay ?? '')
+  const madeRoom = (): (MakesRoom & { told?: true }) | undefined => {
+    const w = weeks.get(thisWeek)
+    const challenge = byId.get(w?.gaveWay ?? '')
     const to = challenge && placeOf(challenge.id, thisWeek)
-    return to ? { challenge: challenge!, to } : undefined
+    if (!to) return
+    // Not if the person added the card: then the review said that it joins, and its safety check had no answer.
+    const told = w!.outcome === 'madeRoom' && !w!.joins && m.closed.has(addDays(thisWeek, -WEEK_DAYS))
+    return { challenge: challenge!, to, ...(told && { told }) }
   }
 
   const savedCards = () =>

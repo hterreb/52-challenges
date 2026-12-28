@@ -284,10 +284,20 @@ describe('Monday (D25)', () => {
     expect(sim.view().next).toMatchObject({ week: week(2), what: 'makesRoom', makesRoom: { challenge: { id: next }, to: 'saved' } })
     on(sim, 2)
     expect(running(sim)).toEqual([lib('walk')])
-    expect(sim.view().madeRoom).toMatchObject({ challenge: { id: next }, to: 'saved' })
+    expect(sim.view().madeRoom).toMatchObject({ challenge: { id: next }, to: 'saved', told: true })
     expect(savedIds(sim)).toEqual([next])
     // Said in this week only.
     expect(on(sim, 3).view().madeRoom?.challenge.id).not.toBe(next)
+  })
+
+  it('knows that no review has said it yet when a check-in took the week', () => {
+    const { sim, walk } = started()
+    sim.live(walk)
+    sim.on(week(2)).check(walk, 8)
+    expect(sim.view().madeRoom).toBeDefined()
+    expect(sim.view().madeRoom?.told).toBeUndefined()
+    sim.review()
+    expect(sim.view().madeRoom?.told).toBe(true)
   })
 
   it('answers what Monday brings for each answer to the review, and changes nothing', () => {

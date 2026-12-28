@@ -153,7 +153,7 @@ export function TodayScreen({ today }: { today: TodayView }) {
 
   // The planned card that made room is named once: “OK” closes it for good (D54, D55).
   const roomId = `room:${monday}`
-  const madeRoom = !paused && !closed.includes(roomId) ? today.madeRoom : undefined
+  const madeRoom = !paused && !today.madeRoom?.told && !closed.includes(roomId) ? today.madeRoom : undefined
 
   // One piece of news at a time, after the safety question and the open days: the review, the light version, the
   // question for a planned card, a kept habit, the card that made room.

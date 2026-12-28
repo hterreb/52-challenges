@@ -566,8 +566,8 @@ export interface TodayView {
   newCardStartsOn: LocalDate
   /** What the next Monday brings if every running card goes on. `Engine.nextWeek` answers it for other decisions. */
   next?: NextWeek
-  /** The planned card that had to make room this week. Not set again when the same card moves on (D55). */
-  madeRoom?: MakesRoom
+  /** The planned card that had to make room this week. Not set again when the same card moves on (D55). `told`: the review said it. */
+  madeRoom?: MakesRoom & { told?: true }
   /** Good weeks still needed on the newest card before another can join. */
   goodWeeksToAdd?: number
   /** Kept habits whose weekly check is due, with or without a running week (D21). */
