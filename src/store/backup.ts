@@ -2,12 +2,15 @@ import { APP_NAME } from '../config'
 import type { AppState } from '../domain/types'
 import { now } from './clock'
 import { db, loadStored, replaceStored, saveDevice, TABLES } from './db'
+import { renewEvening } from './renew'
 import { parseState } from './validate'
 
 /** Written into the file. It stays when the name changes. */
 const APP_ID = 'fifty-two'
 /** Raise it when the data changes in a way that an older app cannot read. */
-const FORMAT = 2
+const FORMAT = 3
+/** From before D58: the evening started at 18:00. */
+const EARLY_EVENING_FORMAT = 2
 /** The preview from before the Monday weeks (D53). */
 const PREVIEW_FORMAT = 1
 export const MAX_BACKUP_BYTES = 50 * 1024 * 1024
@@ -44,8 +47,9 @@ export async function readBackup(file: Blob): Promise<BackupContents> {
   if (app !== APP_ID || typeof format !== 'number') return refuse('notABackup')
   if (format === PREVIEW_FORMAT) return refuse('preview')
   if (format > FORMAT) return refuse('newerFormat')
-  const state = format === FORMAT ? parseState(data) : undefined
+  const state = format === FORMAT || format === EARLY_EVENING_FORMAT ? parseState(data) : undefined
   if (!state) return refuse('damaged')
+  if (format === EARLY_EVENING_FORMAT) state.settings = renewEvening(state.settings)
   return { ok: true, data: state, createdAt: typeof createdAt === 'string' ? createdAt : undefined }
 }
 

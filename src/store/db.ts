@@ -1,7 +1,8 @@
 import Dexie from 'dexie'
 import { engine } from '../domain/engine'
-import type { AppState, Change, DeviceSettings, Synced, TableName } from '../domain/types'
+import type { AppState, Change, DeviceSettings, Settings, Synced, TableName } from '../domain/types'
 import { now } from './clock'
+import { renewCards, renewEvening } from './renew'
 
 /* No React in this file: the service worker imports it too. */
 
@@ -18,6 +19,16 @@ export const db = new Dexie('fifty-two')
 db.version(3)
   .stores(Object.fromEntries([...TABLES, 'device'].map((name) => [name, 'id'])))
   .upgrade((tx) => Promise.all([...TABLES, 'device'].map((name) => tx.table(name).clear())))
+// People have used version 3, so nothing is cleared any more.
+db.version(4).upgrade(async (tx) => {
+  const rows = await Promise.all(TABLES.map((name) => tx.table(name).toArray()))
+  const { settings, ...state } = renewCards(Object.fromEntries(TABLES.map((name, i) => [name, rows[i]])) as unknown as AppState)
+  // One record, or none before set-up.
+  await tx.table('settings').bulkPut((settings as unknown as Settings[]).map(renewEvening))
+  for (const [name, records] of Object.entries(state)) await tx.table(name).bulkPut(records)
+  // The only table where the card is the ID.
+  await tx.table('saved').delete('lib:go-on-outing')
+})
 
 /** Everything, tombstones included. For backup and sync. */
 export function loadStored(): Promise<AppState> {

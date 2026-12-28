@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/cloudflare'
-import { addDays, isDate } from '../src/domain/engine/dates'
+import { addDays, isDate, isTime } from '../src/domain/engine/dates'
 import { MAX_QUIET_DAYS, MAX_REMINDER_TIMES, REMINDER_EXPIRY_MONTHS, type ReminderRequest } from '../src/net/contract'
 import { bearer, fail, hash, isObject, json, matches, randomId, readJson, type Env } from './http'
 import { isPushAddress, PUSH_TTL_SECONDS, vapidAuthorization, vapidOf } from './push'
@@ -22,15 +22,17 @@ function parse(body: unknown): ReminderRequest | undefined {
   if (!isObject(subscription, ['endpoint', 'keys', 'expirationTime'])) return
   if (typeof subscription.endpoint !== 'string' || !isPushAddress(subscription.endpoint)) return
   if (!Array.isArray(times) || times.length < 1 || times.length > MAX_REMINDER_TIMES) return
-  if (!times.every((t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t))) return
+  if (!times.every(isTime)) return
   if (new Set(times).size !== times.length) return
   if (typeof timeZone !== 'string' || timeZone.length > 64 || !isTimeZone(timeZone)) return
   if (quietUntil !== undefined) {
     // One day more than the limit: the phone’s day can be ahead of the server’s.
     const latest = addDays(new Date(Date.now()).toISOString().slice(0, 10), MAX_QUIET_DAYS + 1)
-    if (!isDate(quietUntil) || quietUntil > latest) return
+    if (typeof quietUntil !== 'string') return
+    const [day, time, ...more] = quietUntil.split('T')
+    if (!isDate(day) || day > latest || (time !== undefined && !isTime(time)) || more.length) return
   }
-  return { subscription: { endpoint: subscription.endpoint }, times: times as string[], timeZone, quietUntil }
+  return { subscription: { endpoint: subscription.endpoint }, times, timeZone, quietUntil }
 }
 
 /** `POST /api/reminders` (no ID), `PUT` and `DELETE /api/reminders/:id`. */

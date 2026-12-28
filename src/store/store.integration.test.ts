@@ -76,7 +76,7 @@ describe('backup', () => {
     const text = await blob.text()
     expect(text).not.toContain('secret-code')
     const json = JSON.parse(text)
-    expect(json).toMatchObject({ app: 'fifty-two', format: 2, createdAt: expect.any(String) })
+    expect(json).toMatchObject({ app: 'fifty-two', format: 3, createdAt: expect.any(String) })
     expect(Object.keys(json.data).sort()).toEqual([...TABLES].sort())
     expect((await loadDevice()).lastBackupAt).toBeGreaterThan(0)
 
@@ -176,7 +176,7 @@ describe('backup', () => {
     ['notABackup', '[]'],
     ['notABackup', '{"app":"other","format":1}'],
     ['preview', '{"app":"fifty-two","format":1,"data":{"settings":{}}}'],
-    ['newerFormat', '{"app":"fifty-two","format":3}'],
+    ['newerFormat', '{"app":"fifty-two","format":4}'],
     ['damaged', '{"app":"fifty-two","format":0.5}'],
   ])('refuses as %s: %s', async (reason, content) => {
     await seed()

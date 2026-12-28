@@ -80,7 +80,7 @@ describe('registration', () => {
   })
 
   it.each([
-    ['four times', entry(ENDPOINT, ['08:00', '12:00', '18:00', '20:00'])],
+    ['five times', entry(ENDPOINT, ['08:00', '12:00', '14:00', '18:00', '20:00'])],
     ['no time', entry(ENDPOINT, [])],
     ['a repeated time', entry(ENDPOINT, ['08:00', '08:00'])],
     ['a time that does not exist', entry(ENDPOINT, ['24:00'])],
@@ -90,6 +90,9 @@ describe('registration', () => {
     ['a quiet date that does not exist', { ...entry(), quietUntil: '2027-02-30' }],
     ['a quiet date that is not a date', { ...entry(), quietUntil: 'for ever' }],
     ['a quiet date too far ahead', { ...entry(), quietUntil: '2028-02-16' }],
+    ['a quiet time that does not exist', { ...entry(), quietUntil: '2027-01-11T24:00' }],
+    ['more behind the quiet time', { ...entry(), quietUntil: '2027-01-11T08:01T08:01' }],
+    ['a quiet date with an open end', { ...entry(), quietUntil: '2027-01-11T' }],
   ])('refuses %s', async (_, body) => {
     expect((await call(env, 'POST', '/api/reminders', { body })).status).toBe(400)
     expect(await rows()).toEqual([])
@@ -143,6 +146,14 @@ describe('quiet until', () => {
     await cron('2027-01-12T12:30:00Z')
     await cron('2027-01-13T12:30:00Z')
     expect(push).toHaveBeenCalledTimes(2)
+  })
+
+  it('can leave out the morning of its day (D58)', async () => {
+    await call(env, 'POST', '/api/reminders', { body: { ...entry(), times: ['08:00', '20:00'], quietUntil: '2027-01-11T08:01' } })
+    expect(await rows()).toMatchObject([{ quiet_until: '2027-01-11T08:01', next_send: at('2027-01-11T20:00:00Z') }])
+    await cron('2027-01-11T20:00:00Z')
+    // Nobody opened the app, so the next morning asks about that evening.
+    expect(await rows()).toMatchObject([{ next_send: at('2027-01-12T08:00:00Z') }])
   })
 
   it('is set and taken back by replacing the entry', async () => {

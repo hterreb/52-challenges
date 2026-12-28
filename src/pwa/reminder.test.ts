@@ -46,6 +46,18 @@ describe('reminderText', () => {
     expect(isTodayOpen({ ...view('paused'), review })).toBe(false)
   })
 
+  it('says in the morning that the evening before is still open (D58)', () => {
+    const alcohol = (can: string[]) =>
+      ({ ...card('No alcohol', { canCheckIn: false, opensAt: '20:00' }), challenge: { title: 'No alcohol', evening: true }, pastDays: [{ date: '2027-01-04', can }] }) as unknown as CardView
+    const walk = { ...card('Walk'), pastDays: [{ date: '2027-01-04', can: ['checkIn'] }] } as CardView
+    const on = (...cards: CardView[]) => ({ ...view('running', cards), date: '2027-01-05' }) as TodayView
+    expect(reminderText(on(alcohol(['checkIn'])), false, true)).toBe('Yesterday is still open.')
+    expect(reminderText(on(alcohol(['checkIn']), walk), true, true)).toBe('Yesterday is still open: No alcohol.')
+    expect(reminderText(on(alcohol(['checkIn'])), false, false)).toBe('Your card is waiting.')
+    expect(reminderText(on(alcohol(['undo'])), false, true)).toBe('Your card is waiting.')
+    expect(reminderText(on(walk), false, true)).toBe('Your card is waiting.')
+  })
+
   it('does not call for a card during a pause or before the first week', () => {
     expect(reminderText(view('paused', [card('Walk')]), true)).toBe('Nothing to do today.')
     expect(reminderText(view('waiting'), true)).toBe('Nothing to do today.')

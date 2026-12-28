@@ -6,7 +6,7 @@ import { dispatch, eraseEverything, loadDevice, loadState, now } from '../store'
 import { setClock } from '../test/clock'
 import { setUpOnSunday, startCard } from '../test/plan'
 import { fakeServer } from '../test/server'
-import { eraseWithReminders, quietUntil, reminderTimes, setShowNames, syncReminders, takeOffer, turnRemindersOff, turnRemindersOn } from './reminders'
+import { asksNextMorning, eraseWithReminders, quietUntil, reminderTimes, setShowNames, syncReminders, takeOffer, turnRemindersOff, turnRemindersOn } from './reminders'
 
 /** The browser’s side of push. */
 const push = vi.hoisted(() => ({
@@ -262,6 +262,52 @@ describe('reminders', () => {
     state.settings = { ...state.settings, hiddenChallenges: engine.allChallenges(state).map((c) => c.id) }
     expect(reminderTimes(state, now())).toEqual([])
     expect(quietUntil(state, now())).toBeUndefined()
+  })
+
+  describe('the morning after a “Go without” day (D58)', () => {
+    /** No sugary drinks from Monday 4 January, and what the server gets at this moment. */
+    const withoutSugar = async () => {
+      await setUpOnSunday()
+      const runId = await startCard('lib:sugary-drinks')
+      const at = (day: string, time: string) => vi.setSystemTime(new Date(`${day}T${time}`))
+      const quiet = async () => quietUntil(await loadState(), now())
+      const done = async (date: string) => expect(await dispatch({ type: 'checkIn', runId, date })).toMatchObject({ ok: true })
+      return { at, quiet, done }
+    }
+
+    it('asks once more if the evening is still open, and not after it was checked in', async () => {
+      const { at, quiet, done } = await withoutSugar()
+      at('2027-01-04', '07:00')
+      // The first day has nothing before it.
+      expect(await quiet()).toBe('2027-01-04T08:01')
+      at('2027-01-04', '21:00')
+      expect(asksNextMorning(await loadState(), now())).toBe(true)
+      expect(await quiet()).toBeUndefined()
+      await done('2027-01-04')
+      expect(await quiet()).toBe('2027-01-05T08:01')
+      at('2027-01-05', '00:30')
+      expect(await quiet()).toBe('2027-01-05T08:01')
+      at('2027-01-06', '00:30')
+      expect(await quiet()).toBeUndefined()
+      await done('2027-01-05')
+      expect(await quiet()).toBe('2027-01-06T08:01')
+    })
+
+    it('sends four times at most, and the morning only for these cards', async () => {
+      await withoutSugar()
+      await turnRemindersOn()
+      expect(await rows()).toMatchObject([{ times: '["08:00","20:00"]' }])
+      const state = await loadState()
+      const [run] = state.runs
+      const other = (id: string, time: string) => ({ ...run, id, challengeId: 'lib:walk', cue: { text: 'x', time } })
+      state.runs = [run, other('b', '12:00')]
+      expect(asksNextMorning(state, now())).toBe(true)
+      // A reminder that comes this early anyway is enough.
+      state.runs = [run, other('b', '07:30')]
+      expect(asksNextMorning(state, now())).toBe(false)
+      state.runs = [other('b', '12:00')]
+      expect(asksNextMorning(state, now())).toBe(false)
+    })
   })
 
   it('reminds a card without a cue time at the evening time', async () => {

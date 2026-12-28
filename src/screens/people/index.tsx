@@ -46,12 +46,12 @@ export function PersonSuggestion({ challengeId, onPick }: { challengeId: string;
   )
 }
 
-/** Shown with “Book an outing” and “Go on an outing”. Shows nothing for other challenges. */
+/** Shown with “Plan an outing”. Shows nothing for other challenges. */
 export function OutingHint({ challengeId }: { challengeId: string }) {
   const state = useAppState()
   const today = localDate(useNow())
   const { open } = useNav()
-  if (!state || (challengeId !== 'lib:book-outing' && challengeId !== 'lib:go-on-outing')) return null
+  if (!state || challengeId !== 'lib:book-outing') return null
   const next = splitOutings(state.outings, today).coming[0]
   return (
     <Notice

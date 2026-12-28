@@ -69,6 +69,19 @@ describe('next send time', () => {
     expect(new Date(nextSend(['08:00'], zone, Date.parse('2027-01-10T12:00:00Z'), quiet)).toISOString()).toBe(first)
   })
 
+  it.each([
+    // The morning of the quiet date is left out, its evening is not (D58).
+    ['UTC', '2027-01-11T08:01', '2027-01-11T20:00:00.000Z'],
+    ['Pacific/Auckland', '2027-01-12T08:01', '2027-01-12T07:00:00.000Z'],
+    ['America/Los_Angeles', '2027-01-11T08:01', '2027-01-12T04:00:00.000Z'],
+    ['UTC', '2027-01-10T08:01', '2027-01-10T20:00:00.000Z'],
+    ['UTC', '2027-01-11T08:00', '2027-01-11T08:00:00.000Z'],
+  ])('sends nothing before the quiet time in %s: %s', (zone, quiet, first) => {
+    // Set after the evening before, or in the morning of the day itself.
+    const after = Date.parse(quiet.startsWith('2027-01-10') ? '2027-01-10T01:00:00Z' : '2027-01-10T23:00:00Z')
+    expect(new Date(nextSend(['08:00', '20:00'], zone, after, quiet)).toISOString()).toBe(first)
+  })
+
   it('includes midnight on the quiet date itself', () => {
     expect(new Date(nextSend(['00:00'], 'UTC', Date.parse('2027-01-10T12:00:00Z'), '2027-01-20')).toISOString()).toBe('2027-01-20T00:00:00.000Z')
   })

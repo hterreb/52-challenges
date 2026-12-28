@@ -176,16 +176,15 @@ describe('outings', () => {
     click.mockRestore()
   })
 
-  it('offers the planner from the two outing challenges only', async () => {
+  it('offers the planner from the outing challenge only', async () => {
     render(
       <NavProvider>
         <OutingHint challengeId="lib:book-outing" />
-        <OutingHint challengeId="lib:go-on-outing" />
         <OutingHint challengeId="lib:walk" />
       </NavProvider>,
     )
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Open the outing planner' })).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Open the outing planner' })).toHaveLength(1))
     await act(() => dispatch({ type: 'saveOuting', outing: { what: 'Cinema', date: '2099-01-09', time: '19:00' } }))
-    await waitFor(() => expect(screen.getAllByText('Next outing: Cinema')).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByText('Next outing: Cinema')).toHaveLength(1))
   })
 })

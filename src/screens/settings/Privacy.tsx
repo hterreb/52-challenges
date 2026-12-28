@@ -26,16 +26,16 @@ export function PrivacySheet() {
       <p>The reminder server stores these things, and nothing you wrote:</p>
       <ul>
         <li>your phone’s push address</li>
-        <li>up to three reminder times</li>
+        <li>up to four reminder times</li>
         <li>your time zone</li>
-        <li>a “quiet until” date, when there is one</li>
+        <li>a “quiet until” date and time, when there is one</li>
         <li>when it will next send, and when the app last reached it</li>
         <li>on how many days in a row the push service refused a reminder, and the last of those days</li>
         <li>a random number for the entry, and a fingerprint of the key that lets your phone change it</li>
       </ul>
       <p>
-        The “quiet until” date is set when your day is done, during a pause and before your first card starts.
-        The server gets the date, never the reason. Without a connection the change is sent later, so a reminder can
+        “Quiet until” is set when your day is done, during a pause and before your first card starts.
+        The server gets the date and time, never the reason. Without a connection the change is sent later, so a reminder can
         still arrive.
       </p>
       <p>

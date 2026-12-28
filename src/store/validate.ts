@@ -5,6 +5,7 @@ import type {
 import { isDate, mondayOf } from '../domain/engine/dates'
 import { now } from './clock'
 import { TABLES } from './db'
+import { renewCards } from './renew'
 
 /*
  * Data from a file or from sync is hostile. Every field is checked and unknown fields are dropped.
@@ -236,7 +237,7 @@ export function parseState(data: unknown): AppState | undefined {
       ;(state[name] as Synced[]) = rows
     }
     checkReferences(state)
-    return state
+    return renewCards(state)
   } catch (error) {
     if (error instanceof Invalid) return undefined
     throw error

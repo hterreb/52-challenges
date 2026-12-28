@@ -21,7 +21,8 @@ export interface OkResponse {
 
 /* ---------- Reminders (D12, D41) ---------- */
 
-export const MAX_REMINDER_TIMES = 3
+/** One for each card, and one for the next morning (D58). */
+export const MAX_REMINDER_TIMES = 4
 /** The furthest a “quiet until” date may lie ahead. */
 export const MAX_QUIET_DAYS = 400
 /** An entry the app has not sent for this long is deleted. Longer than the longest quiet time. */
@@ -37,11 +38,14 @@ export interface PushKeyResponse {
 export interface ReminderRequest {
   /** Only `endpoint` is kept: the push is empty, so no keys are needed. */
   subscription: { endpoint: string; keys?: unknown; expirationTime?: unknown }
-  /** 1 to 3 local times, 'HH:MM', no repeats. */
+  /** 1 to 4 local times, 'HH:MM', no repeats. */
   times: string[]
   /** IANA name, such as 'Europe/London'. */
   timeZone: string
-  /** Local date in `timeZone`. No reminder is sent before it (D41). The server never learns why. */
+  /**
+   * Local date in `timeZone`, or date and time ('2027-01-05T08:01', D58). No reminder is sent before it (D41). The
+   * server never learns why.
+   */
   quietUntil?: string
 }
 

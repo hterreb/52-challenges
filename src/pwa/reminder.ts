@@ -1,6 +1,7 @@
 /** The reminder notification: what it says, showing it, and what a tap on it does. No React: the service worker uses it. */
 import { APP_NAME } from '../config'
 import { engine } from '../domain/engine'
+import { addDays } from '../domain/engine/dates'
 import type { CardView, DeviceSettings, TodayView } from '../domain/types'
 import { loadDevice, loadState } from '../store/db'
 import { setIconBadge } from './badge'
@@ -13,10 +14,16 @@ export function isTodayOpen(today: TodayView): boolean {
   return today.mode !== 'paused' && openCards(today).length > 0
 }
 
+const isYesterdayOpen = (today: TodayView, { challenge, pastDays }: CardView) =>
+  challenge.evening && !challenge.morning && pastDays.some((d) => d.date === addDays(today.date, -1) && !d.can.includes('undo'))
+
 /** Lock-screen text. It names a challenge only if the person turned that on. `today` is missing if reading failed. */
-export function reminderText(today: TodayView | undefined, showNames: boolean): string {
+export function reminderText(today: TodayView | undefined, showNames: boolean, isMorning = false): string {
   if (today?.mode === 'paused' || today?.mode === 'waiting') return 'Nothing to do today.'
   if (today?.mode === 'running') {
+    // The extra reminder in the morning, for a “Go without” day that was not checked in (D58).
+    const forgotten = isMorning ? today.cards.filter((card) => isYesterdayOpen(today, card)).map((card) => card.challenge.title) : []
+    if (forgotten.length) return showNames ? `Yesterday is still open: ${forgotten.join(', ')}.` : 'Yesterday is still open.'
     const titles = openCards(today).map((card) => card.challenge.title)
     if (titles.length === 0) return 'Done for today.'
     if (showNames) {
@@ -31,17 +38,18 @@ export function reminderText(today: TodayView | undefined, showNames: boolean): 
  * because the data was erased or replaced, it is the last one: the server drops an address that has ended.
  */
 export async function showReminder(registration: ServiceWorkerRegistration): Promise<void> {
+  const at = new Date()
   let today: TodayView | undefined
   let reminders: DeviceSettings['reminders'] | undefined
   try {
-    today = engine.todayView(await loadState(), new Date())
+    today = engine.todayView(await loadState(), at)
     reminders = (await loadDevice()).reminders
   } catch {
     // Show the general text.
   }
   // `renotify` is not in the TypeScript types. It lets a new reminder be noticed although it replaces the old one.
   const options = {
-    body: reminderText(today, !!reminders?.showNames),
+    body: reminderText(today, !!reminders?.showNames, at.getHours() < 12),
     tag: 'reminder',
     renotify: true,
     icon: '/pwa-192x192.png',

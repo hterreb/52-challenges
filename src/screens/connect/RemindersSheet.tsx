@@ -4,7 +4,7 @@ import { localDate } from '../../domain/engine/dates'
 import { inStack } from '../../domain/engine/model'
 import type { Run } from '../../domain/types'
 import { useNav } from '../../nav'
-import { isPaused, quietUntil, reminderTimes, setShowNames, turnRemindersOff, turnRemindersOn, type TurnOnResult } from '../../net/reminders'
+import { asksNextMorning, isPaused, MORNING, quietUntil, reminderTimes, setShowNames, turnRemindersOff, turnRemindersOn, type TurnOnResult } from '../../net/reminders'
 import { pushSupport } from '../../pwa'
 import { dispatch, useAppState, useDevice, useNow } from '../../store'
 import { Button, CheckRow, Field, Sheet } from '../../ui'
@@ -59,7 +59,7 @@ export function RemindersSheet({ offer }: { offer?: boolean }) {
     return shell(
       <div className="ui-stackv">
         <p>A nudge at a time you chose helps the habit settle in.</p>
-        <p className="ui-quiet">At most one a day for each card. It never names your challenge unless you turn that on.</p>
+        <p className="ui-quiet">At most one a day for each card, and one more in the morning if a “Go without” evening is still open. It never names your challenge unless you turn that on.</p>
         {message && <p role="alert">{message}</p>}
         <Button onClick={turnOn}>Yes, remind me</Button>
         <Button variant="quiet" onClick={close}>
@@ -103,7 +103,7 @@ export function RemindersSheet({ offer }: { offer?: boolean }) {
               ? 'Paused. Reminders start again once you open the app after your pause.'
               : 'Paused. No reminders until you are back.'
             : times.length
-              ? `Reminders are on, at ${times.join(', ')}.`
+              ? `Reminders are on, at ${times.join(', ')}.${asksNextMorning(state, at) ? ` If the evening is still open, one more comes at ${MORNING}.` : ''}`
               : 'Reminders are on. There’s no running card to remind you of.'}
       </p>
       {running.map((run) => (
@@ -137,7 +137,7 @@ export function RemindersSheet({ offer }: { offer?: boolean }) {
       )}
       <p className="ui-quiet">
         Nothing comes once the day is done or during a pause. The server is told only the times, your time zone, where to send the reminder
-        and a date to stay quiet until. Your phone writes the words.
+        and a date and time to stay quiet until. Your phone writes the words.
       </p>
       <Button variant="quiet" onClick={() => open('privacy')}>
         Read the privacy text
