@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { engine } from '../../domain/engine'
 import type {
-  Amount, BadgeKind, DayCount, Refusal, ReviewDecision, ReviewItem, ReviewWeek, TodayView,
+  Amount, BadgeKind, CardView, Refusal, ReviewDecision, ReviewItem, ReviewWeek, TodayView,
 } from '../../domain/types'
 import { useNav } from '../../nav'
 import { dispatch, loadState, now, useToday } from '../../store'
@@ -33,7 +33,7 @@ const REFUSALS: Partial<Record<Refusal, string>> = {
   needsSafetyCheck: 'That amount needs a safety check. Choose another amount, or finish this card and add it again.',
   fastTooLong: '12 hours is the longest overnight fast. Choose a shorter one.',
   notAllowed: 'We can’t save calorie or weight goals. Choose another amount.',
-  invalidInput: 'Please give your own amount a few words and a number of days.',
+  invalidInput: 'Please give your own amount a few words.',
   unknownRun: 'That card has changed. Please answer again.',
 }
 
@@ -65,6 +65,10 @@ const RESULT = { full: 'Full week', covered: 'Week covered', short: 'Short week'
 
 /** 'Full week, one boon' */
 const resultOf = (week: ReviewWeek) => `${RESULT[week.result]}${week.earnsBoon ? ', one boon' : ''}`
+
+/** Days a week, as they will be: from the first good week some cards need fewer, whatever the amount (D40). */
+const daysOf = ({ challenge, nextAmount }: CardView, amount: Amount) =>
+  nextAmount.activeDays === challenge.thenDays ? challenge.thenDays : amount.activeDays
 
 const latestOf = (item: ReviewItem) => item.weeks[item.weeks.length - 1]!
 
@@ -117,6 +121,7 @@ function ResultNote({ item, today }: { item: ReviewItem; today: TodayView }) {
           {weeks.some((w) => w.boonsFull) && <p>You’re holding four, the most you can. Use one whenever you like.</p>}
           {item.becomesSteady && <p>This one’s steady.{newest && ` You can add ${another}.`}</p>}
           {newest && goodWeeksAfter > card.goodWeeks && goodWeeksAfter === 3 && <p>One more good week and you can add a card.</p>}
+          {item.smokeFree && <p>28 smoke-free days. That’s four good weeks in a row.</p>}
           {item.suggestEightWeeks && <p>In one study, the benefits of meditation showed at eight weeks, not four.</p>}
         </div>
       </div>
@@ -143,24 +148,22 @@ function Badges({ kinds }: { kinds: BadgeKind[] }) {
 
 type Answer = Omit<ReviewDecision, 'runId'>
 
-/** Light, standard or your own. A good gratitude week puts “Once a week” first. */
+/** Light, standard or your own amount. The days a week stay as the card sets them (D30). */
 function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: (answer: Answer) => void; onBack: () => void }) {
-  const { card, weeklyOption } = item
+  const { card } = item
   const { challenge, nextAmount } = card
-  const [choice, setChoice] = useState<'weekly' | 'light' | 'standard' | 'own'>(card.nextLevel)
+  const [choice, setChoice] = useState(card.nextLevel)
   const [text, setText] = useState(nextAmount.text)
-  const [days, setDays] = useState<number>(nextAmount.activeDays)
   const [target, setTarget] = useState(nextAmount.target?.toString() ?? '')
   const [missing, setMissing] = useState(false)
   const counts = ['atLeast', 'atMost', 'timer'].includes(challenge.checkType)
   const unit = nextAmount.unit ?? (challenge.checkType === 'timer' ? 'minutes' : undefined)
-  const describe = (a: Amount) => `${a.text} · ${a.activeDays} ${plural(a.activeDays)} a week`
+  const describe = (a: Amount) => `${a.text} · ${daysOf(card, a)} ${plural(daysOf(card, a))} a week`
   const row = (value: typeof choice, label: string, hint?: string) => (
     <ChoiceRow name={`amount-${card.runId}`} label={label} hint={hint} checked={choice === value} onChange={() => setChoice(value)} />
   )
 
   const confirm = () => {
-    if (choice === 'weekly') return onAnswer({ next: 'keepGoing', level: 'own', ownAmount: weeklyOption })
     if (choice !== 'own') return onAnswer({ next: 'keepGoing', level: choice })
     if (!text.trim()) return setMissing(true)
     onAnswer({
@@ -168,7 +171,6 @@ function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: 
       level: 'own',
       ownAmount: {
         text: text.trim(),
-        activeDays: days as DayCount,
         ...(counts && target !== '' && { target: Number(target), unit }),
       },
     })
@@ -177,7 +179,6 @@ function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: 
   return (
     <>
       <ChoiceGroup legend="What comes next">
-        {weeklyOption && row('weekly', 'Once a week', `${weeklyOption.text}. In research, once a week worked better than three times a week.`)}
         {row('light', 'Light', describe(challenge.light))}
         {row('standard', 'Standard', describe(challenge.standard))}
         {row('own', 'Your own')}
@@ -185,7 +186,6 @@ function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: 
       {choice === 'own' && (
         <>
           <Field label="What will you do?" value={text} onChange={(e) => setText(e.target.value)} />
-          <ScalePicker legend="Active days a week" max={7} value={days} onChange={setDays} />
           {counts && (
             <Field
               label={unit ? `Goal (${unit})` : 'Goal'}
@@ -284,7 +284,10 @@ function nextWords(item: ReviewItem, answer: Answer | undefined) {
   if (!answer) return undefined
   if (answer.next === 'keep') return 'Kept as a habit'
   if (answer.next === 'finish') return 'Finish and get a new card'
-  if (answer.ownAmount) return `Next: ${answer.ownAmount.text}, ${answer.ownAmount.activeDays} ${plural(answer.ownAmount.activeDays)} a week`
+  if (answer.ownAmount) {
+    const days = daysOf(item.card, item.card.challenge.standard)
+    return `Next: ${answer.ownAmount.text}, ${days} ${plural(days)} a week`
+  }
   if (answer.level) return `Next: ${item.card.challenge[answer.level === 'light' ? 'light' : 'standard'].text}`
   return 'Keep going'
 }

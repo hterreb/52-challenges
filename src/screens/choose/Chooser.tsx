@@ -2,11 +2,12 @@
 import { useId, useState, type ReactNode } from 'react'
 import { engine } from '../../domain/engine'
 import { safetyChecks, screenOwn } from '../../domain/safety'
-import type { Amount, CardView, Challenge, Command, Level, Refusal, SafetyKind, TodayView } from '../../domain/types'
+import type { Amount, OwnAmount, CardView, Challenge, Command, Level, Refusal, SafetyKind, TodayView } from '../../domain/types'
 import { useNav } from '../../nav'
 import { countSwap, leaveUncounted } from '../../net'
 import { dispatch, useAppState, useNow, useToday } from '../../store'
 import { Button, CardStrip, ChoiceGroup, ChoiceRow, Field, Notice, NumberStepper } from '../../ui'
+import { DETAIL_LABELS } from '../cards/text'
 import { CuePicker, emptyCue, toCue, type CueDraft } from './CuePicker'
 import { SafetyAdvice, SafetyQuestion } from './Safety'
 import { moreGoodWeeks, refusalSentence, Refused, startLine } from './text'
@@ -68,7 +69,7 @@ export function Chooser({ title, challengeId, initialCue, frame }: Props) {
     const saved = await send(command, (reason) => {
       // The engine says whether a check is needed. An own amount can bring up one of its own (D8).
       if (reason !== 'needsSafetyCheck' || command.safetyPassed) return false
-      const amount = command.ownAmount
+      const amount = command.ownAmount && { ...command.ownAmount, activeDays: offered.standard.activeDays }
       const fromAmount = amount && screenOwn({ name: offered.name, title: offered.title, standard: amount, light: amount }).safety
       const kinds = [...new Set([fromAmount, offered.safety].filter((k) => k !== undefined))]
       if (!kinds.length) return false
@@ -267,12 +268,13 @@ function Offer({ challenge, today, initialCue, note, problem, busy, onTake, onSw
   const [number, setNumber] = useState(standard.target ?? light.target ?? 10)
   const [words, setWords] = useState('')
   const [cue, setCue] = useState(initialCue ?? emptyCue)
+  const [detail, setDetail] = useState('')
 
   const numberText = unit ? `${number} ${number === 1 ? unit.replace(/s$/, '') : unit}` : `${number} a day`
-  const ownAmount: Amount = counted
-    ? { text: numberText, activeDays: standard.activeDays, target: number, ...(unit && { unit }) }
-    : { text: words.trim(), activeDays: standard.activeDays }
-  const amount = level === 'own' ? ownAmount : challenge[level]
+  const ownAmount: OwnAmount = counted
+    ? { text: numberText, target: number, ...(unit && { unit }) }
+    : { text: words.trim() }
+  const amount: Amount = level === 'own' ? { ...ownAmount, activeDays: standard.activeDays } : challenge[level]
   const missing = level === 'own' && !ownAmount.text
 
   return (
@@ -292,6 +294,15 @@ function Offer({ challenge, today, initialCue, note, problem, busy, onTake, onSw
           <Field label="My amount" value={words} maxLength={60} onChange={(e) => setWords(e.target.value)} />
         ))}
       <CuePicker value={cue} onChange={setCue} />
+      {amount.asks && (
+        <Field
+          label={DETAIL_LABELS[amount.asks]}
+          hint="You can also add this later."
+          value={detail}
+          maxLength={100}
+          onChange={(e) => setDetail(e.target.value)}
+        />
+      )}
       <div className="ui-grow" />
       {note ? <p>{note}</p> : <p className="ui-quiet">{startLine(today)}</p>}
       {missing && <p className="ui-quiet">Type your amount first.</p>}
@@ -299,7 +310,7 @@ function Offer({ challenge, today, initialCue, note, problem, busy, onTake, onSw
       <Button
         disabled={busy || missing || note !== undefined}
         onClick={() =>
-          onTake({ type: 'takeCard', challengeId: challenge.id, level, ...(level === 'own' && { ownAmount }), cue: toCue(cue) })
+          onTake({ type: 'takeCard', challengeId: challenge.id, level, ...(level === 'own' && { ownAmount }), cue: toCue(cue), ...(amount.asks && detail.trim() && { detail }) })
         }
       >
         Take this card

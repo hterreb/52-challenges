@@ -4,6 +4,10 @@ import { App } from '../../App'
 import { NavProvider } from '../../nav'
 import { KeptChecks } from '.'
 import type { Command, TodayView } from '../../domain/types'
+import { engine } from '../../domain/engine'
+import { countUsage } from '../../net/usage'
+import { reminderTimes } from '../../net/reminders'
+import { reminderText } from '../../pwa/reminder'
 import { dispatch, eraseEverything, loadState } from '../../store'
 
 const reminders = vi.hoisted(() => vi.fn())
@@ -440,11 +444,69 @@ describe('the stack', () => {
   }, 20_000)
 })
 
+describe('card details (D40)', () => {
+  it('asks for the detail before the first check-in, and no reminder or count ever holds it', async () => {
+    await take('lib:pray')
+    render(<App />)
+    const field = await screen.findByLabelText('Which prayer')
+    none('Done for today')
+    const before = await loadState()
+    fireEvent.change(field, { target: { value: 'Compline' } })
+    await press('Save')
+    await press('Done for today')
+    await says('Done for today. See you tomorrow.')
+    const after = await loadState()
+    expect(after.runs[0]!.detail).toBe('Compline')
+
+    at(2)
+    const today = engine.todayView(after, new Date())
+    expect(
+      JSON.stringify([reminderText(today, true), reminderTimes(after, today.date), countUsage(before, after)]),
+    ).not.toContain('Compline')
+  })
+})
+
+describe('a deleted own card', () => {
+  it('stays in the year, with name and suit, after it is saved', async () => {
+    const amount = { text: 'ten', activeDays: 7 as const }
+    await ok({
+      type: 'saveOwn',
+      challenge: {
+        suit: 'mind', name: 'Sketch', title: 'Sketch', standard: amount, light: amount, checkType: 'tap', topics: [],
+        food: false, workout: false, evening: false, boonCover: true,
+      },
+    })
+    const challengeId = (await loadState()).own[0]!.id
+    const runId = await take(challengeId)
+    await ok({ type: 'checkIn', runId, date: date(1) })
+    await ok({ type: 'stopRun', runId })
+    await ok({ type: 'deleteOwn', id: challengeId })
+    const year = engine.yearView(await loadState(), new Date())
+    expect(year.challenges).toMatchObject([{ challenge: { title: 'Sketch', suit: 'mind' } }])
+    expect(year.details[0]!.cards).toMatchObject([{ title: 'Sketch', suit: 'mind', count: 1 }])
+  })
+})
+
 describe('KeptChecks', () => {
+  it('offers to bring a kept habit back, until “Not now”', () => {
+    const today = {
+      keptDue: [], weekIndex: 3, bringBack: [{ runId: 'r', challengeId: 'lib:walk', title: 'Go for a walk' }],
+    } as unknown as TodayView
+    render(
+      <NavProvider>
+        <KeptChecks today={today} />
+      </NavProvider>,
+    )
+    expect(screen.getByText('Go for a walk can have its card again. Your good weeks carry on.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Bring it back' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+    expect(screen.queryByText(/can have its card again/)).toBeNull()
+  })
+
   it('renders nothing when nothing is due', () => {
     const { container } = render(
       <NavProvider>
-        <KeptChecks today={{ keptDue: [] } as unknown as TodayView} />
+        <KeptChecks today={{ keptDue: [], bringBack: [] } as unknown as TodayView} />
       </NavProvider>,
     )
     expect(container.querySelector('.td-kept')).toBeNull()

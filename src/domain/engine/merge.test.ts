@@ -81,7 +81,7 @@ describe('two phones that worked alone', () => {
   it('keep a change made during a week when the other phone only filled in a missing record', () => {
     const { a, b, walk } = start()
     a.day(9).ok({ type: 'changeLevel', runId: walk, level: 'light' })
-    b.day(10).ok({ type: 'changeLevel', runId: walk, level: 'own', ownAmount: { text: 'a mile', activeDays: 7 } })
+    b.day(10).ok({ type: 'changeLevel', runId: walk, level: 'own', ownAmount: { text: 'a mile' } })
     expect(merged(a, b).card(walk)).toMatchObject({ level: 'light', nextLevel: 'own' })
   })
 })

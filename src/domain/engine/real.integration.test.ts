@@ -31,7 +31,7 @@ it('every library challenge can be run for a full week and earns a boon', () => 
   for (const challenge of library) {
     const game = play(engine.initialState(at(1)))
     game.run({ type: 'completeSetup', hiddenTopics: [], country: 'GB' }, at(1))
-    game.run({ type: 'takeCard', challengeId: challenge.id, level: 'standard', safetyPassed: true }, at(1))
+    game.run({ type: 'takeCard', challengeId: challenge.id, level: 'standard', detail: 'mine', safetyPassed: true }, at(1))
     const runId = game.state.runs[0].id
     for (let day = 1; day <= 7; day++) {
       const rest = day > challenge.standard.activeDays

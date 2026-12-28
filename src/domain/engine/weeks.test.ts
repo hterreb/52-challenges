@@ -572,12 +572,12 @@ describe('changing the level (D4)', () => {
   it('applies any other change from the next week', () => {
     const sim = new Sim()
     const walk = sim.take('walk')
-    const ownAmount = { text: '5 minutes', activeDays: 3 as const }
+    const ownAmount = { text: '5 minutes' }
     sim.ok({ type: 'changeLevel', runId: walk, level: 'own', ownAmount })
     expect(sim.card(walk)).toMatchObject({ level: 'standard', needed: 7 })
     sim.day(8)
     sim.review()
-    expect(sim.card(walk)).toMatchObject({ level: 'own', needed: 3, amount: ownAmount })
+    expect(sim.card(walk)).toMatchObject({ level: 'own', needed: 7, amount: ownAmount })
   })
 
   it('applies to the current week only, not to one that is already over', () => {
@@ -600,11 +600,11 @@ describe('changing the level (D4)', () => {
 
   it.each([
     [{ level: 'own' as const }, 'invalidInput'],
-    [{ level: 'own' as const, ownAmount: { text: '', activeDays: 3 as const } }, 'invalidInput'],
-    [{ level: 'own' as const, ownAmount: { text: 'x', activeDays: 8 as 7 } }, 'invalidInput'],
+    [{ level: 'own' as const, ownAmount: { text: '' } }, 'invalidInput'],
+    [{ level: 'own' as const, ownAmount: { text: 'x', target: -1 } }, 'invalidInput'],
     [{ level: 'hard' as 'own' }, 'invalidInput'],
-    [{ level: 'own' as const, ownAmount: { text: '500 calories', activeDays: 7 as const } }, 'notAllowed'],
-    [{ level: 'own' as const, ownAmount: { text: 'a beer less', activeDays: 7 as const } }, 'needsSafetyCheck'],
+    [{ level: 'own' as const, ownAmount: { text: '500 calories' } }, 'notAllowed'],
+    [{ level: 'own' as const, ownAmount: { text: 'a beer less' } }, 'needsSafetyCheck'],
   ])('refuses %j', (change, reason) => {
     const sim = new Sim()
     const walk = sim.take('walk')

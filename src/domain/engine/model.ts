@@ -36,7 +36,7 @@ export function read(state: AppState, library: Challenge[], now: Date) {
   const today = localDate(now)
   const thisWeek = mondayOf(today)
   const settings = state.settings
-  const own = live(state.own).sort((a, b) => a.id.localeCompare(b.id))
+  const own = live(state.own).filter((c) => !c.removed).sort((a, b) => a.id.localeCompare(b.id))
   const checkIns = live(state.checkIns)
   const boons = live(state.boons)
   const pauses = live(state.pauses).sort((a, b) => a.from.localeCompare(b.from) || a.id.localeCompare(b.id))
@@ -44,7 +44,7 @@ export function read(state: AppState, library: Challenge[], now: Date) {
   const balance = boons.reduce((sum, b) => sum + b.amount, 0)
 
   const all: Challenge[] = [...library, ...own]
-  /** Deleted own challenges too, so that finished runs keep their name and suit. */
+  /** Removed own challenges too, so that finished runs keep their name and suit. */
   const challengeOf = (id: string): Challenge | undefined =>
     library.find((c) => c.id === id) ?? state.own.find((c) => c.id === id)
 
@@ -99,6 +99,13 @@ export function read(state: AppState, library: Challenge[], now: Date) {
   const stateOf = (run: Run): Run['state'] => (inStack(run, today) ? 'active' : run.state)
   /** Newest first. */
   const stackOn = (date: LocalDate) => runs.filter((r) => inStack(r, date)).sort(byNewest)
+
+  const checkedIn = new Set(checkIns.map((c) => c.runId))
+  /** It ran: not stopped before its first week. */
+  const ran = (run: Run) => !run.endedOn || run.endedOn > run.startedOn || checkedIn.has(run.id)
+  /** The same challenge was taken again, so this run is history: not asked about, not counted as a habit, not listed. */
+  const replaced = (run: Run) =>
+    runs.some((r) => r !== run && r.challengeId === run.challengeId && ran(r) && (!ran(run) || r.startedOn > run.startedOn))
 
   /* ---------- Weeks ---------- */
 
@@ -155,13 +162,28 @@ export function read(state: AppState, library: Challenge[], now: Date) {
     }
     return [...weekIds].map((weekId) => ({ id: `${weekId}:${runId}`, weekId, runId, level, amount, updatedAt: 0 }))
   }
+  /** Challenges with `thenDays` that have had a good week. From then on their weeks need that many days (D40). */
+  const eased = new Set<string>()
+  const ease = (challenge: Challenge, amount: Amount): Amount =>
+    challenge.thenDays && eased.has(challenge.id) ? { ...amount, activeDays: challenge.thenDays } : amount
+
   const rows: RunWeek[] = [
     ...[...recorded.values()].filter((rw) => runById.has(rw.runId)),
     ...runs.flatMap(worked).filter((rw) => !recorded.has(rw.id)),
   ]
-    // A good week stays good. Anything else follows the check-ins, which another phone can bring in later.
-    .map((rw) => (closed.has(rw.weekId) && !isGood(rw.result) ? { ...rw, result: resultOf(rw) } : rw))
     .sort((a, b) => a.weekId.localeCompare(b.weekId) || byNewest(runOf(a), runOf(b)))
+    // One week after the other, because a good week changes what the later ones need.
+    .map((stored) => {
+      const challenge = challengeOf(runOf(stored).challengeId)!
+      const done = closed.has(stored.weekId)
+      // A reviewed record stays as it was answered.
+      let row = done && recorded.has(stored.id) ? stored : { ...stored, amount: ease(challenge, stored.amount) }
+      // A good week stays good. Anything else follows the check-ins, which another phone can bring in later.
+      if (done && !isGood(row.result)) row = { ...row, result: resultOf(row) }
+      if (challenge.thenDays && isGood(done ? row.result : resultOf(row))) eased.add(challenge.id)
+      return row
+    })
+  const amountOf = (challenge: Challenge, run: Run) => ease(challenge, amountFor(challenge, run))
 
   /** Rows that were only worked out so far. A command writes them before it changes what they are worked out from. */
   const missingRows = (runId: string) => rows.filter((rw) => rw.runId === runId && !recorded.has(rw.id))
@@ -193,8 +215,28 @@ export function read(state: AppState, library: Challenge[], now: Date) {
   /* ---------- Rewards: only from closed weeks (D48) ---------- */
 
   const closedRows = rows.filter((rw) => closed.has(rw.weekId))
-  const goodWeeks = (runId: string, among = closedRows) =>
-    among.filter((rw) => rw.runId === runId && isGood(rw.result)).length
+  /** Good weeks of the run's challenge: a card that is taken again carries them on (D37). */
+  const goodWeeks = (runId: string, among = closedRows) => {
+    const { challengeId } = runById.get(runId)!
+    const good = among.filter((rw) => runOf(rw).challengeId === challengeId && isGood(rw.result))
+    return new Set(good.map((rw) => rw.weekId)).size
+  }
+
+  /**
+   * The Monday of the fourth good week in a row of the standard version, the first time that happens (D31).
+   * A paused week does not break the row. Every other week does: light, short, empty, or without the card.
+   */
+  const fourInARow = (challengeId: string, closing: RunWeek[]): LocalDate | undefined => {
+    const mine = [...closedRows, ...closing].filter((rw) => runOf(rw).challengeId === challengeId)
+    const [first, last] = [mine.map((rw) => rw.weekId).sort()[0], mine.map((rw) => rw.weekId).sort().at(-1)!]
+    let count = 0
+    for (let id = first; id !== undefined && id <= last; id = addDays(id, WEEK_DAYS)) {
+      const week = mine.filter((rw) => rw.weekId === id)
+      if (week.length ? week.some((rw) => rw.result === 'paused') : weekDays(id).some(pauseOn)) continue
+      count = week.some((rw) => isGood(rw.result) && rw.level === 'standard') ? count + 1 : 0
+      if (count === 4) return id
+    }
+  }
 
   /** A check-in on the day after a missed one, pauses aside. Missed: still empty when the review is answered (D52). */
   const isComeback = (row: RunWeek) =>
@@ -218,7 +260,7 @@ export function read(state: AppState, library: Challenge[], now: Date) {
       steady: runs.some((r) => goodWeeks(r.id, done) >= STEADY_WEEKS),
       kept: runs.some((r) => r.state === 'kept'),
       comeback: done.some(isComeback),
-      firstOwn: own.length > 0,
+      firstOwn: live(state.own).length > 0,
       weeks13: weeks >= 13,
       weeks26: weeks >= 26,
       weeks52: weeks >= 52,
@@ -242,7 +284,8 @@ export function read(state: AppState, library: Challenge[], now: Date) {
   }
 
   /** A kept habit still counts beside a fast or a workout, unless its latest check says it is over (D20). */
-  const keptOnes = () => runs.filter((r) => r.state === 'kept' && lastKeptCheck(r.id)?.stillDoing !== false)
+  const keptOnes = () =>
+    runs.filter((r) => r.state === 'kept' && !replaced(r) && lastKeptCheck(r.id)?.stillDoing !== false)
 
   /** Why a challenge cannot be taken now. The safety check is asked for separately. */
   const blocked = (id: string): Refusal | undefined => {
@@ -256,19 +299,30 @@ export function read(state: AppState, library: Challenge[], now: Date) {
     )
   }
 
+  /** Two “no” answers in a row, and a slot is free: offer the card again. It stays kept until it is taken (D34). */
+  const offeredBack = (run: Run) => {
+    if (run.state !== 'kept' || stateOf(run) !== 'kept' || replaced(run)) return false
+    const lastTwo = keptChecks.filter((k) => k.runId === run.id).slice(-2)
+    return lastTwo.length === 2 && lastTwo.every((k) => !k.stillDoing) && blocked(run.challengeId) === undefined
+  }
+
   /** A kept habit is asked about seven days after it was kept, and seven days after each answer (D21). */
   const keptDue = (run: Run) =>
-    run.state === 'kept' && today >= addDays(lastKeptCheck(run.id)?.date ?? run.endedOn ?? today, WEEK_DAYS)
+    run.state === 'kept' && !replaced(run) && today >= addDays(lastKeptCheck(run.id)?.date ?? run.endedOn ?? today, WEEK_DAYS)
 
   return {
     state, now, today, thisWeek, time: localTime(now), settings, own, runs, overruled, rows, checkIns, boons, pauses, balance, all,
     challengeOf, closed, pauseOn, runOf, stateOf, stackOn, byNewest, clash, keptOnes, progress, resultOf, missingRows, openRows, rowOn, isOpen,
-    weeksToReview, closedRows, goodWeeks, newBadges, newCardStart, goodWeeksToAdd, blocked, keptDue,
+    weeksToReview, closedRows, goodWeeks, fourInARow, newBadges, newCardStart, goodWeeksToAdd, blocked, keptDue,
+    offeredBack, replaced, amountOf,
   }
 }
 
-export const amountFor = (challenge: Challenge, run: Pick<Run, 'level' | 'ownAmount'>): Amount =>
-  run.level === 'own' ? (run.ownAmount ?? challenge.standard) : challenge[run.level]
+/** An own amount keeps the days of the card (D30). */
+export const amountFor = (challenge: Challenge, run: Pick<Run, 'level' | 'ownAmount'>): Amount => {
+  if (run.level !== 'own') return challenge[run.level]
+  return run.ownAmount ? { ...run.ownAmount, activeDays: challenge.standard.activeDays } : challenge.standard
+}
 
 /** D5 */
 export const corner = (state: Run['state'], good: number): number | 'K' => (state === 'kept' ? 'K' : Math.min(10, good + 1))

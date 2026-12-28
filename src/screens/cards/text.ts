@@ -1,8 +1,14 @@
 /** Words that the Cards and Settings screens share. */
-import type { Amount, Command, Refusal, Suit } from '../../domain/types'
+import type { Amount, Challenge, Command, DetailKind, Refusal, Suit } from '../../domain/types'
 import { dispatch } from '../../store'
 
 export const SUITS: Suit[] = ['body', 'without', 'mind', 'people']
+
+/** The words for the detail a card asks for (D40). */
+export const DETAIL_LABELS: Record<DetailKind, string> = { limit: 'Your limit', time: 'Your time', prayer: 'Which prayer' }
+
+/** The kind of detail any amount of this challenge asks for. */
+export const detailKind = ({ standard, light }: Challenge) => standard.asks ?? light.asks
 
 export const amountText = ({ text, activeDays }: Amount) =>
   `${text}, ${activeDays === 7 ? 'every day' : `${activeDays} ${activeDays === 1 ? 'day' : 'days'} a week`}`

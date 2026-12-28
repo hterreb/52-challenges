@@ -8,7 +8,7 @@ export const emptyState = (): AppState => ({
   own: [], runs: [], weeks: [], runWeeks: [], checkIns: [], boons: [], pauses: [], badges: [], keptChecks: [], people: [], outings: [],
 })
 
-const amount = { text: '20 minutes', activeDays: 4 as const, target: 20, unit: 'minutes' }
+const amount = { text: '20 minutes', activeDays: 4 as const, target: 20, unit: 'minutes', asks: 'time' as const }
 
 /** One record with every optional field in every table, and two tombstones. */
 export const fullState = (): AppState => ({
@@ -16,9 +16,10 @@ export const fullState = (): AppState => ({
   own: [{
     id: 'own:1', updatedAt: 5, source: 'own', suit: 'mind', name: 'Sketch', title: 'Sketch something', standard: amount, light: amount,
     checkType: 'timer', topics: ['phones'], safety: 'workout', food: false, workout: true, evening: false, boonCover: true, note: 'n',
+    morning: true, thenDays: 1, eightWeeks: true, removed: true,
   }],
   runs: [{
-    id: 'r1', updatedAt: 5, challengeId: 'own:1', level: 'own', ownAmount: amount, cue: { text: 'After lunch', time: '13:00' },
+    id: 'r1', updatedAt: 5, challengeId: 'own:1', level: 'own', ownAmount: { text: '20 minutes', target: 20, unit: 'minutes' }, cue: { text: 'After lunch', time: '13:00' }, detail: 'Vespers',
     startedOn: '2027-01-04', state: 'finished', endedOn: '2027-01-11', askHabitAt: 10,
   }],
   weeks: [{ id: '2027-01-04', updatedAt: 5, reviewedOn: '2027-01-11' }],
@@ -74,7 +75,7 @@ export const fakeEngine: Engine = {
   apply: (state) => state,
   todayView: (state, at) => ({
     mode: state.settings.adult ? 'choose' : 'setup', date: at.toDateString(), weekIndex: 0, dayOfWeek: 1, newCardStartsOn: '2027-01-04', cards: [],
-    boons: state.boons.reduce((sum, entry) => sum + entry.amount, 0), canAddCard: false, keptDue: [], suggestLightAfterPause: false,
+    boons: state.boons.reduce((sum, entry) => sum + entry.amount, 0), canAddCard: false, keptDue: [], bringBack: [], suggestLightAfterPause: false,
   }),
   yearView: (_state, _at, year = 1) => ({ cells: [], details: [], position: 1, year, challenges: [], badges: [] }),
   boonsView: (state) => ({ balance: state.boons.reduce((sum, e) => sum + e.amount, 0), max: 4, coverable: [], longestHoliday: 0 }),
