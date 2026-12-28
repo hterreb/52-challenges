@@ -15,6 +15,7 @@ const REFUSALS: Record<BackupProblem, string> = {
   tooLarge: 'That file is too big to be a backup.',
   unreadable: 'That file couldn’t be read. Choose a backup file saved by this app.',
   notABackup: 'That file isn’t a backup from this app.',
+  preview: 'This file comes from the preview of the app, which stored its data in another way. It can’t be loaded.',
   newerFormat: 'That backup was made by a newer version of the app. Update the app, then load it again.',
   damaged: 'Parts of that file are damaged, so nothing was loaded. Try another backup.',
 }

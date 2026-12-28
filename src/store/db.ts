@@ -14,7 +14,10 @@ const tableNames: Record<TableName, true> = {
 export const TABLES = Object.keys(tableNames) as TableName[]
 
 export const db = new Dexie('fifty-two')
-db.version(2).stores(Object.fromEntries([...TABLES, 'device'].map((name) => [name, 'id'])))
+// Data from before the year plan does not fit the new rules: version 1 is the preview (D53), version 2 was never released.
+db.version(3)
+  .stores(Object.fromEntries([...TABLES, 'device'].map((name) => [name, 'id'])))
+  .upgrade((tx) => Promise.all([...TABLES, 'device'].map((name) => tx.table(name).clear())))
 
 /** Everything, tombstones included. For backup and sync. */
 export function loadStored(): Promise<AppState> {

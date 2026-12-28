@@ -189,7 +189,8 @@ it.each([
   ['not json', /couldn’t be read/],
   ['{"hello":1}', /isn’t a backup from this app/],
   ['{"app":"fifty-two","format":99}', /newer version/],
-  ['{"app":"fifty-two","format":1,"data":{}}', /damaged/],
+  ['{"app":"fifty-two","format":1,"data":{}}', /comes from the preview of the app/],
+  ['{"app":"fifty-two","format":2,"data":{}}', /damaged/],
 ])('refuses %s with a reason and changes nothing', async (content, reason) => {
   await openSettings()
   await load(content)
