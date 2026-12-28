@@ -70,3 +70,22 @@
 }
 .cd-amounts dt { font-weight: 700; }
 .cd-amounts dd { margin: 0; }
+.cd-tip {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-control);
+}
+.cd-tip > * { margin: 0; }
+.cd-tip ol {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: 1.5em;
+}
+.cd-tip a {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-touch);
+  font-weight: 700;
+}

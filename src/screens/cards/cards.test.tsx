@@ -37,6 +37,20 @@ it('lists the library by suit, with both versions and a safety mark, and leaves 
   screen.getByText(/2 cards are left out/)
 })
 
+it('shows a tip with steps, and a link that opens outside the app (D65)', async () => {
+  await openCards()
+  await click(/Morning stretch/)
+  const tip = within(await screen.findByRole('region', { name: 'Tip' }))
+  expect(tip.getAllByRole('listitem')).toHaveLength(4)
+  const link = tip.getByRole('link', { name: 'See the exercises at the NHS' })
+  expect(link.getAttribute('target')).toBe('_blank')
+  expect(link.getAttribute('rel')).toContain('noreferrer')
+  await click('Close')
+  await click(/No alcohol/)
+  await screen.findByRole('dialog', { name: 'No alcohol' })
+  expect(screen.queryByRole('region', { name: 'Tip' })).toBeNull()
+})
+
 it('searches', async () => {
   await openCards()
   await user.type(await screen.findByLabelText('Search the cards'), 'medit')

@@ -97,7 +97,7 @@ export const library: Challenge[] = [
   c('people', 'leave-the-house', 'Leave the house', a('30 minutes'), l('10 minutes')),
   c('people', 'plan-tomorrow', 'Plan tomorrow tonight', a('Three things'), l('One thing'), { checkType: 'write' }),
   // One card since D61. The ID is older than the name.
-  c('people', 'book-outing', 'Plan an outing', a('One small step a day'), l('Five steps this week'), { topics: social, note: 'What, when, who, ask, book, the way there, confirm' }),
+  c('people', 'book-outing', 'Plan an outing', a('One small step a day'), l('Five steps this week'), { topics: social }),
   c('people', 'share-memory', 'Share a memory', a('A photo or a story a day'), l('Five days a week'), { checkType: 'person', topics: social }),
   c('people', 'invite', 'Invite someone', a('One invitation a day'), l('Five days a week'), { checkType: 'person', topics: social }),
   c('people', 'thank', 'Thank someone', a('Say it or call'), l('Send a text'), { checkType: 'person', topics: social }),

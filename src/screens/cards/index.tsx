@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { engine } from '../../domain/engine'
+import { TIPS } from '../../domain/library/tips'
 import type { AppState, Challenge } from '../../domain/types'
 import { useNav } from '../../nav'
 import { useAppState, useNow, useYear } from '../../store'
@@ -99,6 +100,29 @@ export function CardsScreen() {
   )
 }
 
+function TipBox({ challengeId }: { challengeId: string }) {
+  const tip = TIPS[challengeId]
+  if (!tip) return null
+  return (
+    <section className="cd-tip" aria-labelledby="cd-tip">
+      <h3 id="cd-tip">Tip</h3>
+      <p>{tip.text}</p>
+      {tip.steps && (
+        <ol>
+          {tip.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      )}
+      {tip.link && (
+        <a href={tip.link.url} target="_blank" rel="noopener noreferrer">
+          {tip.link.label}
+        </a>
+      )}
+    </section>
+  )
+}
+
 export function CardSheet({ challengeId }: { challengeId: string }) {
   const { open, close, toast } = useNav()
   const state = useAppState()
@@ -152,6 +176,7 @@ export function CardSheet({ challengeId }: { challengeId: string }) {
         </div>
       </dl>
       {card.note && <p className="ui-quiet">{card.note}</p>}
+      <TipBox challengeId={card.id} />
       {card.safety && <p>There’s a short safety check before this one starts.</p>}
       {!card.boonCover && <p>A boon can’t cover a day on this card.</p>}
 

@@ -335,7 +335,7 @@ There are 13 challenges in each suit. **Days** is how many active days a week th
 | Eat with someone | One shared meal a day | A shared coffee or tea | 7 | |
 | Leave the house | 30 minutes | 10 minutes | 7 | |
 | Plan tomorrow tonight | Three things | One thing | 7 | |
-| Plan an outing | One small step a day | Five steps this week | 7 | What, when, who, ask, book, the way there, confirm **[D61]** |
+| Plan an outing | One small step a day | Five steps this week | 7 | **[D61]** |
 | Share a memory | A photo or a story a day | Five days a week | 7 | **[D61]** |
 | Invite someone | One invitation a day | Five days a week | 7 | |
 | Thank someone | Say it or call | Send a text | 7 | |

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import spec from '../../../docs/product-requirements.md?raw'
 import { CARD_ICONS } from '../../ui/cardIcons'
 import { library } from '.'
+import { TIPS } from './tips'
 
 const suits = { Body: 'body', 'Go without': 'without', Mind: 'mind', 'People and plans': 'people' } as const
 
@@ -73,6 +74,18 @@ describe('library', () => {
 
   it('has an icon for every card (D64)', () => {
     expect(Object.keys(CARD_ICONS).map((key) => `lib:${key}`).sort()).toEqual(library.map((c) => c.id).sort())
+  })
+
+  it('gives tips to cards that exist, and never a link next to alcohol, smoking or fasting (D65)', () => {
+    for (const [id, tip] of Object.entries(TIPS)) {
+      const card = library.find((c) => c.id === id)
+      expect(card, id).toBeDefined()
+      if (tip.link) {
+        expect(tip.link.url).toMatch(/^https:/)
+        expect(['alcohol', 'smoking', 'fasting']).not.toContain(card!.safety)
+      }
+    }
+    expect(TIPS['lib:book-outing'].steps).toHaveLength(7)
   })
 
   it('has unique ids and short, unique titles', () => {
