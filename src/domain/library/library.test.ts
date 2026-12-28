@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import spec from '../../../docs/product-requirements.md?raw'
+import { CARD_ICONS } from '../../ui/cardIcons'
 import { library } from '.'
 
 const suits = { Body: 'body', 'Go without': 'without', Mind: 'mind', 'People and plans': 'people' } as const
@@ -56,21 +57,22 @@ describe('library', () => {
     expect(data).toEqual(specRows())
   })
 
-  it('gives each light version its own number of days (D9)', () => {
-    const fewer = Object.fromEntries(
-      library.filter((c) => c.light.activeDays !== c.standard.activeDays).map((c) => [c.name, c.light.activeDays]),
-    )
-    expect(fewer).toEqual({
+  it('has a task on every day, and five days in the light version (D60)', () => {
+    const other = (level: 'standard' | 'light', days: number) =>
+      Object.fromEntries(library.filter((c) => c[level].activeDays !== days).map((c) => [c.name, c[level].activeDays]))
+    expect(other('standard', 7)).toEqual({ 'Work out': 4, Strength: 4 })
+    expect(other('light', 5)).toEqual({
+      'Work out': 4,
+      Strength: 4,
       'Cook dinner': 4,
       Alcohol: 4,
+      'Smoking and vaping': 7,
       Takeaway: 6,
-      'Get back in touch': 1,
-      'Eat with someone': 1,
-      'Go on an outing': 1,
-      'Invite someone': 1,
-      'Do a favour': 2,
-      'Say hello to someone new': 3,
     })
+  })
+
+  it('has an icon for every card (D64)', () => {
+    expect(Object.keys(CARD_ICONS).map((key) => `lib:${key}`).sort()).toEqual(library.map((c) => c.id).sort())
   })
 
   it('has unique ids and short, unique titles', () => {

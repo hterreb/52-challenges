@@ -96,7 +96,7 @@ test('a year: four good weeks, a second and a third card, a kept habit, and on i
   })
 
   await test.step('week 6 is the fourth good one: room for a second card', async () => {
-    await expect(page.getByRole('img', { name: '3 of 10 good weeks. Add a card at 4, kept at 10.' })).toBeVisible()
+    await expect(page.getByRole('img', { name: '3 of 10 good weeks. Kept at 10.' })).toBeVisible()
     const said = await fullWeek(page, 6, { add: true })
     expect(said).toContain('Eat with someone is steady.')
     expect(said).toContain('There’s room for a second card')

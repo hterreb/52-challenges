@@ -227,7 +227,7 @@ test('the first release has no way to people, outings or sync (D43)', async ({ p
   await gone('card details')
   await tap(page, 'Close')
   await tab(page, 'Cards')
-  await page.getByRole('button', { name: /Go on an outing/ }).click()
+  await page.getByRole('button', { name: /Plan an outing/ }).click()
   await gone('an outing card')
   await tap(page, 'Close')
   await settings(page)

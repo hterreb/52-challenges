@@ -126,7 +126,7 @@ describe('CardStrip', () => {
 describe('marks', () => {
   it('describes the track and never goes past ten', () => {
     const { container } = render(<GoodWeekTrack goodWeeks={12} />)
-    expect(screen.getByRole('img', { name: '10 of 10 good weeks. Add a card at 4, kept at 10.' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: '10 of 10 good weeks. Kept at 10.' })).toBeTruthy()
     expect(container.querySelectorAll('.ui-mark--on')).toHaveLength(10)
   })
 

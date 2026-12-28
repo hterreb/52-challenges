@@ -29,7 +29,7 @@ it('lists the library by suit, with both versions and a safety mark, and leaves 
   await openCards()
   const walk = await screen.findByRole('button', { name: /Go for a walk/ })
   expect(walk.textContent).toContain('20 minutes, every day')
-  expect(walk.textContent).toContain('Light: 10 minutes, every day')
+  expect(walk.textContent).toContain('Light: 10 minutes, 5 days a week')
   expect(walk.textContent).not.toContain('Safety check')
   expect(screen.getByRole('button', { name: /No alcohol/ }).textContent).toContain('Safety check')
   for (const suit of ['Body', 'Go without', 'Mind', 'People and plans']) screen.getByRole('heading', { level: 2, name: suit })

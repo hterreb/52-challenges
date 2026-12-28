@@ -32,6 +32,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* Scrolling yes, zoom no (D59). The text still follows the text size of the phone. */
+  touch-action: pan-x pan-y;
 }
 body {
   margin: 0;
@@ -407,12 +409,6 @@ button.ui-strip-info {
 .ui-mark--on {
   background: var(--ink);
   border-color: var(--ink);
-}
-.ui-track-add {
-  grid-area: 2 / 2 / auto / 7;
-  text-align: center;
-  justify-self: start;
-  width: 80%;
 }
 .ui-track-kept {
   grid-area: 2 / 8 / auto / 11;

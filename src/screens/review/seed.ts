@@ -1,7 +1,7 @@
 /* Test data for the review and boon screens: real engine, real storage, a pretend clock. */
 import { expect, vi } from 'vitest'
 import { addDays } from '../../domain/engine/dates'
-import type { Command } from '../../domain/types'
+import type { CardSetup, Command } from '../../domain/types'
 import { dispatch } from '../../store'
 import { setUpOnSunday, startCard } from '../../test/plan'
 
@@ -18,14 +18,14 @@ export async function ok(command: Command) {
 }
 
 /** Sets up on the Sunday before day 1, and this library card starts on day 1. */
-export async function begin(slug = 'walk') {
+export async function begin(slug = 'walk', card?: Partial<CardSetup>) {
   await setUpOnSunday()
   on(1)
-  return take(slug)
+  return take(slug, card)
 }
 
 /** This card starts this Monday, beside the others. */
-export const take = (slug: string) => startCard(`lib:${slug}`)
+export const take = (slug: string, card?: Partial<CardSetup>) => startCard(`lib:${slug}`, card)
 
 export async function check(runId: string, ...days: number[]) {
   for (const n of days) {

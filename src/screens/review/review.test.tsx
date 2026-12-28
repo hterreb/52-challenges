@@ -88,7 +88,7 @@ describe('weekly review', () => {
   })
 
   it('asks about open days off before the result, and one tap fills them (D50)', async () => {
-    const run = await begin('one-thing')
+    const run = await begin('one-thing', { level: 'light' })
     await check(run, ...week(1, 5))
     on(8)
     await look()
@@ -101,7 +101,7 @@ describe('weekly review', () => {
   })
 
   it('lets those days be chosen one by one', async () => {
-    const run = await begin('one-thing')
+    const run = await begin('one-thing', { level: 'light' })
     await check(run, ...week(1, 5))
     on(8)
     await look()
@@ -111,8 +111,9 @@ describe('weekly review', () => {
   })
 
   it('leaves them open and asks what comes next, with the light version for a short week', async () => {
-    const run = await begin('one-thing')
-    await check(run, ...week(1, 5))
+    // A standard version with days off is a workout (D60).
+    const run = await begin('strength')
+    await check(run, ...week(1, 4))
     on(8)
     await look()
     await press('Leave them open')

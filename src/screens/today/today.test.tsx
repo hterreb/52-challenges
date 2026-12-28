@@ -290,7 +290,7 @@ describe('rest days (D50)', () => {
   })
 
   it('says “Day off” on other cards, and “Not today” again once none is left', async () => {
-    const card = await take('lib:one-thing')
+    const card = await take('lib:one-thing', { level: 'light' })
     for (const day of [1, 2]) {
       at(day)
       await ok({ type: 'checkIn', runId: card, date: date(day), rest: true })

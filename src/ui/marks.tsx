@@ -78,15 +78,14 @@ export function BoonBalance({ balance, onClick }: { balance: number; onClick: ()
   )
 }
 
-/** Ten good weeks, with the two milestones. */
+/** Ten good weeks until a card is kept. The review says when a slot is open (D59). */
 export function GoodWeekTrack({ goodWeeks }: { goodWeeks: number }) {
   const n = Math.min(10, goodWeeks)
   return (
-    <div className="ui-track" role="img" aria-label={`${n} of 10 good weeks. Add a card at 4, kept at 10.`}>
+    <div className="ui-track" role="img" aria-label={`${n} of 10 good weeks. Kept at 10.`}>
       {Array.from({ length: 10 }, (_, i) => (
         <span key={i} className={i < n ? 'ui-mark ui-mark--on' : 'ui-mark'} />
       ))}
-      <span className="ui-track-add">add a card</span>
       <span className="ui-track-kept">kept</span>
     </div>
   )
