@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { goalLine } from '../domain/engine/views'
+import { amountText, goalLine } from '../domain/engine/views'
 import type { CardView, LocalDate, Pip } from '../domain/types'
 import { BARS, BoonSeal, MOON, SealShape, SuitIcon, SuitShape } from './marks'
 
@@ -49,16 +49,7 @@ function shortDate(date: LocalDate): string {
   return `${get('weekday')} ${get('day')} ${get('month')}`
 }
 
-/**
- * '20 minutes, every day'. An amount that says how often by itself, such as 'Once a day', is not followed by the same
- * again, and 'None' is in the title already.
- */
-function amountLine({ amount: { text }, needed, challenge }: CardView): string {
-  const goal = goalLine(needed, challenge.workout)
-  if (text === 'None') return goal
-  if (challenge.workout || !/\b(every|daily|days?|evenings|week)\b/i.test(text)) return `${text}, ${goal[0]!.toLowerCase()}${goal.slice(1)}`
-  return needed === 7 ? text : `${text}, ${goal.split(', ')[1]}`
-}
+const amountLine = ({ amount, needed, challenge }: CardView) => amountText(amount, goalLine(needed, challenge.workout))
 
 interface CardProps {
   card: CardView

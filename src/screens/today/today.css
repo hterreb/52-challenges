@@ -1,10 +1,8 @@
 /* Today and card details. */
-/* The three answers about yesterday share one row where they fit. */
 .td-news:not(:has(*)) {
   display: none;
 }
 .td-news .ui-actions .ui-button {
-  flex-basis: 5.5rem;
   padding-inline: var(--space-1);
 }
 .td-say {

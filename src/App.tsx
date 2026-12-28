@@ -15,7 +15,7 @@ import { DaySheet, KeptChecks, NotTodaySheet, ReviewEntry, RunSheet, SafetyNotic
 import { YearScreen } from './screens/year'
 import { SavedSheet } from './screens/year/Saved'
 import { useDevice, useStorageProblem, useToday } from './store'
-import { BottomBar, Button, Notice } from './ui'
+import { BottomBar, Button, Notice, sheetHoldsText } from './ui'
 
 /** One notice at a time above the choice of a card: the question after a pause, the review, the question for a planned card, a kept habit. */
 function NewsAbove({ today }: { today: TodayView }) {
@@ -110,7 +110,8 @@ function Main() {
   const problem = useStorageProblem()
   const theme = useDevice()?.theme
 
-  useEffect(() => onReminderTap(() => goTo('today')), [goTo])
+  // Typed text is worth more than the way to Today.
+  useEffect(() => onReminderTap(() => sheetHoldsText() || goTo('today')), [goTo])
   useEffect(() => {
     if (!theme || theme === 'system') delete document.documentElement.dataset.theme
     else document.documentElement.dataset.theme = theme

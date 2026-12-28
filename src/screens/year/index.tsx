@@ -6,7 +6,7 @@ import { useYear } from '../../store'
 import { Button, ChipGroup, Notice, Screen, SUIT_NAMES, SuitIcon, WeekChip, WeekPips, YearGrid } from '../../ui'
 import { amountText } from '../cards/text'
 import { Rows } from '../choose/rows'
-import { longDate as weekDate, shortDate } from '../choose/text'
+import { longDate as weekDate, shortDate, weekRange } from '../choose/text'
 import { usePlan, type Plan } from '../choose/usePlan'
 import { BADGES } from './badges'
 import './year.css'
@@ -19,12 +19,6 @@ const SHOWN = 3
 const longDate = (date: LocalDate) => {
   const [y, m, d] = date.split('-').map(Number)
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(y!, m! - 1, d))
-}
-
-/** '5–11 April', or '29 March – 4 April' */
-function range(from: LocalDate) {
-  const to = addDays(from, 6)
-  return from.slice(5, 7) === to.slice(5, 7) ? `${Number(from.slice(8))}–${shortDate(to)}` : `${shortDate(from)} – ${shortDate(to)}`
 }
 
 interface WeekProps {
@@ -147,7 +141,7 @@ export function YearScreen() {
         <p aria-live="polite">
           <b>Week {index + 1}</b>
           <span className="ui-quiet">
-            {monday > plan.thisMonday ? `from ${weekDate(monday)}` : `${range(monday)}${monday === plan.thisMonday ? ' · this week' : ''}`}
+            {monday > plan.thisMonday ? `from ${weekDate(monday)}` : `${weekRange(monday)}${monday === plan.thisMonday ? ' · this week' : ''}`}
           </span>
         </p>
         <button type="button" className="ui-close" aria-label="Week after" disabled={index === 51} onClick={() => setSelected(index + 1)}>

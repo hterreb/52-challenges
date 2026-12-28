@@ -3,7 +3,7 @@ import { addDays } from '../../domain/engine/dates'
 import type { CardView, Command, DayAction, LocalDate } from '../../domain/types'
 import { useNav } from '../../nav'
 import { useToday } from '../../store'
-import { Button, Notice, Sheet } from '../../ui'
+import { Button, Card, Notice, Sheet } from '../../ui'
 import { useActions } from './actions'
 import { inWords, longDate, restWord, weekday } from './format'
 import './today.css'
@@ -20,8 +20,12 @@ export const openDays = (cards: CardView[]): OpenDay[] =>
 
 const dayName = (date: LocalDate, today: LocalDate) =>
   date === addDays(today, -1) ? 'Yesterday' : date > addDays(today, -7) ? weekday(date) : longDate(date)
+/** The same inside a sentence. */
+const dayInside = (date: LocalDate, today: LocalDate) => dayName(date, today).replace('Yesterday', 'yesterday')
 
 type Filled = { runId: string; date: LocalDate }
+
+export const COVERED = 'Covered. The day counts.'
 
 /** What can be done about one day, as buttons. `onDone` gets the day if it can be undone: a cover stays. */
 function DayChoices({ day, solid, onDone }: { day: OpenDay; solid?: boolean; onDone: (undo?: Filled) => void }) {
@@ -44,7 +48,7 @@ function DayChoices({ day, solid, onDone }: { day: OpenDay; solid?: boolean; onD
     <>
       {choice('checkIn', 'I did it', { type: 'checkIn', ...to }, 'Done.')}
       {choice('rest', restWord(card), { type: 'checkIn', ...to, rest: true }, `${restWord(card)}.`)}
-      {choice('cover', 'Use a boon', { type: 'coverDay', ...to }, 'Covered. The day counts.')}
+      {choice('cover', 'Use a boon', { type: 'coverDay', ...to }, COVERED)}
     </>
   )
 }
@@ -84,7 +88,7 @@ export function DaySheet({ day }: { day: string }) {
   const open = openDays(cards).find((d) => d.card.runId === runId && d.date === date)
 
   return (
-    <Sheet title={today ? `${dayName(date, today.date)}` : 'A past day'} onClose={close}>
+    <Sheet title={today ? dayName(date, today.date) : 'A past day'} onClose={close}>
       {today && filled && (
         <>
           <FilledIn filled={filled} today={today.date} onUndone={() => setFilled(undefined)} />
@@ -96,8 +100,10 @@ export function DaySheet({ day }: { day: string }) {
         <>
           {open ? (
             <>
-              <h3>{`How was ${dayName(date, today.date)}?`}</h3>
-              <p>{open.card.challenge.title}</p>
+              <div className="td-tight">
+                <Card card={open.card} compact />
+              </div>
+              <h3>{`How was ${dayInside(date, today.date)}?`}</h3>
             </>
           ) : (
             <p>That day is filled in already.</p>
@@ -183,7 +189,7 @@ export function OpenDays({ days, today, onLeave, children }: Props) {
     <Notice
       title={
         days.length === 2 && !titled
-          ? `${dayName(days[0]!.date, today)} and ${dayName(days[1]!.date, today)} are open`
+          ? `${dayName(days[0]!.date, today)} and ${dayInside(days[1]!.date, today)} are open`
           : `${inWords(days.length)} days are open`
       }
       actions={

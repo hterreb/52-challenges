@@ -40,6 +40,8 @@ describe('Card', () => {
     ['None', 7, false, 'Every day'],
     // Never the same number or rhythm twice.
     ['Once a day', 7, false, 'Once a day'],
+    ['Every evening', 7, false, 'Every evening'],
+    ['One a day', 5, false, 'One a day, 5 active days, 2 days off'],
     ['Four evenings', 4, false, 'Four evenings, 3 days off'],
     ['Two this week', 2, false, 'Two this week, 5 days off'],
   ] as const)('writes “%s” under the title, on %i days (D50)', (text, needed, workout, goal) => {

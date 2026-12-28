@@ -78,6 +78,7 @@ export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onS
   )
 }
 
+/** The sheet around it has `advice.title` as its title. */
 export function SafetyAdvice({ kind, country, busy, problem, onPass, onOther, running }: Omit<CheckProps, 'suit' | 'onSome' | 'about'>) {
   const { open } = useNav()
   const check = safetyChecks[kind]
@@ -87,7 +88,6 @@ export function SafetyAdvice({ kind, country, busy, problem, onPass, onOther, ru
   const leads = check.support && check.blocks
   return (
     <Step>
-      <h3>{advice.title}</h3>
       <p>{advice.body}</p>
       {advice.emergency && (
         <div className="ch-box">

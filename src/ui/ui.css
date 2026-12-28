@@ -885,13 +885,15 @@ button.ui-strip-info {
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
+/* Two in a row, and the quiet one below. */
 .ui-actions .ui-button {
-  flex: 1 1 8rem;
+  flex: 1 1 40%;
   width: auto;
   min-height: var(--size-touch);
   font-size: 1.0625rem;
   border-radius: var(--radius-chip);
 }
+.ui-actions .ui-button--quiet { flex-basis: 100%; }
 .ui-badge {
   display: inline-block;
   background: var(--card);

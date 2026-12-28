@@ -16,7 +16,7 @@ const QUESTIONS: Record<DetailKind, string> = {
 export function DetailAsk({ card, kind }: { card: CardView; kind: DetailKind }) {
   return (
     <Notice title="One thing first">
-      {`${QUESTIONS[kind]} Only you see it.`}
+      {kind === 'time' ? 'Only you see it.' : `${QUESTIONS[kind]} Only you see it.`}
       <div className="td-detail">
         <DetailForm card={card} kind={kind} solid />
       </div>
@@ -30,7 +30,13 @@ export function DetailForm({ card, kind, solid }: { card: CardView; kind: Detail
   const [detail, setDetail] = useState(card.detail ?? '')
   return (
     <div className="ui-stackv">
-      <Field label={DETAIL_LABELS[kind]} value={detail} maxLength={100} onChange={(e) => setDetail(e.target.value)} />
+      <Field
+        label={kind === 'time' ? QUESTIONS.time : DETAIL_LABELS[kind]}
+        type={kind === 'time' ? 'time' : 'text'}
+        value={detail}
+        maxLength={100}
+        onChange={(e) => setDetail(e.target.value)}
+      />
       <Button
         variant={solid ? 'solid' : 'outline'}
         disabled={!detail.trim()}

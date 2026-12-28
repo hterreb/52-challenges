@@ -94,6 +94,15 @@ describe('Today', () => {
     expect((await loadState()).runWeeks[0]).toMatchObject({ level: 'light', switchedToLight: true })
   })
 
+  it('does not warn about a boon that going lighter would not cost (D33)', async () => {
+    await take('lib:walk')
+    await ok({ type: 'startPause', kind: 'health', from: date(1), backOn: date(8) })
+    at(8)
+    render(<App />)
+    await press('Not today')
+    expect((await button(/^Go lighter/)).textContent).toBe('Go lighter10 minutes.')
+  })
+
   it('leads from “Not today” to the pauses', async () => {
     await take('lib:walk')
     render(<App />)
@@ -366,7 +375,7 @@ describe('past days that are still open (D47)', () => {
     await says('Tuesday is filled in')
     fireEvent.click(sheet().getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await says('Monday and Yesterday are open')
+    await says('Monday and yesterday are open')
     none('Tuesday')
     expect((await checkIns()).map((c) => c.date)).toEqual([date(2)])
   })
@@ -590,6 +599,17 @@ describe('card details (D40)', () => {
       JSON.stringify([reminderText(today, true), reminderTimes(after, now()), countUsage(before, after)]),
     ).not.toContain('Compline')
   })
+})
+
+it('asks for a bedtime with a time field', async () => {
+  await take('lib:same-bedtime')
+  render(<App />)
+  await says('One thing first')
+  const field = await screen.findByLabelText<HTMLInputElement>('What time is your bedtime?')
+  expect(field.type).toBe('time')
+  fireEvent.change(field, { target: { value: '22:30' } })
+  await press('Save time')
+  await vi.waitFor(async () => expect((await loadState()).runs[0]!.detail).toBe('22:30'))
 })
 
 describe('a deleted own card', () => {

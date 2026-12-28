@@ -220,7 +220,9 @@ export function TodayScreen({ today }: { today: TodayView }) {
       ))}
       {paused && (
         <p>
-          {paused.backOn ? `Paused until ${longDate(paused.backOn)}.` : 'Paused for as long as you need.'} No reminders until then,
+          {paused.backOn
+            ? `Paused until ${longDate(paused.backOn)}. No reminders until then, `
+            : 'Paused for as long as you need. No reminders until you come back, '}
           and nothing counts against you.
         </p>
       )}
@@ -248,7 +250,9 @@ export function TodayScreen({ today }: { today: TodayView }) {
       {front && !older.length && !missed.length && !today.review && !today.askSafety.length && !asks && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
       <div className="ui-grow" />
       {paused ? (
-        <Button onClick={() => run({ type: 'endPause' }, 'Good to have you back.')}>Come back early</Button>
+        <Button variant="outline" onClick={() => run({ type: 'endPause' }, 'Good to have you back.')}>
+          Come back early
+        </Button>
       ) : (
         front && (
           <>

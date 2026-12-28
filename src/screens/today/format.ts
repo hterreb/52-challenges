@@ -18,7 +18,7 @@ export function longDate(date: LocalDate) {
 /** What a day without the challenge is called on this card (D50). */
 export const restWord = (card: CardView) => (card.challenge.workout ? 'Rest day' : 'Day off')
 
-const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six']
+const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
 export const inWords = (n: number) => WORDS[n] ?? String(n)
 
 const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1)
