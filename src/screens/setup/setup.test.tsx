@@ -18,16 +18,22 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('reaches the first card in three screens, with the choices saved', async () => {
+it('reaches the first card on the third screen, with the choices saved', async () => {
   setClock()
   render(<App />)
   await title('Are you 18 or over?')
   await tap('Yes, I’m 18 or over')
   await title('What should we leave out?')
   fireEvent.click(screen.getByRole('checkbox', { name: 'Alcohol' }))
-  await tap('Show my first card')
-  // On a Monday the first card starts at once, and the whole year is planned (D23).
+  await tap('Next')
+  // The year is filled already (D23), and one tap keeps it.
+  await screen.findByText('All 52 weeks are filled. Keep them, or tap any week to change it.')
+  await waitFor(() => expect(document.querySelectorAll('dialog .ch-pick')).toHaveLength(52))
+  expect(document.querySelector('dialog .ch-pick small')!.textContent).toBe('Week 1 · Monday 4 January')
+  await tap('Use this plan')
+  // On a Monday the first card starts at once.
   await title('Monday')
+  expect(screen.queryByRole('dialog')).toBeNull()
 
   const { settings, runs, plan } = await loadState()
   expect(runs).toHaveLength(1)
@@ -52,11 +58,16 @@ it('starts the first week on the next Monday (D22)', async () => {
   setClock('2027-01-07')
   render(<App />)
   await tap('Yes, I’m 18 or over')
-  await tap('Show my first card')
-  // The card is planned already, and the week waits for its day.
-  await title('Your first week')
+  await tap('Next')
+  // The card is planned already: a tap on its week changes it.
+  await tap(/Week 1 · Monday 11 January/)
+  await screen.findByRole('button', { name: 'Swap for another card' })
+  await tap('Done')
+  await tap('Use this plan')
+  // The week waits for its day.
+  await title('Starts Monday')
   expect((await loadState()).settings.startOn).toBe('2027-01-11')
-  expect(screen.getByText(/It starts on Monday 11 January.*nothing to check in/)).toBeTruthy()
+  expect(screen.getByText(/first card starts on Monday 11 January.*nothing to do/)).toBeTruthy()
 })
 
 it('says so when set-up cannot be saved', async () => {
@@ -64,7 +75,7 @@ it('says so when set-up cannot be saved', async () => {
   await tap('Yes, I’m 18 or over')
   const { db } = await import('../../store/db')
   vi.spyOn(db, 'transaction').mockRejectedValue(new Error('no'))
-  await tap('Show my first card')
+  await tap('Next')
   expect((await screen.findByRole('alert')).textContent).toBe('That didn’t save. Please try again.')
 })
 
@@ -120,4 +131,15 @@ it('loads a backup on a new phone, instead of the rest of set-up', async () => {
   await tap('Replace with this backup')
   await title('Monday')
   expect((await loadState()).settings.hiddenTopics).toEqual(['money'])
+})
+
+it('can only swap the first week when set up on its Monday (D23)', async () => {
+  setClock()
+  render(<App />)
+  await tap('Yes, I’m 18 or over')
+  await tap('Next')
+  await tap(/Week 1 · Monday 4 January/)
+  await screen.findByRole('button', { name: 'Swap for another card' })
+  expect(screen.queryByRole('button', { name: 'Choose a card' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Hide this card for good' })).toBeNull()
 })

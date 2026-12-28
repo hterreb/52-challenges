@@ -44,8 +44,9 @@ export function SafetySheet({ runId }: { runId: string }) {
   const open = today?.askSafety.find((a) => a.runId === runId)
   if (open && !ask) setAsk(open)
 
+  const ahead = ask?.startsOn && today && ask.startsOn > today.date
   return (
-    <Sheet title={ask?.startsOn ? 'Before you start' : 'Welcome back'} onClose={close}>
+    <Sheet title={!ask?.startsOn ? 'Welcome back' : ahead ? 'Before Monday' : 'Before you start'} onClose={close}>
       {ask ? <Questions ask={ask} onDone={close} /> : today && <p>There’s nothing to answer for this card.</p>}
     </Sheet>
   )
@@ -107,8 +108,8 @@ export function Questions({ ask, onDone }: { ask: SafetyAsk; onDone: (result: 'p
         note: !startsOn
           ? 'Much can change during a pause, so we ask again. Your answer isn’t saved.'
           : waits
-            ? 'Without an answer by Monday, another card takes the week and this one waits for later.'
-            : undefined,
+            ? 'Without an answer by Monday, another card takes the week and this one waits for later. Your answer isn’t saved.'
+            : 'Your answer isn’t saved.',
         onLater: () => onDone('later'),
       }}
       onSome={() => {

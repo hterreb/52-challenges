@@ -6,21 +6,52 @@
   outline: 0;
 }
 .ch-step > * { flex-shrink: 0; }
-/* The choices lie on the top of the card. */
-.ch-preview .ui-strip { border-radius: var(--radius-card) var(--radius-card) 0 0; }
-.ch-preview .ui-group {
-  position: relative;
-  margin-top: -1.25rem;
-}
-.ch-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+.ch-preview p { margin-bottom: 0; }
+.ch-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
-.ch-row .ui-button {
-  width: auto;
-  flex: 1 1 auto;
+.ch-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  width: 100%;
+  min-height: var(--size-touch);
+  padding: var(--space-2) var(--space-3);
+  background: var(--card);
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-control);
+  text-align: left;
+}
+.ch-pick-text {
+  flex: 1 1 8rem;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.ch-pick-text small {
+  font-size: 1rem;
+  color: var(--ink-soft);
+}
+.ch-pick-end {
+  margin-left: auto;
+  font-weight: 700;
+}
+/* Stays in reach under a long list. */
+.ch-foot {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  background: var(--table);
 }
 .ch-check-head {
   display: flex;

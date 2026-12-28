@@ -302,10 +302,15 @@ export function yearView(m: Model, year?: number): YearView {
           from: weekId,
           pause: pause?.kind,
           cards: rows.map((rw) => {
-            const { title, suit } = m.challengeOf(m.runOf(rw).challengeId)!
+            const run = m.runOf(rw)
+            const challenge = m.challengeOf(run.challengeId)!
+            const { title, suit } = challenge
             const { done, covered } = m.progress(rw)
             const needed = rw.amount.activeDays
-            return { runId: rw.runId, title, suit, amount: rw.amount.text, count: Math.min(needed, done + covered), needed, result: rw.result }
+            return {
+              runId: rw.runId, title, suit, amount: rw.amount.text, count: Math.min(needed, done + covered), needed, result: rw.result,
+              pips: cardView(m, run, challenge, weekId).pips,
+            }
           }),
         },
       }

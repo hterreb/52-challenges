@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { engine } from '../../domain/engine'
 import type { AppState, Challenge } from '../../domain/types'
 import { useNav } from '../../nav'
-import { useAppState, useNow, useToday } from '../../store'
+import { useAppState, useNow, useYear } from '../../store'
 import { Badge, Button, Field, Notice, Screen, Sheet, SUIT_NAMES, SuitIcon } from '../../ui'
-import { startLine } from '../choose/text'
 import { HiddenCards } from './HiddenCards'
 import { SUITS, amountText, refusalText, send } from './text'
 import './cards.css'
@@ -30,7 +29,7 @@ function CardList({ cards, onOpen }: { cards: Challenge[]; onOpen: (id: string) 
 }
 
 /** The cards to browse: not hidden, and on no topic that is left out (D17). */
-function browsable(state: AppState) {
+export function browsable(state: AppState) {
   const { hiddenChallenges, hiddenTopics } = state.settings
   const shown = engine.allChallenges(state).filter((c) => !hiddenChallenges.includes(c.id))
   const kept = shown.filter((c) => c.source === 'own' || !c.topics.some((t) => hiddenTopics.includes(t)))
@@ -40,6 +39,7 @@ function browsable(state: AppState) {
 export function CardsScreen() {
   const { open } = useNav()
   const state = useAppState()
+  const saved = useYear()?.saved.length ?? 0
   const [search, setSearch] = useState('')
   if (!state) return null
 
@@ -55,6 +55,11 @@ export function CardsScreen() {
     <Screen title="Cards">
       <Field label="Search the cards" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
       <Button onClick={() => open('own')}>Write your own</Button>
+      {saved > 0 && (
+        <Button variant="outline" onClick={() => open('saved')}>
+          Saved for later ({saved})
+        </Button>
+      )}
       <p className="ui-sr" role="status">
         {words ? `${found.length} ${found.length === 1 ? 'card' : 'cards'} found` : ''}
       </p>
@@ -95,7 +100,6 @@ export function CardsScreen() {
 export function CardSheet({ challengeId }: { challengeId: string }) {
   const { open, close, toast } = useNav()
   const state = useAppState()
-  const today = useToday()
   const at = useNow()
   const [confirming, setConfirming] = useState(false)
   const [problem, setProblem] = useState<string>()
@@ -159,10 +163,7 @@ export function CardSheet({ challengeId }: { challengeId: string }) {
       ) : reason ? (
         <Notice title="Not right now">{refusalText(reason)}</Notice>
       ) : (
-        <>
-          {today && <p className="ui-quiet">{startLine(today)}</p>}
-          <Button onClick={() => open('choose', card.id)}>Take this card</Button>
-        </>
+        <Button onClick={() => open('choose', card.id)}>Plan this card</Button>
       )}
 
       {card.source === 'own' && (

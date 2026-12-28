@@ -5,14 +5,15 @@ import { NavProvider, useNav, type OpenSheet } from './nav'
 import { isTodayOpen, onReminderTap, setIconBadge, useUpdate } from './pwa'
 import { BoonsSheet } from './screens/boons'
 import { CardSheet, CardsScreen } from './screens/cards'
-import { ChooseScreen, ChooseSheet, OwnSheet, WaitingScreen } from './screens/choose'
+import { ChooseScreen, ChooseSheet, OwnSheet, WaitingScreen, WeekSheet } from './screens/choose'
 import { RemindersSheet, SyncSheet, UsageSheet } from './screens/connect'
 import { OutingsSheet, PeopleSheet } from './screens/people'
 import { ReviewSheet } from './screens/review'
 import { CrashGuard, PrivacySheet, SettingsSheet, StorageProblemScreen, SupportSheet } from './screens/settings'
-import { SetupFlow } from './screens/setup'
+import { PlanSheet, SetupFlow } from './screens/setup'
 import { DaySheet, KeptChecks, NotTodaySheet, ReviewEntry, RunSheet, SafetyNotice, SafetySheet, TodayScreen } from './screens/today'
 import { YearScreen } from './screens/year'
+import { SavedSheet } from './screens/year/Saved'
 import { useDevice, useStorageProblem, useToday } from './store'
 import { BottomBar, Button, Notice } from './ui'
 
@@ -79,6 +80,12 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <DaySheet day={param!} />
     case 'safety':
       return <SafetySheet runId={param!} />
+    case 'week':
+      return <WeekSheet week={param!} />
+    case 'plan':
+      return <PlanSheet />
+    case 'saved':
+      return <SavedSheet />
   }
 }
 
