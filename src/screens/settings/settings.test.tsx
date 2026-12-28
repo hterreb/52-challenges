@@ -8,11 +8,6 @@ import { createBackup, dispatch, eraseEverything, loadDevice, loadState, now, sa
 import { StorageProblemScreen, SupportSheet } from '.'
 import { NavProvider } from '../../nav'
 
-const day = (offset = 0) => {
-  const d = now()
-  d.setDate(d.getDate() + offset)
-  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
-}
 const user = userEvent.setup()
 const click = async (name: string | RegExp) => user.click(await screen.findByRole('button', { name }))
 const openSettings = async () => {
@@ -23,7 +18,7 @@ const openSettings = async () => {
 }
 const load = async (content: string) =>
   user.upload(await screen.findByLabelText('Backup file'), new File([content], 'b.json', { type: 'application/json' }))
-const setUp = () => dispatch({ type: 'completeSetup', hiddenTopics: [], startOn: day(), country: 'GB' })
+const setUp = () => dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
 
 beforeEach(async () => {
   await eraseEverything()

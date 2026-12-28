@@ -1,4 +1,4 @@
-import type { LocalDate } from '../../domain/types'
+import type { CardView, LocalDate } from '../../domain/types'
 
 function parts(date: LocalDate, options: Intl.DateTimeFormatOptions) {
   const [y, m, d] = date.split('-').map(Number)
@@ -14,6 +14,9 @@ export function longDate(date: LocalDate) {
   const get = parts(date, { weekday: 'long', day: 'numeric', month: 'long' })
   return `${get('weekday')} ${get('day')} ${get('month')}`
 }
+
+/** What a day without the challenge is called on this card (D50). */
+export const restWord = (card: CardView) => (card.challenge.workout ? 'Rest day' : 'Day off')
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four']
 export const inWords = (n: number) => WORDS[n] ?? String(n)

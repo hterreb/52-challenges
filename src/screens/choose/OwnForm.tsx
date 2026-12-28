@@ -110,7 +110,7 @@ export function OwnForm({ country, old, onSaved }: Props) {
           ))}
         </div>
       </fieldset>
-      <ScalePicker legend="Days a week" max={7} value={days} onChange={(n) => setDays(n as DayCount)} />
+      <ScalePicker legend="Active days a week" max={7} value={days} onChange={(n) => setDays(n as DayCount)} />
       <ChoiceGroup legend="How do you check in?">
         {CHECK_TYPES.map((t) => (
           <ChoiceRow key={t.value} name="check" label={t.label} hint={t.hint} checked={checkType === t.value} onChange={() => setCheckType(t.value)} />

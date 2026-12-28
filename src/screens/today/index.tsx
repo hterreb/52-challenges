@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { addDays } from '../../domain/engine/dates'
 import { safetyChecks } from '../../domain/safety'
 import type { CardView, TodayView } from '../../domain/types'
 import { useNav } from '../../nav'
@@ -7,13 +8,17 @@ import { SECOND_RELEASE } from '../../config'
 import { OutingHint } from '../people'
 import { useActions } from './actions'
 import { CheckInControls } from './CheckInControls'
-import { inWords, longDate, weekday } from './format'
+import { inWords, longDate, restWord, weekday } from './format'
 import { KeptChecks } from './KeptChecks'
 import { loadClosed, saveClosed, saveTimer } from './local'
+import { OpenDays, openDays } from './OpenDays'
+import { ReviewEntry } from './ReviewEntry'
 import './today.css'
 
 export { RunSheet } from './RunSheet'
 export { KeptChecks } from './KeptChecks'
+export { OpenDays, openDays } from './OpenDays'
+export { ReviewEntry } from './ReviewEntry'
 
 /** What is said under the front card: the check-in, or why there is none. */
 function TodayActions({ card, today, closed, close }: {
@@ -22,8 +27,8 @@ function TodayActions({ card, today, closed, close }: {
   closed: string[]
   close: (id: string, closed: boolean) => void
 }) {
-  const { open } = useNav()
-  const { run } = useActions()
+  const { open, toast } = useNav()
+  const { run, checkIn } = useActions()
   const notToday = `notToday:${card.runId}:${today.date}`
   const details = (
     <Button variant="quiet" onClick={() => open('run', card.runId)}>
@@ -32,34 +37,45 @@ function TodayActions({ card, today, closed, close }: {
   )
 
   if (card.doneToday) {
-    const { text, person } = card.todayCheckIn ?? {}
+    const { text, person, rest } = card.todayCheckIn ?? {}
     return (
       <div className="ui-stackv">
-        <p className="td-say">Done for today. See you tomorrow.</p>
+        <p className="td-say">{rest ? restWord(card) : 'Done for today'}. See you tomorrow.</p>
         {person && <p className="td-say">{`With ${person}`}</p>}
         {text && <p className="td-written">{text}</p>}
         <div className="td-row">
-          <Button variant="quiet" onClick={() => run({ type: 'undoCheckIn', runId: card.runId, date: today.date }, 'Undone.')}>
-            Undo
-          </Button>
+          {card.canUndo && (
+            <Button variant="quiet" onClick={() => run({ type: 'undoCheckIn', runId: card.runId, date: today.date }, 'Undone.')}>
+              Undo
+            </Button>
+          )}
           {details}
         </div>
       </div>
     )
   }
 
-  const shut = closed.includes(notToday)
+  const rest = card.canRest && (
+    <Button
+      variant="quiet"
+      onClick={async () => {
+        const outcome = await checkIn(card, today.date, { rest: true })
+        if (!outcome.ok) toast(outcome.message)
+      }}
+    >
+      {restWord(card)}
+    </Button>
+  )
+  const shut = !card.canRest && closed.includes(notToday)
   const reason = !card.joined
-    ? 'This card starts next week.'
-    : card.count >= card.needed
-      ? `That’s all ${card.needed === 1 ? 'you need' : `${card.needed} days`} this week.`
-      : card.opensAt
-        ? `You can check in from ${card.opensAt}, once the day is mostly over.`
-        : !card.canCheckIn
-          ? 'Nothing to check in today.'
-          : shut
-            ? 'Closed for today. Tomorrow is a new one.'
-            : undefined
+    ? 'This card starts on Monday.'
+    : card.opensAt
+      ? `You can check in from ${card.opensAt}, once the day is mostly over.`
+      : !card.canCheckIn
+        ? 'Nothing to check in today.'
+        : shut
+          ? 'Closed for today. Tomorrow is a new one.'
+          : undefined
 
   if (reason) {
     return (
@@ -71,6 +87,7 @@ function TodayActions({ card, today, closed, close }: {
               Open it again
             </Button>
           )}
+          {rest}
           {details}
         </div>
       </div>
@@ -81,15 +98,17 @@ function TodayActions({ card, today, closed, close }: {
     <div className="ui-stackv">
       <CheckInControls key={`${today.date}:${card.amount.text}`} card={card} date={today.date} />
       <div className="td-row">
-        <Button
-          variant="quiet"
-          onClick={() => {
-            saveTimer(card.runId, undefined)
-            close(notToday, true)
-          }}
-        >
-          Not today
-        </Button>
+        {rest || (
+          <Button
+            variant="quiet"
+            onClick={() => {
+              saveTimer(card.runId, undefined)
+              close(notToday, true)
+            }}
+          >
+            Not today
+          </Button>
+        )}
         {details}
       </div>
     </div>
@@ -101,14 +120,13 @@ export function TodayScreen({ today }: { today: TodayView }) {
   const { run, checkIn } = useActions()
   const [picked, setPicked] = useState<string>()
   const [closed, setClosed] = useState(loadClosed)
-  /** The yesterday that was just filled in, so that it can be undone. */
-  const [filled, setFilled] = useState<{ runId: string; date: string }>()
 
-  const close = (id: string, on: boolean) => {
-    const next = [...closed.filter((c) => c !== id), ...(on ? [id] : [])]
+  const closeAll = (ids: string[], on: boolean) => {
+    const next = [...closed.filter((c) => !ids.includes(c)), ...(on ? ids : [])]
     saveClosed(next)
     setClosed(next)
   }
+  const close = (id: string, on: boolean) => closeAll([id], on)
 
   const paused = today.pause?.pause
   const front = today.cards.find((c) => c.runId === picked) ?? today.cards[0]
@@ -116,9 +134,14 @@ export function TodayScreen({ today }: { today: TodayView }) {
   const older = today.cards.filter((c) => c !== front).reverse()
 
   const reminders = paused ? [] : today.cards.filter((c) => c.showSafetyReminder)
-  const missed = (front ? [front, ...older] : []).find(
-    (c) => c.yesterday && !closed.includes(`yesterday:${c.runId}:${c.yesterday.date}`),
-  )
+  // The review lists the days of the weeks before, so here are only yesterday and the days since Monday.
+  const monday = addDays(today.date, 1 - today.dayOfWeek)
+  const dayId = (d: { card: CardView; date: string }) => `day:${d.card.runId}:${d.date}`
+  const missed = paused
+    ? []
+    : openDays(front ? [front, ...older] : []).filter(
+        (d) => (d.date >= monday || d.date === addDays(today.date, -1)) && !closed.includes(dayId(d)),
+      )
   const lightId = `light:${today.weekIndex}`
   const heavy = today.suggestLightAfterPause && !closed.includes(lightId) && front && front.nextLevel !== 'light'
 
@@ -133,57 +156,7 @@ export function TodayScreen({ today }: { today: TodayView }) {
 
   // One piece of news at a time.
   let news = <KeptChecks today={today} />
-  if (missed?.yesterday) {
-    const { date, canCheckIn, canCover } = missed.yesterday
-    news = (
-      <Notice
-        title="Yesterday is open"
-        actions={
-          <>
-            {canCheckIn && (
-              <Button
-                variant="outline"
-                onClick={async () => {
-                  const outcome = await checkIn(missed, date, {}, true)
-                  if (outcome.ok) setFilled({ runId: missed.runId, date })
-                  else toast(outcome.message)
-                }}
-              >
-                I did it
-              </Button>
-            )}
-            {canCover && (
-              <Button variant="outline" onClick={() => run({ type: 'coverDay', runId: missed.runId, date }, 'Covered. The day counts.')}>
-                Use a boon
-              </Button>
-            )}
-            <Button variant="outline" onClick={() => close(`yesterday:${missed.runId}:${date}`, true)}>
-              Leave it
-            </Button>
-          </>
-        }
-      >
-        {today.cards.length > 1 && `${missed.challenge.title}. `}
-        {canCover ? 'Cover it with a boon, or leave it and carry on.' : 'If you did it, you can still say so until noon.'}
-      </Notice>
-    )
-  } else if (filled) {
-    news = (
-      <Notice
-        title="Yesterday is filled in"
-        actions={
-          <Button
-            variant="outline"
-            onClick={async () => {
-              if (await run({ type: 'undoCheckIn', ...filled }, 'Undone.')) setFilled(undefined)
-            }}
-          >
-            Undo yesterday
-          </Button>
-        }
-      />
-    )
-  } else if (heavy) {
+  if (heavy) {
     news = (
       <Notice
         title="Good to have you back"
@@ -206,7 +179,7 @@ export function TodayScreen({ today }: { today: TodayView }) {
 
   // A smaller card keeps the check-in on the first screen when something else needs the room.
   const crowded =
-    older.length > 0 || missed !== undefined || filled !== undefined || !!heavy || today.keptDue.length > 0 ||
+    older.length > 0 || missed.length > 0 || today.review !== undefined || !!heavy || today.keptDue.length > 0 ||
     (front !== undefined && !front.doneToday && front.challenge.checkType !== 'tap')
 
   return (
@@ -225,8 +198,13 @@ export function TodayScreen({ today }: { today: TodayView }) {
           <Card key={front.runId} card={front} compact={crowded} paused={paused && { backOn: paused.backOn }} />
         </Stack>
       )}
-      <div className="td-news">{news}</div>
-      {front && !missed && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
+      <ReviewEntry today={today} />
+      <div className="td-news">
+        <OpenDays days={missed} today={today.date} onLeave={() => closeAll(missed.map(dayId), true)}>
+          {news}
+        </OpenDays>
+      </div>
+      {front && !missed.length && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
       <div className="ui-grow" />
       {paused ? (
         <Button onClick={() => run({ type: 'endPause' }, 'Good to have you back.')}>Come back early</Button>

@@ -7,8 +7,8 @@ import { ChipGroup, Notice, Screen, SUIT_NAMES, WeekChip, YearGrid } from '../..
 import { BADGES } from './badges'
 import './year.css'
 
-const STATE_WORDS = { full: 'Full week', covered: 'Week covered', short: 'Short week', paused: 'Paused', now: 'This week', open: 'To come' }
-const RESULT_WORDS: Record<WeekResult, string> = { full: 'Full week', covered: 'Week covered', short: 'Short week' }
+const STATE_WORDS = { full: 'Full week', covered: 'Week covered', short: 'Short week', empty: 'Empty', paused: 'Paused', review: 'To look back on', now: 'This week', open: 'To come' }
+const RESULT_WORDS: Record<WeekResult, string> = { full: 'Full week', covered: 'Week covered', short: 'Short week', empty: 'Nothing checked in', paused: 'Paused' }
 
 const longDate = (date: LocalDate) => {
   const [y, m, d] = date.split('-').map(Number)
@@ -40,7 +40,7 @@ function WeekDetail({ view, index }: { view: YearView; index: number }) {
           {detail.cards.map((card) => (
             <p key={card.runId}>
               <b>{card.title}</b>, {card.amount}. {card.count} of {card.needed} {card.needed === 1 ? 'day' : 'days'}
-              {card.result ? `. ${RESULT_WORDS[card.result]}.` : ' so far.'}
+              {card.result ? `. ${RESULT_WORDS[card.result]}.` : state === 'now' ? ' so far.' : '.'}
             </p>
           ))}
         </>

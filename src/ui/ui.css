@@ -201,7 +201,9 @@ button:disabled {
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-.ui-pip--done { fill: var(--suit); }
+.ui-pip--done,
+.ui-pip--rest { fill: var(--suit); }
+.ui-pip--paused { fill: var(--waiting); }
 .ui-pip--today {
   fill: var(--suit);
   fill-opacity: 0.14;
@@ -459,6 +461,17 @@ button.ui-strip-info {
   fill: var(--card);
   stroke: var(--suit, var(--waiting));
   stroke-width: 2;
+}
+.ui-mini--review .ui-mini-card {
+  fill: var(--card);
+  stroke: var(--suit, var(--waiting));
+  stroke-width: 2;
+  stroke-dasharray: 3 2;
+}
+.ui-mini--empty .ui-mini-card {
+  fill: none;
+  stroke: var(--waiting);
+  stroke-width: 1.4;
 }
 .ui-mini--paused .ui-mini-card {
   fill: var(--card);
@@ -906,6 +919,8 @@ button.ui-strip-info {
 @media (forced-colors: active) {
   .ui-suit,
   .ui-pip--done,
+  .ui-pip--rest,
+  .ui-pip--paused,
   .ui-mini-shape,
   .ui-seal-body,
   .ui-weekchip--solid .ui-weekchip-card,
@@ -926,6 +941,7 @@ button.ui-strip-info {
   .ui-mini-dot { fill: Canvas; }
   .ui-weekchip-card,
   .ui-mini--short .ui-mini-card,
+  .ui-mini--review .ui-mini-card,
   .ui-mini--paused .ui-mini-card,
   .ui-mini--now .ui-mini-card { fill: Canvas; }
   .ui-weekchip--solid .ui-weekchip-card { fill: CanvasText; }

@@ -159,9 +159,7 @@ export function CardSheet({ challengeId }: { challengeId: string }) {
         <Notice title="Not right now">{refusalText(reason, today?.goodWeeksToAdd)}</Notice>
       ) : (
         <>
-          {today?.mode === 'running' && (today.dayOfWeek ?? 1) > 1 && (
-            <p className="ui-quiet">It starts with your next week.</p>
-          )}
+          {today && today.newCardStartsOn > today.date && <p className="ui-quiet">It starts on a Monday, with your next week.</p>}
           <Button onClick={() => open('choose', card.id)}>Take this card</Button>
         </>
       )}

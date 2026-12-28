@@ -17,7 +17,7 @@ export function ChooseScreen() {
 export function WaitingScreen({ today }: { today: TodayView }) {
   const { open } = useNav()
   return (
-    <Screen title={today.weekIndex === 1 ? 'Your first week' : 'Your next week'}>
+    <Screen title={today.weekIndex === 0 ? 'Your first week' : 'Your next week'}>
       {today.startsOn && <p>It starts on {longDate(today.startsOn)}. There’s nothing to check in until then.</p>}
       {today.cards.map((card) => (
         <Card key={card.runId} card={card} compact />

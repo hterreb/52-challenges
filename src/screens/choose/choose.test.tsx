@@ -1,18 +1,18 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { localDate } from '../../domain/engine/dates'
 import type { Challenge } from '../../domain/types'
 import { NavProvider, useNav } from '../../nav'
 import { App } from '../../App'
 import { safetyChecks } from '../../domain/safety'
 import { countUsage } from '../../net/usage'
-import { dispatch, eraseEverything, loadState, now, observeCommands, saveDevice } from '../../store'
+import { dispatch, eraseEverything, loadState, observeCommands, saveDevice } from '../../store'
+import { setClock } from '../../test/clock'
 import { ChooseSheet, OwnSheet } from '.'
 
 const tap = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name }))
 const heading = (name: string | RegExp, level = 1) => screen.findByRole('heading', { level, name })
 const setUp = () =>
-  dispatch({ type: 'completeSetup', hiddenTopics: [], startOn: localDate(now()), country: 'GB' })
+  dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
 const offered = () => document.querySelector('.ch-preview .ui-card-title')!.textContent!
 
 function Show({ sheet }: { sheet: React.ReactNode }) {
@@ -32,10 +32,14 @@ const own = (title: string): Omit<Challenge, 'id' | 'source'> => ({
 })
 
 beforeEach(async () => {
+  setClock()
   await eraseEverything()
   await setUp()
 })
-afterEach(() => void vi.restoreAllMocks())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 describe('choosing a card', () => {
   it('takes the suggestion with the chosen level, cue and time', async () => {
@@ -90,6 +94,22 @@ describe('choosing a card', () => {
   it('says when the card starts', async () => {
     show(<ChooseSheet challengeId="lib:walk" />)
     expect(await screen.findByText('It starts today.')).toBeTruthy()
+  })
+
+  it('starts on the next Monday on every other day (D22), and waits until then', async () => {
+    setClock('2027-01-05')
+    render(<App />)
+    expect(await screen.findByText('It starts on Monday 11 January.')).toBeTruthy()
+    await tap('Take this card')
+    await heading('Your next week')
+    expect(screen.getByText(/It starts on Monday 11 January\. There’s nothing to check in until then/)).toBeTruthy()
+    expect((await loadState()).runs[0]!.startedOn).toBe('2027-01-11')
+  })
+
+  it('shows seven days for every card, also with fewer active days (D50)', async () => {
+    show(<ChooseSheet challengeId="lib:work-out" />)
+    await screen.findByRole('button', { name: 'Take this card' })
+    expect(document.querySelectorAll('.ch-preview .ui-pip')).toHaveLength(7)
   })
 
   it('does not show success when nothing is saved', async () => {

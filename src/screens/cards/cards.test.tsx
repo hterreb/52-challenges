@@ -1,13 +1,10 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
-import { dispatch, eraseEverything, loadState, now } from '../../store'
+import { dispatch, eraseEverything, loadState } from '../../store'
+import { setClock } from '../../test/clock'
 
-const today = () => {
-  const d = now()
-  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
-}
 const user = userEvent.setup()
 const click = async (name: string | RegExp) => user.click(await screen.findByRole('button', { name }))
 const openCards = async () => {
@@ -21,9 +18,11 @@ const own = {
 }
 
 beforeEach(async () => {
+  setClock()
   await eraseEverything()
-  await dispatch({ type: 'completeSetup', hiddenTopics: ['money'], startOn: today(), country: 'GB' })
+  await dispatch({ type: 'completeSetup', hiddenTopics: ['money'], country: 'GB' })
 })
+afterEach(() => vi.useRealTimers())
 
 it('lists the library by suit, with both versions and a safety mark, and leaves out left-out topics', async () => {
   await openCards()

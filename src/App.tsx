@@ -8,10 +8,10 @@ import { CardSheet, CardsScreen } from './screens/cards'
 import { ChooseScreen, ChooseSheet, OwnSheet, WaitingScreen } from './screens/choose'
 import { RemindersSheet, SyncSheet, UsageSheet } from './screens/connect'
 import { OutingsSheet, PeopleSheet } from './screens/people'
-import { AddCardOffer, ReviewScreen } from './screens/review'
+import { AddCardOffer, ReviewSheet } from './screens/review'
 import { CrashGuard, PrivacySheet, SettingsSheet, StorageProblemScreen, SupportSheet } from './screens/settings'
 import { SetupFlow } from './screens/setup'
-import { KeptChecks, RunSheet, TodayScreen } from './screens/today'
+import { KeptChecks, ReviewEntry, RunSheet, TodayScreen } from './screens/today'
 import { YearScreen } from './screens/year'
 import { useDevice, useStorageProblem, useToday } from './store'
 import { BottomBar, Button, Notice } from './ui'
@@ -21,6 +21,7 @@ function TodayTab({ today }: { today: TodayView }) {
     case 'choose':
       return (
         <>
+          <ReviewEntry today={today} />
           <KeptChecks today={today} />
           <ChooseScreen />
         </>
@@ -28,12 +29,11 @@ function TodayTab({ today }: { today: TodayView }) {
     case 'waiting':
       return (
         <>
+          <ReviewEntry today={today} />
           <KeptChecks today={today} />
           <WaitingScreen today={today} />
         </>
       )
-    case 'review':
-      return <ReviewScreen today={today} />
     default:
       return <TodayScreen today={today} />
   }
@@ -69,6 +69,8 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <RunSheet runId={param} />
     case 'slot':
       return <AddCardOffer />
+    case 'review':
+      return <ReviewSheet />
   }
 }
 

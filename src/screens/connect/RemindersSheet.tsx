@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { engine } from '../../domain/engine'
 import { localDate } from '../../domain/engine/dates'
+import { inStack } from '../../domain/engine/model'
 import type { Run } from '../../domain/types'
 import { useNav } from '../../nav'
 import { isPaused, reminderTimes, setShowNames, turnRemindersOff, turnRemindersOn, type TurnOnResult } from '../../net/reminders'
@@ -67,7 +68,7 @@ export function RemindersSheet({ offer }: { offer?: boolean }) {
   }
 
   const challenges = engine.allChallenges(state)
-  const running = state.runs.filter((run) => run.state === 'active')
+  const running = state.runs.filter((run) => inStack(run, today))
   const times = reminderTimes(state, today)
   const paused = isPaused(state, today)
   const blocked = support !== 'supported' ? CANNOT[support] : undefined

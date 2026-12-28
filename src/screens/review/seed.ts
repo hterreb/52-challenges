@@ -16,11 +16,11 @@ export async function ok(command: Command) {
   expect(await dispatch(command), JSON.stringify(command)).toMatchObject({ ok: true })
 }
 
-/** Sets up on day 1 and takes these library cards, the first one only. */
+/** Sets up on day 1, a Monday, and takes this library card. */
 export async function begin(slug = 'walk') {
   vi.useFakeTimers({ toFake: ['Date'] })
   on(1)
-  await ok({ type: 'completeSetup', hiddenTopics: [], startOn: START, country: 'GB' })
+  await ok({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
   return take(slug)
 }
 
@@ -42,7 +42,7 @@ export const week = (w: number, count = 7) => Array.from({ length: count }, (_, 
 export async function goodWeeks(runIds: string[], from: number, to: number) {
   for (let w = from; w <= to; w++) {
     for (const runId of runIds) await check(runId, ...week(w))
-    // Day 7 with everything done: the next week starts the day after.
-    await ok({ type: 'reviewWeek', decisions: runIds.map((runId) => ({ runId, next: 'keepGoing' as const })) })
+    // On Sunday with every day filled the review is open already (D27).
+    await ok({ type: 'reviewWeek', weeks: [day((w - 1) * 7 + 1)], decisions: runIds.map((runId) => ({ runId, next: 'keepGoing' as const })) })
   }
 }

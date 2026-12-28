@@ -6,6 +6,7 @@ import {
   BoonBalance, BoonRow, BottomBar, Button, Card, CardStrip, ChipGroup, ChoiceGroup, ChoiceRow, GoodWeekTrack, NumberStepper,
   ScalePicker, Sheet, Toast, ToggleRow, WeekChip, YearGrid,
 } from './index'
+import type { Pip } from '../domain/types'
 import { cardView } from './testCard'
 
 afterEach(() => {
@@ -13,31 +14,40 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+const rest = Array<Pip>(5).fill('open')
 const pips = (c: HTMLElement) => [...c.querySelectorAll('.ui-pips .ui-pip')]
 
 describe('Card', () => {
-  it('is read as one sentence and shows one pip for each day, in its state', () => {
-    const card = cardView({ pips: ['done', 'covered', 'missed', 'today', 'open'] })
+  it('is read as one sentence and shows seven days, each in its state (D50)', () => {
+    const states: Pip[] = ['done', 'rest', 'covered', 'paused', 'missed', 'today', 'open']
+    const card = cardView({ pips: states })
     const { container } = render(<Card card={card} />)
     expect(screen.getByRole('img', { name: card.label })).toBeTruthy()
-    expect(pips(container).map((p) => p.getAttribute('class'))).toEqual(
-      ['done', 'covered', 'missed', 'today', 'open'].map((s) => `ui-pip ui-pip--${s}`),
-    )
+    expect(pips(container).map((p) => p.getAttribute('class'))).toEqual(states.map((s) => `ui-pip ui-pip--${s}`))
+    // A rest day, a boon and a pause each have a shape of their own.
+    const shapes = pips(container).slice(0, 4).map((p) => p.innerHTML)
+    expect(new Set(shapes).size).toBe(4)
     expect(screen.getByText('Today')).toBeTruthy()
     expect(screen.getByText('After lunch')).toBeTruthy()
     expect(screen.getAllByText('3')).toHaveLength(2) // both corners
   })
 
   it('stamps only the pip that was just filled', () => {
-    const { container, rerender } = render(<Card card={cardView({ pips: ['done', 'today', 'open'] })} />)
+    const { container, rerender } = render(<Card card={cardView({ pips: ['done', 'today', ...rest] })} />)
     expect(container.querySelector('.ui-stamp')).toBeNull()
-    rerender(<Card card={cardView({ pips: ['done', 'done', 'today'] })} />)
-    expect(pips(container).map((p) => p.classList.contains('ui-stamp'))).toEqual([false, true, false])
+    rerender(<Card card={cardView({ pips: ['done', 'done', ...rest] })} />)
+    expect(pips(container).map((p) => p.classList.contains('ui-stamp'))).toEqual([false, true, false, false, false, false, false])
+  })
+
+  it('stamps a rest day too', () => {
+    const { container, rerender } = render(<Card card={cardView({ pips: ['done', 'today', ...rest] })} />)
+    rerender(<Card card={cardView({ pips: ['done', 'rest', ...rest] })} />)
+    expect(container.querySelectorAll('.ui-stamp')).toHaveLength(1)
   })
 
   it('does not stamp when another card takes its place', () => {
-    const { container, rerender } = render(<Card card={cardView({ pips: ['today', 'open'] })} />)
-    rerender(<Card card={cardView({ runId: 'b', pips: ['done', 'today'] })} />)
+    const { container, rerender } = render(<Card card={cardView({ pips: ['today', 'open', ...rest] })} />)
+    rerender(<Card card={cardView({ runId: 'b', pips: ['done', 'today', ...rest] })} />)
     expect(container.querySelector('.ui-stamp')).toBeNull()
   })
 
@@ -112,8 +122,8 @@ describe('marks', () => {
 
   it('sums up the year in words and shows the key', () => {
     render(<YearGrid cells={[{ state: 'full', suit: 'body' }, { state: 'paused' }, { state: 'now', suit: 'mind' }, { state: 'open' }]} />)
-    expect(screen.getByRole('img', { name: 'Your year: 1 full, 0 covered, 0 short, 1 paused, this is week 3.' })).toBeTruthy()
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Full week', 'Covered', 'Short week', 'Paused', 'This week', 'To come'])
+    expect(screen.getByRole('img', { name: 'Your year: 1 full, 0 covered, 0 short, 0 empty, 1 paused, this is week 3.' })).toBeTruthy()
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Full week', 'Covered', 'Short week', 'Empty', 'Paused', 'To look back on', 'This week', 'To come'])
   })
 })
 

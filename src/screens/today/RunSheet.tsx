@@ -59,7 +59,7 @@ function Amounts({ card }: { card: CardView }) {
       {level === 'own' && (
         <>
           <Field label="Your amount, in words" value={text} onChange={(e) => setText(e.target.value)} />
-          <ChipGroup legend="Days a week" options={DAYS} value={days} onChange={setDays} />
+          <ChipGroup legend="Active days a week" options={DAYS} value={days} onChange={setDays} />
           {counted && <NumberStepper label="Your number" unit={unit} value={target} onChange={setTarget} />}
         </>
       )}
@@ -130,7 +130,8 @@ export function RunSheet({ runId }: { runId?: string }) {
       {today && card && (
         <>
           <Card card={card} />
-          {card.doneToday && (
+          {card.leaving && <p>This is its last week.</p>}
+          {card.canUndo && (
             <Button variant="outline" onClick={() => run({ type: 'undoCheckIn', runId: card.runId, date: today.date }, 'Undone.')}>
               Undo today’s check-in
             </Button>
