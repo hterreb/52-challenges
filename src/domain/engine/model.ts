@@ -112,15 +112,16 @@ export function read(state: AppState, library: Challenge[], now: Date) {
     if (weekId <= thisWeek) usedWeeks.set(runId!, (usedWeeks.get(runId!) ?? new Set()).add(weekId))
   }
 
+  const fillOf = (runId: string, date: LocalDate): Filled | undefined => {
+    const key = `${runId}:${date}`
+    const checkIn = checkInOn.get(key)
+    if (checkIn && !checkIn.rest) return 'done'
+    if (coverOn.has(key)) return 'covered'
+    if (checkIn) return 'rest'
+    return pauseOn(date) && 'paused'
+  }
   const progress = (row: RunWeek): Progress => {
-    const days = weekDays(row.weekId).map((date): Filled | undefined => {
-      const key = `${row.runId}:${date}`
-      const checkIn = checkInOn.get(key)
-      if (checkIn && !checkIn.rest) return 'done'
-      if (coverOn.has(key)) return 'covered'
-      if (checkIn) return 'rest'
-      return pauseOn(date) && 'paused'
-    })
+    const days = weekDays(row.weekId).map((date) => fillOf(row.runId, date))
     const count = (kind: Filled) => days.filter((d) => d === kind).length
     const rest = count('rest')
     return {
@@ -201,8 +202,7 @@ export function read(state: AppState, library: Challenge[], now: Date) {
       if (!checkInOn.has(`${row.runId}:${date}`)) return false
       let before = addDays(date, -1)
       for (let pause = pauseOn(before); pause; pause = pauseOn(before)) before = addDays(pause.from, -1)
-      const rowBefore = rowOn(row.runId, before)
-      return rowBefore !== undefined && !progress(rowBefore).days[daysBetween(rowBefore.weekId, before)]
+      return rowOn(row.runId, before) !== undefined && !fillOf(row.runId, before)
     })
 
   /** Badges that are earned but not held. `closing`: rows with a result that the review is about to close. */

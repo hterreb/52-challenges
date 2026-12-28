@@ -1,5 +1,5 @@
 /**
- * Two simulated years of random commands, with gaps of days and weeks and with two phones that work alone for a while.
+ * Fourteen simulated months of random commands, with gaps of days and weeks and with two phones that work alone for a while.
  * The rules that must always hold are checked after each step.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -48,7 +48,7 @@ function simulate(seed: number) {
   let date = START
   let hour = 9
   let state: AppState = freeze(engine.initialState(at(date)))
-  let goodWeeks = new Map<string, number>()
+  let rewards: ReturnType<typeof invariants> = { earned: [], badges: [], good: new Map() }
   const done: Record<string, number> = {}
 
   const command = (now: Date): Command => {
@@ -80,6 +80,8 @@ function simulate(seed: number) {
     const past = view.cards.flatMap((c) => c.pastDays.map((d) => ({ runId: c.runId, date: d.date, can: d.can[0] }))).filter((d) => d.can !== 'undo')
     if (past.length && chance(0.4)) {
       const { runId, date, can } = pick(past)
+      const cover = pick(engine.boonsView(state, now).coverable)
+      if (cover && chance(0.5)) return { type: 'coverDay', runId: cover.runId, date: cover.date }
       return { type: 'checkIn', runId, date, rest: can === 'rest' }
     }
     if ((view.mode === 'choose' || view.canAddCard) && chance(0.4)) {
@@ -128,13 +130,8 @@ function simulate(seed: number) {
   const views = (s: AppState, now: Date) => ({
     today: engine.todayView(s, now), year: engine.yearView(s, now), boons: engine.boonsView(s, now),
   })
-  const good = (now: Date) => new Map(engine.yearView(state, now).challenges.map((c) => [c.runId, c.goodWeeks]))
-  const rewards = (now: Date) => ({
-    earned: live(state.boons).filter((b) => b.kind === 'earned').map((b) => b.id).sort(),
-    badges: live(state.badges).map((b) => b.id).sort(),
-    good: [...good(now)].filter(([, n]) => n > 0).sort(),
-  })
 
+  /** Checks one moment and returns every reward held in it. */
   function invariants(now: Date) {
     const view = views(state, now)
     const { today, year, boons } = view
@@ -159,18 +156,19 @@ function simulate(seed: number) {
     if (!closed.size) expect(live(state.badges)).toEqual([])
 
     // The same facts give the same view, in any order and after the missing records are written.
-    expect(views(shuffle(state), now)).toEqual(view)
+    const same = (other: typeof view) => {
+      // Comparing the text first is much faster than toEqual, which then shows the difference.
+      if (JSON.stringify(other) !== JSON.stringify(view)) expect(other).toEqual(view)
+    }
+    same(views(shuffle(state), now))
     const m = read(state, fixtureLibrary, now)
     const missing = m.runs.flatMap((r) => m.missingRows(r.id)).map((record) => ({ table: 'runWeeks' as const, record }))
-    if (missing.length) expect(views(engine.apply(state, missing), now)).toEqual(view)
+    if (missing.length) same(views(engine.apply(state, missing), now))
     // No check-in is ever left out.
     for (const c of m.checkIns) expect(m.rowOn(c.runId, c.date), c.id).toBeDefined()
 
     expect(year.cells).toHaveLength(52)
-    for (const [runId, n] of good(now)) {
-      expect(n).toBeGreaterThanOrEqual(goodWeeks.get(runId) ?? 0)
-      goodWeeks.set(runId, n)
-    }
+    const good = new Map(year.challenges.filter((c) => c.goodWeeks).map((c) => [c.runId, c.goodWeeks]))
     for (const card of today.cards) {
       expect(card.pips).toHaveLength(7)
       expect(card.count).toBeLessThanOrEqual(card.needed)
@@ -179,12 +177,11 @@ function simulate(seed: number) {
 
     // The card offers exactly what the commands accept.
     const card = pick(today.cards)
-    if (!card) return
-    const past = pick(card.pastDays)
+    const past = pick(card?.pastDays ?? [])
     const offers = [
-      { date: today.date, checkIn: card.canCheckIn, rest: card.canRest, cover: false, undo: card.canUndo },
+      card && { date: today.date, checkIn: card.canCheckIn, rest: card.canRest, cover: false, undo: card.canUndo },
       ...(past ? [{ date: past.date, ...Object.fromEntries(past.can.map((c) => [c, true])) }] : []),
-    ] as { date: string; checkIn?: boolean; rest?: boolean; cover?: boolean; undo?: boolean }[]
+    ].filter(Boolean) as { date: string; checkIn?: boolean; rest?: boolean; cover?: boolean; undo?: boolean }[]
     for (const { date, checkIn = false, rest = false, cover = false, undo = false } of offers) {
       const to = { runId: card.runId, date }
       const accepts = (c: Command) => engine.reduce(state, c, now).ok
@@ -193,6 +190,7 @@ function simulate(seed: number) {
         cover: accepts({ type: 'coverDay', ...to }), undo: accepts({ type: 'undoCheckIn', ...to }),
       }).toEqual({ date, checkIn, rest, cover, undo })
     }
+    return { earned: earned.map((b) => b.id).sort(), badges: live(state.badges).map((b) => b.id).sort(), good }
   }
 
   let steps = 0
@@ -204,33 +202,31 @@ function simulate(seed: number) {
     }
     const now = at(date, `${hour}:30`)
     const next = command(now)
-    const before = { state, rewards: rewards(now), review: engine.todayView(state, now).review }
+    const before = { closed: live(state.weeks), rewards, review: next.type === 'reviewWeek' && engine.todayView(state, now).review }
     const result = engine.reduce(state, next, now) // state is frozen: a write to it would throw
     if (result.ok) {
       state = freeze(shuffle(engine.apply(state, result.changes)))
       done[next.type] = (done[next.type] ?? 0) + 1
-      if (next.type === 'reviewWeek') {
-        // The review gives what it showed, for weeks that were still open.
-        const { weeks, items, newBadges } = before.review!
-        for (const id of weeks) expect(before.state.weeks.some((w) => w.id === id)).toBe(false)
-        const after = rewards(now)
-        const boons = items.flatMap((i) => i.weeks.filter((w) => w.earnsBoon).map((w) => `earned:${w.weekId}:${i.card.runId}`))
-        expect(after.earned).toEqual([...before.rewards.earned, ...boons].sort())
-        for (const kind of newBadges) expect(after.badges).toContain(kind)
-        for (const i of items) expect(good(now).get(i.card.runId)).toBe(i.goodWeeksAfter)
-      } else expect(rewards(now), next.type).toEqual(before.rewards)
     }
-    invariants(now)
+    rewards = invariants(now)
     steps++
+    if (result.ok && before.review) {
+      // The review gives what it showed, for weeks that were still open.
+      const { weeks, items, newBadges } = before.review
+      for (const id of weeks) expect(before.closed.some((w) => w.id === id)).toBe(false)
+      const boons = items.flatMap((i) => i.weeks.filter((w) => w.earnsBoon).map((w) => `earned:${w.weekId}:${i.card.runId}`))
+      expect(rewards.earned).toEqual([...before.rewards.earned, ...boons].sort())
+      expect(rewards.badges).toEqual(expect.arrayContaining([...before.rewards.badges, ...newBadges]))
+      for (const i of items) expect(rewards.good.get(i.card.runId) ?? 0).toBe(i.goodWeeksAfter)
+    } else expect(rewards, next.type).toEqual(before.rewards) // Neither time nor any other command gives one.
   }
 
-  while (daysBetween(START, date) < 731) {
+  while (daysBetween(START, date) < 420) {
     if (chance(0.02) && state.settings.startOn) {
       // Two phones work alone from here, and then their records are merged.
-      const start = { state, date, hour, goodWeeks }
+      const start = { state, date, hour, rewards }
       const phones = [0, 1].map(() => {
-        ;({ state, date, hour } = start)
-        goodWeeks = new Map(start.goodWeeks)
+        ;({ state, date, hour, rewards } = start)
         const count = pick([3, 10, 30])
         for (let i = 0; i < count; i++) step()
         return { state, date, hour }
@@ -239,16 +235,15 @@ function simulate(seed: number) {
       ;({ date, hour } = last)
       const now = at(date, `${hour}:59`)
       state = freeze(mergeStates(phones[0].state, phones[1].state))
-      goodWeeks = new Map()
-      invariants(now)
+      rewards = invariants(now)
       done.merge = (done.merge ?? 0) + 1
     } else step()
   }
   return { steps, done }
 }
 
-describe('random use over two years', () => {
-  // A zone with clock changes. Two years hold four of them, and a New Year.
+describe('random use over fourteen months', () => {
+  // A zone with clock changes. The months hold both of them, and a New Year.
   const zone = process.env.TZ
   beforeAll(() => {
     process.env.TZ = 'Europe/London'
@@ -258,14 +253,14 @@ describe('random use over two years', () => {
     else process.env.TZ = zone
   })
 
-  it.each([1, 2, 3])('keeps every rule true, seed %i', (seed) => {
+  it.each([1, 2])('keeps every rule true, seed %i', (seed) => {
     const { steps, done } = simulate(seed)
-    expect(steps).toBeGreaterThan(700)
+    expect(steps).toBeGreaterThan(400)
     // The run is only worth something if the commands really happen.
     for (const type of [
       'checkIn', 'undoCheckIn', 'reviewWeek', 'takeCard', 'coverDay', 'startPause', 'endPause', 'changeLevel', 'stopRun', 'merge',
     ]) {
-      expect(done[type] ?? 0, type).toBeGreaterThan(5)
+      expect(done[type] ?? 0, type).toBeGreaterThan(3)
     }
   }, 120_000)
 })

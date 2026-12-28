@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { at, day, engine, START, Sim } from './fixtures'
+import { at, day, engine, Sim } from './fixtures'
 
 const DONE = (runId: string, n: number) => ({ type: 'checkIn' as const, runId, date: day(n) })
 const REST = (runId: string, n: number) => ({ ...DONE(runId, n), rest: true })
