@@ -69,6 +69,53 @@ it('asks for a password after the sign-in, saves, and can be turned off', async 
   expect(google.files).toHaveLength(1)
 })
 
+/** Google answers only once this is called. */
+function slowGoogle() {
+  const answer = fetch
+  let go = () => {}
+  const wait = new Promise<void>((done) => (go = done))
+  vi.stubGlobal('fetch', async (...asked: Parameters<typeof fetch>) => {
+    await wait
+    return answer(...asked)
+  })
+  return go
+}
+const waitingFor = async (name: string) => expect((await screen.findByRole<HTMLButtonElement>('button', { name })).disabled).toBe(true)
+
+it('shows that it is working from the first tap until Google’s page is there (D88)', async () => {
+  await setUp()
+  show()
+  await userEvent.click(await screen.findByRole('checkbox'))
+  await click('Connect Google Drive')
+  await waitingFor('Opening Google …')
+  // The person comes back to the same page, without an answer.
+  await waitFor(() => {
+    dispatchEvent(new Event('pageshow'))
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Connect Google Drive' }).disabled).toBe(false)
+  })
+})
+
+it('shows that it is working after the sign-in, while it saves and while it loads (D88)', async () => {
+  await setUp()
+  await saveDevice({ backupLock: await newLock(PASSWORD) })
+  let go = slowGoogle()
+  await comeBack()
+  await screen.findByText('Connecting to Google Drive …')
+  // Not the page from before the sign-in.
+  expect(screen.queryByRole('checkbox')).toBeNull()
+  go()
+  await screen.findByText(/^Google Drive backup is on\. Last saved /)
+
+  for (const [name, working] of [['Save now', 'Saving …'], ['Load from Google Drive', 'Loading …']] as const) {
+    go = slowGoogle()
+    await click(name)
+    await waitingFor(working)
+    go()
+    await screen.findByRole('button', { name })
+  }
+  await click('Replace with this backup')
+})
+
 it('says so if the person stops at Google', async () => {
   await setUp()
   await comeBack('access_denied')

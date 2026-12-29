@@ -630,6 +630,25 @@ button.ui-strip-info {
   min-height: var(--size-touch);
   font-size: 1.0625rem;
 }
+.ui-button--busy:disabled { opacity: 1; }
+.ui-waiting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.ui-ring {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  border: 0.18em solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ui-fade 1s ease-in-out infinite alternate;
+}
+@keyframes ui-fade {
+  to { opacity: 0.3; }
+}
 .ui-group {
   border: 0;
   margin: 0;
@@ -1010,6 +1029,10 @@ button.ui-strip-info {
 
 /* ---------- motion ---------- */
 @media (prefers-reduced-motion: no-preference) {
+  .ui-ring { animation: ui-turn 0.8s linear infinite; }
+  @keyframes ui-turn {
+    to { transform: rotate(1turn); }
+  }
   .ui-stamp {
     animation: ui-stamp 0.18s ease-out;
   }

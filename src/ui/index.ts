@@ -19,7 +19,8 @@
  *   WeekChip     { n: number | 'K'; suit }
  *   YearGrid     { cells: YearCell[] }                 includes its key
  * Controls
- *   Button       button props + { variant?: 'solid' | 'outline' | 'quiet' }
+ *   Button       button props + { variant?: 'solid' | 'outline' | 'quiet'; busy?: text while it works }
+ *   Waiting      { children: text }, for a screen that waits
  *   ChoiceGroup  { legend; hideLegend?; children: ChoiceRow[] }
  *   ChoiceRow    input props (name, value, checked, onChange, disabled) + { label; hint?; cost? }
  *   ToggleRow    { label; included; onChange(included) }
@@ -45,5 +46,5 @@ import './ui.css'
 
 export { Card, CardStrip, Stack, WeekPips } from './Card'
 export { BoonBalance, BoonRow, BoonSeal, CardIcon, GoodWeekTrack, SuitIcon, SUIT_NAMES, WeekChip, weekWords, YearGrid, type Face } from './marks'
-export { Button, ChipGroup, ChoiceGroup, ChoiceRow, Field, NumberStepper, ScalePicker, TextArea, ToggleRow, CheckRow } from './controls'
+export { Button, ChipGroup, ChoiceGroup, ChoiceRow, Field, NumberStepper, ScalePicker, TextArea, ToggleRow, CheckRow, Waiting } from './controls'
 export { Badge, BottomBar, Notice, Screen, Sheet, sheetHoldsText, Toast, type Tab } from './layout'

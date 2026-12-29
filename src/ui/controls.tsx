@@ -1,8 +1,38 @@
 import { useId, useState, type ComponentProps, type ReactNode } from 'react'
 import { t } from '../i18n'
 
-export function Button({ variant = 'solid', className = '', ...props }: ComponentProps<'button'> & { variant?: 'solid' | 'outline' | 'quiet' }) {
-  return <button type="button" className={`ui-button ui-button--${variant} ${className}`} {...props} />
+/** A turning ring and what the app is doing, while something takes longer than a blink (D88). */
+export function Waiting({ children }: { children: string }) {
+  return (
+    <span className="ui-waiting">
+      <span className="ui-ring" aria-hidden="true" />
+      {children}
+    </span>
+  )
+}
+
+type ButtonProps = ComponentProps<'button'> & { variant?: 'solid' | 'outline' | 'quiet'; busy?: string | false }
+
+/** `busy` says what the tap has started. It takes the place of the label until that is done, and the button takes no other tap. */
+export function Button({ variant = 'solid', className = '', busy, disabled, children, ...props }: ButtonProps) {
+  return (
+    <>
+      <button
+        type="button"
+        className={`ui-button ui-button--${variant} ${busy ? 'ui-button--busy' : ''} ${className}`}
+        disabled={disabled || !!busy}
+        {...props}
+      >
+        {busy ? <Waiting>{busy}</Waiting> : children}
+      </button>
+      {/* Screen readers do not speak up when the text inside a button changes. */}
+      {busy && (
+        <span className="ui-sr" role="status">
+          {busy}
+        </span>
+      )}
+    </>
+  )
 }
 
 interface GroupProps {

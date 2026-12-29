@@ -51,8 +51,7 @@ The app is online at `https://52.chaser.page` since 28 December 2026. These step
 
 ## Backup to Google Drive (D87)
 
-Built on 29 December 2026, but not offered yet: the app shows it only in a build that has a Google client. These steps are open:
+Built and switched on, on 29 December 2026. The Google project is `chaser-519219`, the app is published there, and the support address on the consent screen is a Google Group (52chaser at googlegroups.com). These steps are open:
 
-1. **Owner:** make the Google client and set the two values. The steps are in `deploy.md`, “Backup to Google Drive”.
-2. **Test, right after step 1:** turn the backup on with a real Google account, on an iPhone and on an Android phone, in the installed app. The way back from Google into an installed app is the largest risk. If it opens another browser there, the app says “The sign-in didn’t come back to this app”. Then the sign-in needs a window of its own.
-3. **Owner:** let Google verify the brand, so that the consent screen shows the name and the logo. Google checks the privacy text for this, so finish the legal review first.
+1. **Test now:** turn the backup on with a real Google account, on an iPhone and on an Android phone, in the installed app. The way back from Google into an installed app is the largest risk. If it opens another browser there, the app says “The sign-in didn’t come back to this app”. Then the sign-in needs a window of its own.
+2. **Owner:** let Google verify the brand, so that the consent screen shows the name and the logo. Google checks the privacy text for this, so finish the legal review first.

@@ -91,13 +91,16 @@ async function upload(token: string, id: string | undefined, blob: Blob): Promis
   return read(await api<DriveFile>(id ? 'PATCH' : 'POST', path, { token, body, type: `multipart/related; boundary="${BOUNDARY}"` }))
 }
 
-/** `asked`: the person tapped “Save now”. `replace`: they also said that the other file may go. */
+/** `asked`: the person waits for it, after “Save now” or the sign-in. `replace`: they also said that the other file may go. */
 async function run(how?: 'asked' | 'replace'): Promise<void> {
   const { drive, backupLock } = await loadDevice()
   if (!drive?.permission) return
   const { permission } = drive
   try {
     const state = await exportForSync()
+    const canSave = !!backupLock && !!state.settings.startOn
+    // A new phone has nothing to save yet, so by itself the app does not ask Google.
+    if (!how && !canSave) return
     // Another password makes another file.
     const mark = `${await hashOf(state)} ${backupLock?.salt}`
     if (!how && !drive.problem && drive.saved === mark) return
@@ -107,8 +110,7 @@ async function run(how?: 'asked' | 'replace'): Promise<void> {
     if (file && file.headRevisionId !== drive.file?.revision && how !== 'replace') {
       return await update(permission, { problem: 'other', otherAt: Date.parse(file.modifiedTime) })
     }
-    // A new phone has nothing to save yet.
-    if (!backupLock || !state.settings.startOn) return await update(permission, { problem: undefined })
+    if (!canSave) return await update(permission, { problem: undefined })
     const { blob } = await createBackup(backupLock)
     // Turned off or erased meanwhile: nothing more leaves the phone.
     if ((await loadDevice()).drive?.permission !== permission) return
@@ -188,7 +190,7 @@ async function finish(state: string, code: string | null): Promise<SignInProblem
   }
   keepAccess(permission, got!.body!)
   await saveDevice({ drive: { ...before, permission, problem: undefined } })
-  await run()
+  await run('asked')
 }
 
 let result: Promise<SignInProblem | undefined> | undefined
