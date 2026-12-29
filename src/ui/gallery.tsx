@@ -21,7 +21,7 @@ const year: YearCell[] = Array.from({ length: 52 }, (_, i) => {
   if (i === 8) return { week, state: 'empty', challenge: card('invite', 'people') }
   if (i === 12) return { week, state: 'review', challenge: card('read', 'mind') }
   const challenge = i < 4 ? card('walk', 'body') : i < 10 ? card('alcohol', 'without') : card('read', 'mind')
-  return { week, state: i === 5 ? 'short' : i === 2 || i === 11 ? 'covered' : 'full', challenge, light: i === 1 || i === 11 }
+  return { week, state: i === 5 ? 'short' : i === 2 || i === 11 ? 'covered' : 'full', challenge, light: i === 1 || i === 11, others: i === 3 || i === 5 ? ['mind'] : i > 8 ? ['body', 'without'] : [], kept: i === 6 || i === 11 ? [card('walk', 'body')] : [] }
 })
 
 function Gallery() {

@@ -5,6 +5,7 @@ import { App } from '../../App'
 import { dispatch, eraseEverything, loadState } from '../../store'
 import { MONDAY, setClock } from '../../test/clock'
 import { setUpOnSunday, startCard } from '../../test/plan'
+import { check, day, goodWeeks, ok, on, week } from '../review/seed'
 
 const user = userEvent.setup()
 afterEach(() => vi.useRealTimers())
@@ -84,6 +85,21 @@ it('shows a past week with its result and its seven days', async () => {
   expect(week.querySelectorAll('.ui-pip')).toHaveLength(7)
   expect(week.querySelectorAll('.ui-pip--done')).toHaveLength(1)
   expect(screen.queryByRole('button', { name: 'Change this week' })).toBeNull()
+})
+
+it('says which card became a habit in the week you tap (D70)', async () => {
+  const [run] = (await loadState()).runs
+  await check(run!.id, ...week(1).slice(1))
+  await ok({ type: 'reviewWeek', weeks: [day(1)], decisions: [{ runId: run!.id, next: 'keepGoing' }] })
+  await goodWeeks([run!.id], 2, 9)
+  await check(run!.id, ...week(10))
+  await ok({ type: 'reviewWeek', weeks: [day(64)], decisions: [{ runId: run!.id, next: 'keep', habitScore: 4 }] })
+  on(71)
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Year' }))
+  await user.click(await screen.findByRole('button', { name: /^Week 10: Full week, Go for a walk, Body, Kept as a habit: Go for a walk, / }))
+  expect(screen.getByRole('region', { name: 'Week 10: Full week' }).textContent).toContain('Kept as a habit: Go for a walk.')
+  expect(document.querySelectorAll('.ui-year .ui-mini-ribbon')).toHaveLength(1)
 })
 
 it('plans next year at any time, and says which year a week is in (D63)', async () => {

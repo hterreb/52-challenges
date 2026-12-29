@@ -81,6 +81,22 @@ describe('the year view', () => {
     expect(sim.year().cells[1]).toMatchObject({ state: 'short', light: false })
   })
 
+  it('gives the suits of the other cards that ran, and the last good week of a card that is a habit now (D70)', () => {
+    const sim = new Sim()
+    const walk = sim.take('walk')
+    for (let i = 0; i < 4; i++) sim.fullWeek(walk)
+    const read = sim.take('read')
+    for (let i = 0; i < 5; i++) sim.fullWeek(walk, read)
+    sim.live(walk, read)
+    expect(sim.year().cells.some((c) => c.kept?.length)).toBe(false)
+    sim.day(71).review({ [walk]: { next: 'keep', habitScore: 4 } })
+    const { cells } = sim.year()
+    expect(cells.slice(3, 11).map((c) => [c.challenge?.id, c.others])).toEqual([
+      ['lib:walk', []], ...Array(6).fill(['lib:read', ['body']]), ['lib:read', []],
+    ])
+    expect(cells.flatMap((c, i) => (c.kept?.length ? [[i, c.kept]] : []))).toEqual([[9, [{ id: 'lib:walk', suit: 'body', title: 'Walk' }]]])
+  })
+
   it('has a cell for each week of the year and fills it, whatever happened (D22)', () => {
     const sim = new Sim()
     expect(sim.year()).toMatchObject({ position: 1, year: 2027 })

@@ -25,6 +25,9 @@ const longDate = (date: LocalDate) => {
 const weeksLeft = ({ weeksLeft: n, year, position }: YearView) =>
   position ? (n ? `${n} ${n === 1 ? 'week' : 'weeks'} left in ${year}.` : `This is the last week of ${year}.`) : n ? `${n} weeks to plan.` : `${year} is over.`
 
+/** 'Kept as a habit: Go for a walk' */
+const keptText = ({ kept }: YearCell) => kept?.length && `Kept as a habit: ${kept.map((c) => c.title).join(' and ')}`
+
 interface WeekProps {
   index: number
   cell: YearCell
@@ -55,6 +58,7 @@ function WeekDetail({ index, cell, detail, planned, plan }: WeekProps) {
           <WeekPips card={{ challenge: card.challenge as Challenge }} pips={card.pips} />
         </div>
       ))}
+      {!!cell.kept?.length && <p>{keptText(cell)}.</p>}
       {planned && !detail?.cards.length && (
         <div className="yr-row">
           <CardIcon card={planned.challenge} label={SUIT_NAMES[planned.challenge.suit]} />
@@ -112,6 +116,7 @@ export function YearScreen() {
       `Week ${i + 1}: ${weekWords(cell)}`,
       ...(ran.length ? ran : [cell.challenge?.title]),
       cell.challenge && SUIT_NAMES[cell.challenge.suit],
+      keptText(cell),
       `${shortDate(cell.week)} to ${longDate(addDays(cell.week, 6))}`,
     ]
       .filter(Boolean)

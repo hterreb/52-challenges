@@ -508,14 +508,43 @@ button.ui-strip-info {
   --art: var(--card);
   --ground: var(--suit, var(--waiting));
 }
-.ui-mini-gold {
+.ui-mini-frame {
   fill: none;
-  stroke: var(--boon);
-  stroke-width: 3;
+  stroke: var(--suit);
+  stroke-width: 1.8;
 }
-.ui-mini-gold--edge {
-  stroke: var(--boon-edge);
-  stroke-width: 4.6;
+.ui-mini-tick {
+  fill: var(--card);
+  stroke: var(--suit);
+  stroke-width: 1.6;
+}
+.ui-mini-tick path {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The table shows between two cards. */
+.ui-mini-strips {
+  stroke: var(--table);
+  stroke-width: 1.6;
+}
+.ui-mini-strips rect { fill: var(--suit); }
+.ui-mini-gap {
+  fill: var(--table);
+  stroke: var(--table);
+  stroke-width: 4;
+}
+.ui-mini--short .ui-mini-strips { opacity: 0.45; }
+.ui-mini-ribbon path {
+  fill: var(--suit);
+  stroke: var(--card);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.ui-mini-ribbon text {
+  fill: var(--card);
+  font: 800 11.5px var(--font-title);
 }
 .ui-mini--review .ui-mini-card {
   stroke: var(--art);
@@ -983,7 +1012,8 @@ button.ui-strip-info {
 @media (forced-colors: active) {
   /* The shapes tell the weeks apart, so two colours are enough. */
   .ui-cardicon,
-  .ui-mini {
+  .ui-mini,
+  .ui-mini [class*='ui-suit-'] {
     --suit: CanvasText;
     --waiting: CanvasText;
     --boon-edge: CanvasText;
