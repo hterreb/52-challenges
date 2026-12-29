@@ -708,6 +708,7 @@ export const de = {
   // screens/settings/Imprint.tsx
   'Legal notice (Impressum)': 'Impressum',
   'Under § 5 of the German Digital Services Act (DDG)': 'Angaben gemäß § 5 DDG',
+  'All apps by chaser studios': 'Alle Apps von chaser studios',
 
   // screens/settings/Privacy.tsx
   Privacy: 'Datenschutz',

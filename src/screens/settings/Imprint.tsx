@@ -1,4 +1,4 @@
-import { t } from '../../i18n'
+import { currentLanguage, t } from '../../i18n'
 /**
  * The Impressum, the legal notice that German law asks for (D66). It opens in place, so it also works before set-up.
  * The text comes from the build, one line for each part, because this repository is public.
@@ -15,6 +15,12 @@ export function Imprint() {
           <span key={line}>{line.includes('@') ? <a href={`mailto:${line}`}>{line}</a> : line}</span>
         ))}
       </address>
+      {/* “#en” stops the redirect to German there. */}
+      <p>
+        <a href={`https://chaser.page/${currentLanguage() === 'de' ? 'de/impressum/' : 'imprint/#en'}`} target="_blank" rel="noreferrer">
+          {t('All apps by chaser studios')}
+        </a>
+      </p>
     </details>
   )
 }

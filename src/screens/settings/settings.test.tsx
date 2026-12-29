@@ -107,6 +107,7 @@ it('shows the Impressum from the build in the Year view and in Settings, and not
     ])
     expect(address.querySelector('a')!.getAttribute('href')).toBe('mailto:hello@example.com')
   }
+  expect(screen.getAllByText('All apps by chaser studios')[0]!.getAttribute('href')).toBe('https://chaser.page/imprint/#en')
   vi.unstubAllEnvs()
 })
 
