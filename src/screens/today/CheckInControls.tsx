@@ -7,6 +7,7 @@ import { SECOND_RELEASE } from '../../config'
 import { PersonSuggestion } from '../people'
 import { useActions, type Entry } from './actions'
 import { Timer } from './Timer'
+import { t, tr } from '../../i18n'
 
 /** The way to check in that fits the card: one of the six types. */
 /** `short`: in a stack, a field takes as little height as it can. */
@@ -31,7 +32,7 @@ export function CheckInControls({ card, date, short }: { card: CardView; date: L
     if (counted && entry.value !== undefined && outcome.reason === 'invalidInput') setNotReached(true)
     else toast(outcome.message)
   }
-  const button = (entry: Entry) => <Button onClick={() => done(date, entry)}>Done for today</Button>
+  const button = (entry: Entry) => <Button onClick={() => done(date, entry)}>{t('Done for today')}</Button>
 
   // Some amounts name no number. Then there is nothing to ask.
   if (target !== undefined && checkType === 'timer') return <Timer card={card} today={date} onDone={done} />
@@ -40,8 +41,8 @@ export function CheckInControls({ card, date, short }: { card: CardView; date: L
     return (
       <div className="ui-stackv">
         <NumberStepper
-          label={checkType === 'atLeast' ? 'How many today?' : 'How much today?'}
-          unit={unit}
+          label={checkType === 'atLeast' ? t('How many today?') : t('How much today?')}
+          unit={unit && tr(unit)}
           value={value}
           step={unit === 'minutes' && target >= 10 ? 5 : 1}
           onChange={(n) => {
@@ -51,7 +52,7 @@ export function CheckInControls({ card, date, short }: { card: CardView; date: L
           }}
         />
         <p role="status" className="td-say">
-          {notReached && `Thanks for telling it like it is. The goal is ${goal}, so today isn’t filled in.`}
+          {notReached && t('Thanks for telling it like it is. The goal is {goal}, so today isn’t filled in.', { goal: tr(goal) })}
         </p>
         {button(given ? { value } : {})}
       </div>
@@ -61,7 +62,7 @@ export function CheckInControls({ card, date, short }: { card: CardView; date: L
   if (checkType === 'write') {
     return (
       <div className="ui-stackv">
-        <TextArea label="Write it here" hint={short ? undefined : 'You can leave this empty.'} rows={short ? 1 : 2} value={text} onChange={(e) => setText(e.target.value)} />
+        <TextArea label={t('Write it here')} hint={short ? undefined : t('You can leave this empty.')} rows={short ? 1 : 2} value={text} onChange={(e) => setText(e.target.value)} />
         {button({ text: text.trim() || undefined })}
       </div>
     )
@@ -70,8 +71,8 @@ export function CheckInControls({ card, date, short }: { card: CardView; date: L
   if (checkType === 'person') {
     return (
       <div className="ui-stackv">
-        {names.length > 0 && <ChipGroup legend="Your people" hideLegend options={names} value={person} onChange={setPerson} />}
-        <Field label="Who was it? (you can leave this empty)" value={person} onChange={(e) => setPerson(e.target.value)} />
+        {names.length > 0 && <ChipGroup legend={t('Your people')} hideLegend options={names} value={person} onChange={setPerson} />}
+        <Field label={t('Who was it? (you can leave this empty)')} value={person} onChange={(e) => setPerson(e.target.value)} />
         {button({ person: person.trim() || undefined })}
         {/* Under the button, so that checking in stays one tap. */}
         {SECOND_RELEASE && <PersonSuggestion challengeId={card.challenge.id} onPick={setPerson} />}

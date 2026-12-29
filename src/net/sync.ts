@@ -8,7 +8,7 @@ import { decrypt, deriveKeys, encrypt, formatCode, newCode, parseCode, TooLarge,
 type Sync = NonNullable<DeviceSettings['sync']>
 
 const path = (id: string) => `/api/sync/${id}`
-const problemOf = (status: number): SyncProblem => (status === 503 ? 'off' : 'unreachable')
+const problemOf = (status: number): SyncProblem => (status === 503 ? 'off' : status === 507 ? 'full' : 'unreachable')
 const inOrder = queue()
 
 /** Equal data gives equal text, whatever the order of records and keys. */
@@ -54,7 +54,9 @@ async function run(): Promise<SyncProblem | undefined> {
       if (version < (sync.version ?? 0)) return fail('stale')
       try {
         remote = await decrypt(keys, version, got.body!.data)
-        if (!(await applySync(remote))) return fail('unreadable')
+        const applied = await applySync(remote, sync.code)
+        if (applied === 'invalid') return fail('unreadable')
+        if (applied === 'off') return undefined
       } catch (error) {
         if (error instanceof DOMException && error.name === 'OperationError') return fail('unreadable')
         throw error
@@ -63,6 +65,8 @@ async function run(): Promise<SyncProblem | undefined> {
     }
 
     const local = await exportForSync()
+    // Erased or turned off in another window meanwhile: nothing may be written back.
+    if ((await loadDevice()).sync?.code !== sync.code) return undefined
     // Nothing to send if the server already has exactly this.
     if (!remote || canonical(local) !== canonical(remote as AppState)) {
       let data: string
@@ -122,14 +126,32 @@ export function enableSync(typed?: string): Promise<EnableResult> {
 /** The code leaves this phone’s storage. The copy on the server stays. */
 export const disableSync = () => inOrder(() => saveDevice({ sync: undefined }))
 
+async function deleteCopy(code: string): Promise<boolean> {
+  const { id, token } = await deriveKeys(code)
+  return (await api('DELETE', path(id), { token })).status === 200
+}
+
 /** Deletes the copy on the server, then turns sync off. `false`: nothing changed. */
 export function deleteFromServer(): Promise<boolean> {
   return inOrder(async () => {
     const { sync } = await loadDevice()
-    if (!sync) return false
-    const { id, token } = await deriveKeys(sync.code)
-    if ((await api('DELETE', path(id), { token })).status !== 200) return false
+    if (!sync || !(await deleteCopy(sync.code))) return false
     await saveDevice({ sync: undefined })
     return true
+  })
+}
+
+/** The copy on the server could not be deleted, so nothing was erased. */
+export class CopyLeft extends Error {}
+
+/**
+ * For “Erase everything”: the copy goes first, because the code to delete it goes with the data (D78). No sync runs until
+ * `erase` is done.
+ */
+export function eraseWithCopy<T>(erase: () => Promise<T>): Promise<T> {
+  return inOrder(async () => {
+    const { sync } = await loadDevice()
+    if (sync && !(await deleteCopy(sync.code))) throw new CopyLeft()
+    return erase()
   })
 }

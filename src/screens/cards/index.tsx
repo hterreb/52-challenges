@@ -9,6 +9,7 @@ import { Badge, Button, CardIcon, Field, Notice, Screen, Sheet, SUIT_NAMES } fro
 import { useCardFilter } from './Filter'
 import { HiddenCards } from './HiddenCards'
 import { DIFFICULTY, SUITS, amountText, refusalText, send } from './text'
+import { t, tn, tr } from '../../i18n'
 import './cards.css'
 
 function CardList({ cards, onOpen }: { cards: Challenge[]; onOpen: (id: string) => void }) {
@@ -17,12 +18,12 @@ function CardList({ cards, onOpen }: { cards: Challenge[]; onOpen: (id: string) 
       {cards.map((c) => (
         <li key={c.id}>
           <button type="button" className={`cd-row ui-suit-${c.suit}`} onClick={() => onOpen(c.id)}>
-            <CardIcon card={c} label={SUIT_NAMES[c.suit]} />
+            <CardIcon card={c} label={t(SUIT_NAMES[c.suit])} />
             <span className="cd-text">
-              <b>{c.title}</b>
+              <b>{tr(c.title)}</b>
               <small>{amountText(c.standard)}</small>
-              <small>Light: {amountText(c.light)}</small>
-              {c.safety && <span className="cd-mark">Safety check</span>}
+              <small>{t('Light: {light}', { light: amountText(c.light) })}</small>
+              {c.safety && <span className="cd-mark">{t('Safety check')}</span>}
             </span>
           </button>
         </li>
@@ -50,31 +51,31 @@ export function CardsScreen() {
 
   const words = search.trim().toLowerCase()
   const found = kept.filter(
-    (c) => filter.matches(c) && (!words || `${c.title} ${c.name} ${SUIT_NAMES[c.suit]}`.toLowerCase().includes(words)),
+    (c) => filter.matches(c) && (!words || `${tr(c.title)} ${tr(c.name)} ${t(SUIT_NAMES[c.suit])}`.toLowerCase().includes(words)),
   )
   const narrowed = words || filter.on
   const own = found.filter((c) => c.source === 'own')
   const show = (id: string) => open('card', id)
 
   return (
-    <Screen title="Cards">
-      <Field label="Search the cards" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+    <Screen title={t('Cards')}>
+      <Field label={t('Search the cards')} type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
       {filter.panel}
-      <Button onClick={() => open('own')}>Write your own</Button>
+      <Button onClick={() => open('own')}>{t('Write your own')}</Button>
       {saved > 0 && (
         <Button variant="outline" onClick={() => open('saved')}>
-          Saved for later ({saved})
+          {t('Saved for later ({saved})', { saved })}
         </Button>
       )}
       <p className={filter.on ? 'ui-quiet' : 'ui-sr'} role="status">
-        {narrowed ? `${found.length} ${found.length === 1 ? 'card' : 'cards'} found` : ''}
+        {narrowed ? tn(found.length, '{n} card found', '{n} cards found') : ''}
       </p>
       {found.length === 0 && (
-        <p>{!kept.length ? 'Every card is hidden. Bring some back below.' : filter.on ? 'No card matches. Clear the filter, or write your own.' : 'No card matches. Try another word, or write your own.'}</p>
+        <p>{!kept.length ? t('Every card is hidden. Bring some back below.') : filter.on ? t('No card matches. Clear the filter, or write your own.') : t('No card matches. Try another word, or write your own.')}</p>
       )}
       {own.length > 0 && (
         <section className="ui-stackv" aria-labelledby="cd-own">
-          <h2 id="cd-own">Your own cards</h2>
+          <h2 id="cd-own">{t('Your own cards')}</h2>
           <CardList cards={own} onOpen={show} />
         </section>
       )}
@@ -83,7 +84,7 @@ export function CardsScreen() {
         return (
           cards.length > 0 && (
             <section key={suit} className="ui-stackv" aria-labelledby={`cd-${suit}`}>
-              <h2 id={`cd-${suit}`}>{SUIT_NAMES[suit]}</h2>
+              <h2 id={`cd-${suit}`}>{t(SUIT_NAMES[suit])}</h2>
               <CardList cards={cards} onOpen={show} />
             </section>
           )
@@ -91,13 +92,13 @@ export function CardsScreen() {
       })}
       {leftOut > 0 && (
         <p className="ui-quiet">
-          {leftOut === 1 ? 'One card is' : `${leftOut} cards are`} left out because of your topics. You can change them
-          in Settings.
+          {tn(leftOut, 'One card is left out because of your topics.', '{n} cards are left out because of your topics.')}{' '}
+          {t('You can change them in Settings.')}
         </p>
       )}
       {leftOut > 0 && (
         <Button variant="quiet" onClick={() => open('settings')}>
-          Open Settings
+          {t('Open Settings')}
         </Button>
       )}
       <HiddenCards state={state} />
@@ -110,21 +111,21 @@ function TipBox({ challengeId }: { challengeId: string }) {
   if (!tip) return null
   return (
     <section className="cd-tip" aria-labelledby="cd-tip">
-      <h3 id="cd-tip">Tip</h3>
-      <p>{tip.text}</p>
+      <h3 id="cd-tip">{t('Tip')}</h3>
+      <p>{tr(tip.text)}</p>
       {tip.steps && (
         <ol>
           {tip.steps.map((step) => (
-            <li key={step}>{step}</li>
+            <li key={step}>{tr(step)}</li>
           ))}
         </ol>
       )}
       {tip.link && (
         <a href={tip.link.url} target="_blank" rel={`noopener noreferrer${tip.link.ad ? ' sponsored' : ''}`}>
-          {tip.link.label} {tip.link.ad && <Badge>Ad</Badge>}
+          {tr(tip.link.label)} {tip.link.ad && <Badge>{t('Ad')}</Badge>}
         </a>
       )}
-      {tip.link?.ad && <p className="ui-quiet">We may earn money if you sign up there. It costs you nothing extra.</p>}
+      {tip.link?.ad && <p className="ui-quiet">{t('We may earn money if you sign up there. It costs you nothing extra.')}</p>}
     </section>
   )
 }
@@ -139,7 +140,7 @@ export function CardSheet({ challengeId }: { challengeId: string }) {
   const card = state && engine.allChallenges(state).find((c) => c.id === challengeId)
   if (!state || !card) {
     return (
-      <Sheet title="Card" onClose={close}>
+      <Sheet title={t('Card')} onClose={close}>
         {state && <p>{refusalText('unknownChallenge')}</p>}
       </Sheet>
     )
@@ -160,75 +161,75 @@ export function CardSheet({ challengeId }: { challengeId: string }) {
     setProblem(failed)
     if (!failed) {
       close()
-      toast('Card deleted.')
+      toast(t('Card deleted.'))
     }
   }
 
   return (
-    <Sheet title={card.title} onClose={close}>
+    <Sheet title={tr(card.title)} onClose={close}>
       <p className={`cd-suit ui-suit-${card.suit}`}>
         <CardIcon card={card} />
-        {SUIT_NAMES[card.suit]}
-        {card.safety && <Badge>Safety check</Badge>}
-        {card.food && <Badge>Food</Badge>}
-        {level && <Badge>{DIFFICULTY[level]}</Badge>}
+        {t(SUIT_NAMES[card.suit])}
+        {card.safety && <Badge>{t('Safety check')}</Badge>}
+        {card.food && <Badge>{t('Food')}</Badge>}
+        {level && <Badge>{t(DIFFICULTY[level])}</Badge>}
       </p>
       <dl className="cd-amounts">
         <div>
-          <dt>Standard</dt>
+          <dt>{t('Standard')}</dt>
           <dd>{amountText(card.standard)}</dd>
         </div>
         <div>
-          <dt>Light</dt>
+          <dt>{t('Light')}</dt>
           <dd>{amountText(card.light)}</dd>
         </div>
       </dl>
-      {card.note && <p className="ui-quiet">{card.note}</p>}
+      {card.note && <p className="ui-quiet">{tr(card.note)}</p>}
       <TipBox challengeId={card.id} />
-      {card.safety && <p>There’s a short safety check before this one starts.</p>}
-      {!card.boonCover && <p>A boon can’t cover a day on this card.</p>}
+      {card.safety && <p>{t('There’s a short safety check before this one starts.')}</p>}
+      {!card.boonCover && <p>{t('A boon can’t cover a day on this card.')}</p>}
 
       {hidden ? (
         <>
-          <p>You’ve hidden this card, so we won’t suggest it.</p>
+          <p>{t('You’ve hidden this card, so we won’t suggest it.')}</p>
           <Button onClick={() => void send({ type: 'unhideChallenge', challengeId: card.id }).then(setProblem)}>
-            Unhide this card
+            {t('Unhide this card')}
           </Button>
         </>
       ) : reason ? (
-        <Notice title="Not right now">{refusalText(reason)}</Notice>
+        <Notice title={t('Not right now')}>{refusalText(reason)}</Notice>
       ) : (
-        <Button onClick={() => open('choose', card.id)}>Plan this card</Button>
+        <Button onClick={() => open('choose', card.id)}>{t('Plan this card')}</Button>
       )}
 
       {card.source === 'own' && (
         <Button variant="outline" onClick={() => open('own', card.id)}>
-          Edit
+          {t('Edit')}
         </Button>
       )}
       {!hidden && (
         <Button variant="quiet" onClick={() => void hide()}>
-          Hide this card
+          {t('Hide this card')}
         </Button>
       )}
       {card.source === 'own' &&
         (confirming ? (
           <Notice
-            title="Delete this card?"
+            title={t('Delete this card?')}
             actions={[
               <Button key="yes" variant="outline" onClick={() => void remove()}>
-                Yes, delete it
+                {t('Yes, delete it')}
               </Button>,
               <Button key="no" variant="outline" onClick={() => setConfirming(false)}>
-                Keep it
+                {t('Keep it')}
               </Button>,
             ]}
           >
-            Past weeks stay in your year.
+            {t('Past weeks stay in your year.')}
           </Notice>
         ) : (
           <Button variant="quiet" onClick={() => setConfirming(true)}>
-            Delete this card
+            {t('Delete this card')}
           </Button>
         ))}
       {problem && <p role="alert">{problem}</p>}

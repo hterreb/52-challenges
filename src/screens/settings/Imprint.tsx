@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 /**
  * The Impressum, the legal notice that German law asks for (D66). It opens in place, so it also works before set-up.
  * The text comes from the build, one line for each part, because this repository is public.
@@ -7,8 +8,8 @@ export function Imprint() {
   if (!text) return null
   return (
     <details className="st-imprint">
-      <summary>Legal notice (Impressum)</summary>
-      <p>Under § 5 of the German Digital Services Act (DDG)</p>
+      <summary>{t('Legal notice (Impressum)')}</summary>
+      <p>{t('Under § 5 of the German Digital Services Act (DDG)')}</p>
       <address>
         {text.split(/\s*\n\s*/).map((line) => (
           <span key={line}>{line.includes('@') ? <a href={`mailto:${line}`}>{line}</a> : line}</span>

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CardView, TodayView } from '../domain/types'
 import { engine } from '../domain/engine'
 import { loadDevice, loadState } from '../store/db'
+import { setLanguage } from '../i18n'
 import { isTodayOpen, openApp, reminderText, showReminder } from './reminder'
 
 vi.mock('../store/db', () => ({ loadState: vi.fn(), loadDevice: vi.fn() }))
@@ -14,6 +15,7 @@ const view = (mode: TodayView['mode'], cards: CardView[] = []) => ({ mode, cards
 afterEach(() => {
   vi.resetAllMocks()
   vi.unstubAllGlobals()
+  setLanguage('en')
 })
 
 describe('reminderText', () => {
@@ -100,6 +102,19 @@ describe('showReminder', () => {
     vi.mocked(loadDevice).mockRejectedValue(new Error('no database'))
     await showReminder(registration)
     expect(showNotification.mock.calls[0]![1]).toMatchObject({ body: 'Your card is waiting.' })
+  })
+
+  it('speaks the language of the app, also when nothing can be read (D79)', async () => {
+    const { showNotification, registration } = setup()
+    const body = () => (showNotification.mock.lastCall![1] as { body: string }).body
+    vi.mocked(engine.todayView).mockReturnValue(view('running', [card('Go for a walk')]))
+    vi.mocked(loadDevice).mockResolvedValueOnce({ theme: 'system', language: 'de', reminders: { asked: true, on: true, showNames: true } })
+    await showReminder(registration)
+    expect(body()).toBe('Deine Karte wartet: Spazieren gehen.')
+    vi.stubGlobal('navigator', { languages: ['de-DE'] })
+    vi.mocked(loadState).mockRejectedValue(new Error('no database'))
+    await showReminder(registration)
+    expect(body()).toBe('Deine Karte wartet.')
   })
 
   it('ends the subscription after the notification if reminders are off on this phone, and only then', async () => {

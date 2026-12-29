@@ -4,17 +4,19 @@ import { deleteFromServer, disableSync, enableSync, syncNow, type EnableResult }
 import { useDevice } from '../../store'
 import type { SyncProblem } from '../../domain/types'
 import { Button, CheckRow, Field, Sheet } from '../../ui'
+import { locale, t, type Text } from '../../i18n'
 
-const PROBLEMS: Record<SyncProblem, string> = {
+const PROBLEMS: Record<SyncProblem, Text> = {
   off: 'The server has sync switched off. Everything stays safe on this phone.',
   unreachable: 'The server can’t be reached. Your changes are saved on this phone and sent later.',
   stale: 'The server sent an older copy than before, so it was not used.',
   deleted: 'The copy on the server was deleted. Turn sync off, then on again to make a new one.',
   unreadable: 'The copy on the server could not be read, so it was not used.',
   tooLarge: 'There is too much to sync. Save a backup file instead.',
+  full: 'The server has no room for a new copy right now. Everything stays safe on this phone.',
 }
 
-const ENABLE: Record<NonNullable<EnableResult>, string> = {
+const ENABLE: Record<NonNullable<EnableResult>, Text> = {
   ...PROBLEMS,
   badCode: 'That code has a mistake in it. Please check each group.',
   notFound: 'Nothing is stored under that code. Check it on your other phone.',
@@ -36,7 +38,7 @@ export function SyncSheet() {
     try {
       setMessage((await job()) || undefined)
     } catch {
-      setMessage('That did not work. Please try again.')
+      setMessage(t('That did not work. Please try again.'))
     }
     setBusy(false)
   }
@@ -44,36 +46,36 @@ export function SyncSheet() {
     attempt(async () => {
       const problem = await enableSync(code)
       // Some problems leave sync on, and then the sheet shows them itself.
-      if (!problem) toast('Sync is on.')
-      else return ENABLE[problem]
+      if (!problem) toast(t('Sync is on.'))
+      else return t(ENABLE[problem])
     })
 
   const privacy = (
     <Button variant="quiet" onClick={() => open('privacy')}>
-      Read the privacy text
+      {t('Read the privacy text')}
     </Button>
   )
   const error = message && <p role="alert">{message}</p>
 
   return (
-    <Sheet title="Private sync" onClose={close}>
+    <Sheet title={t('Private sync')} onClose={close}>
       {!sync ? (
         <div className="ui-stackv">
-          <p>Keep your phones in step. Everything is locked on this phone before it is sent, so nobody running the service can read it.</p>
-          <p className="ui-quiet">You get a long code instead of an account. If you lose it, nobody can get it back.</p>
+          <p>{t('Keep your phones in step. Everything is locked on this phone before it is sent, so nobody running the service can read it.')}</p>
+          <p className="ui-quiet">{t('You get a long code instead of an account. If you lose it, nobody can get it back.')}</p>
           <CheckRow
-            label="I agree to a locked copy of my data on the server"
-            hint="It includes my challenges, journal and friends’ names, and can reveal my religious faith and my health."
+            label={t('I agree to a locked copy of my data on the server')}
+            hint={t('It includes my challenges, journal and friends’ names, and can reveal my religious faith and my health.')}
             checked={agreed}
             onChange={(e) => setAgreed(e.target.checked)}
           />
           {privacy}
           <Button disabled={!agreed || busy} onClick={() => void turnOn()}>
-            Turn on sync
+            {t('Turn on sync')}
           </Button>
           <Field
-            label="Code from your other phone"
-            hint="Only if sync is already on there."
+            label={t('Code from your other phone')}
+            hint={t('Only if sync is already on there.')}
             value={typed}
             autoCapitalize="characters"
             autoComplete="off"
@@ -81,61 +83,61 @@ export function SyncSheet() {
             onChange={(e) => setTyped(e.target.value)}
           />
           <Button variant="outline" disabled={!agreed || busy || !typed.trim()} onClick={() => void turnOn(typed)}>
-            Use this code
+            {t('Use this code')}
           </Button>
           {error}
         </div>
       ) : (
         <div className="ui-stackv">
           <p>
-            Sync is on.{' '}
+            {t('Sync is on.')}{' '}
             {sync.lastSyncAt
-              ? `Last synced ${new Date(sync.lastSyncAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.`
-              : 'Nothing has been sent yet.'}
+              ? t('Last synced {date}.', { date: new Date(sync.lastSyncAt).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) })
+              : t('Nothing has been sent yet.')}
           </p>
-          {sync.problem ? <p className="cn-error">{PROBLEMS[sync.problem]}</p> : sync.pending && <p>Saved on this phone, waiting to be sent.</p>}
+          {sync.problem ? <p className="cn-error">{t(PROBLEMS[sync.problem])}</p> : sync.pending && <p>{t('Saved on this phone, waiting to be sent.')}</p>}
           {show ? (
             <>
-              <p className="cn-code" aria-label="Your code">
+              <p className="cn-code" aria-label={t('Your code')}>
                 {sync.code.split('-').map((group, i) => (
                   <span key={i}>{group}</span>
                 ))}
               </p>
-              <p className="ui-quiet">Type it on your other phone. Anyone with this code can read your data, so keep it to yourself.</p>
+              <p className="ui-quiet">{t('Type it on your other phone. Anyone with this code can read your data, so keep it to yourself.')}</p>
               <Button
                 variant="outline"
-                onClick={() => void attempt(() => navigator.clipboard.writeText(sync.code).then(() => toast('Code copied.')))}
+                onClick={() => void attempt(() => navigator.clipboard.writeText(sync.code).then(() => toast(t('Code copied.'))))}
               >
-                Copy code
+                {t('Copy code')}
               </Button>
             </>
           ) : (
             <Button variant="outline" onClick={() => setShow(true)}>
-              Show my code
+              {t('Show my code')}
             </Button>
           )}
           <Button disabled={busy || sync.problem === 'deleted'} onClick={() => void attempt(async () => void (await syncNow()))}>
-            Sync now
+            {t('Sync now')}
           </Button>
           {confirm ? (
             <>
-              <p>This deletes the copy on the server and turns sync off. What is on your phones stays.</p>
+              <p>{t('This deletes the copy on the server and turns sync off. What is on your phones stays.')}</p>
               <Button
                 variant="outline"
                 disabled={busy}
                 onClick={() =>
                   void attempt(async () => {
-                    if (!(await deleteFromServer())) return 'The server can’t be reached, so nothing was deleted. Please try again.'
+                    if (!(await deleteFromServer())) return t('The server can’t be reached, so nothing was deleted. Please try again.')
                     setConfirm(false)
                     setAgreed(false)
-                    toast('Deleted from the server.')
+                    toast(t('Deleted from the server.'))
                   })
                 }
               >
-                Yes, delete it
+                {t('Yes, delete it')}
               </Button>
               <Button variant="quiet" onClick={() => setConfirm(false)}>
-                Keep it
+                {t('Keep it')}
               </Button>
             </>
           ) : (
@@ -150,14 +152,13 @@ export function SyncSheet() {
                   })
                 }
               >
-                Turn off sync
+                {t('Turn off sync')}
               </Button>
               <p className="ui-quiet">
-                Turning it off removes the code from this phone. The copy on the server stays until it has not been used for 12 months. To
-                remove it now, delete it first.
+                {t('Turning it off removes the code from this phone. The copy on the server stays until it has not been used for 12 months. To remove it now, delete it first.')}
               </p>
               <Button variant="quiet" onClick={() => setConfirm(true)}>
-                Delete from the server
+                {t('Delete from the server')}
               </Button>
             </>
           )}

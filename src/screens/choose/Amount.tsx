@@ -9,6 +9,7 @@ import { amountText, DETAIL_LABELS, LIMIT_HINT } from '../cards/text'
 import { CuePicker, draftOf, toCue, type CueDraft } from './CuePicker'
 import { longDate, Refused, refusalSentence } from './text'
 import type { Plan } from './usePlan'
+import { cueText, t, tr } from '../../i18n'
 
 const NUMBERS = ['atLeast', 'atMost', 'timer']
 
@@ -49,7 +50,7 @@ export function AmountStep({ plan, week, challenge, initialCue, onBack, onDone, 
   const note =
     blocked &&
     (plan.state.settings.hiddenChallenges.includes(challenge.id)
-      ? 'You’ve hidden this one. Bring it back in Settings to take it.'
+      ? t('You’ve hidden this one. Bring it back in Settings to take it.')
       : refusalSentence(blocked))
   // “Go without” is checked in at the end of the day, so there is nothing to do it after.
   const cued = !challenge.evening || challenge.morning
@@ -81,35 +82,35 @@ export function AmountStep({ plan, week, challenge, initialCue, onBack, onDone, 
 
   return (
     <>
-      <p className="ui-quiet">{`Week ${plan.weekNo(week)}, from ${longDate(week)}`}</p>
-      <ChoiceGroup legend="How much?" hideLegend>
-        <ChoiceRow name={radios} label="Standard" hint={amountText(standard)} checked={level === 'standard'} onChange={() => setLevel('standard')} />
-        <ChoiceRow name={radios} label="Light" hint={amountText(light)} checked={level === 'light'} onChange={() => setLevel('light')} />
+      <p className="ui-quiet">{t('Week {week}, from {date}', { week: plan.weekNo(week), date: longDate(week) })}</p>
+      <ChoiceGroup legend={t('How much?')} hideLegend>
+        <ChoiceRow name={radios} label={t('Standard')} hint={amountText(standard)} checked={level === 'standard'} onChange={() => setLevel('standard')} />
+        <ChoiceRow name={radios} label={t('Light')} hint={amountText(light)} checked={level === 'light'} onChange={() => setLevel('light')} />
         <ChoiceRow
           name={radios}
-          label={counted ? 'Your own number' : 'Your own amount'}
-          hint="Same days as the card"
+          label={counted ? t('Your own number') : t('Your own amount')}
+          hint={t('Same days as the card')}
           checked={level === 'own'}
           onChange={() => setLevel('own')}
         />
       </ChoiceGroup>
       {level === 'own' &&
         (counted ? (
-          <NumberStepper label="Your number" unit={unit ?? 'a day'} value={number} onChange={setNumber} min={checkType === 'atMost' ? 0 : 1} />
+          <NumberStepper label={t('Your number')} unit={tr(unit ?? 'a day')} value={number} onChange={setNumber} min={checkType === 'atMost' ? 0 : 1} />
         ) : (
-          <Field label="Your amount" value={words} maxLength={60} onChange={(e) => setWords(e.target.value)} />
+          <Field label={t('Your amount')} value={words} maxLength={60} onChange={(e) => setWords(e.target.value)} />
         ))}
       {cued && (
         <>
-          {set?.cue && !cue && <p className="ui-quiet">{`Your cue: ${set.cue.text}.`}</p>}
+          {set?.cue && !cue && <p className="ui-quiet">{t('Your cue: {text}.', { text: cueText(set.cue.text) })}</p>}
           <CuePicker value={cue ?? draftOf(set?.cue)} onChange={setCue} />
         </>
       )}
       {amount.asks && (
         <Field
-          label={amount.asks === 'time' ? 'What time is your bedtime?' : DETAIL_LABELS[amount.asks]}
+          label={amount.asks === 'time' ? t('What time is your bedtime?') : t(DETAIL_LABELS[amount.asks])}
           type={amount.asks === 'time' ? 'time' : 'text'}
-          hint={`${amount.asks === 'limit' ? `${LIMIT_HINT} ` : ''}You can add this later. Only you see it, and it stays on your phone.`}
+          hint={`${amount.asks === 'limit' ? `${t(LIMIT_HINT)} ` : ''}${t('You can add this later. Only you see it, and it stays on your phone.')}`}
           value={detail}
           maxLength={100}
           onChange={(e) => setDetail(e.target.value)}
@@ -117,16 +118,16 @@ export function AmountStep({ plan, week, challenge, initialCue, onBack, onDone, 
       )}
       <div className="ui-grow" />
       {challenge.safety && !onSwap && (
-        <p className="ui-quiet">{`There’s a short safety check before ${week === plan.thisMonday ? 'your first check-in' : 'its Monday'}.`}</p>
+        <p className="ui-quiet">{week === plan.thisMonday ? t('There’s a short safety check before your first check-in.') : t('There’s a short safety check before its Monday.')}</p>
       )}
       {note && <p>{note}</p>}
-      {missing && <p className="ui-quiet">Type your amount first.</p>}
+      {missing && <p className="ui-quiet">{t('Type your amount first.')}</p>}
       {problem && <Refused reason={problem} country={plan.state.settings.country} />}
       <Button disabled={busy || missing || note !== undefined} onClick={save}>
-        {onSwap ? 'Swap for 1 boon' : `Put it in week ${plan.weekNo(week)}`}
+        {onSwap ? t('Swap for 1 boon') : t('Put it in week {week}', { week: plan.weekNo(week) })}
       </Button>
       <Button variant="quiet" onClick={onBack}>
-        Back
+        {t('Back')}
       </Button>
     </>
   )

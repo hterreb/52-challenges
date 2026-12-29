@@ -3,6 +3,7 @@ import type { CardView, LocalDate } from '../../domain/types'
 import { Button } from '../../ui'
 import type { Entry } from './actions'
 import { loadTimer, saveTimer, type TimerState } from './local'
+import { t } from '../../i18n'
 
 /** Keeps the screen on while `on`, where the browser can. */
 function useWakeLock(on: boolean) {
@@ -77,7 +78,7 @@ export function Timer({ card, today, onDone }: Props) {
   const reached = ms >= minutes * 60_000
   const finishButton = (
     <Button variant={reached ? 'solid' : 'outline'} onClick={finish}>
-      Finish
+      {t('Finish')}
     </Button>
   )
 
@@ -85,22 +86,22 @@ export function Timer({ card, today, onDone }: Props) {
     <div className="ui-stackv">
       {timer && (
         <div className="td-timer">
-          <div className="td-time" role="timer" aria-label="Time so far">
+          <div className="td-time" role="timer" aria-label={t('Time so far')}>
             {clock(ms)}
           </div>
           <p role="status" className="ui-quiet">
-            {reached ? `That’s your ${minutes} minutes.` : running ? `Aiming for ${minutes} minutes.` : 'Paused.'}
+            {reached ? t('That’s your {minutes} minutes.', { minutes }) : running ? t('Aiming for {minutes} minutes.', { minutes }) : t('Paused.')}
           </p>
         </div>
       )}
       {/* One tap counts without the timer too (D35). */}
-      {!timer && <Button onClick={() => onDone(today, {})}>Done for today</Button>}
-      {!timer && <Button variant="outline" onClick={start}>{`Start ${minutes}-minute timer`}</Button>}
-      {timer && !reached && <Button onClick={running ? pause : start}>{running ? 'Pause' : 'Carry on'}</Button>}
+      {!timer && <Button onClick={() => onDone(today, {})}>{t('Done for today')}</Button>}
+      {!timer && <Button variant="outline" onClick={start}>{t('Start {minutes}-minute timer', { minutes })}</Button>}
+      {timer && !reached && <Button onClick={running ? pause : start}>{running ? t('Pause') : t('Carry on')}</Button>}
       {timer && finishButton}
       {timer && (
         <Button variant="quiet" onClick={() => onDone(timer.date, {})}>
-          Done already
+          {t('Done already')}
         </Button>
       )}
     </div>

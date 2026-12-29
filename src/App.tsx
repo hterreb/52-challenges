@@ -16,6 +16,7 @@ import { YearScreen } from './screens/year'
 import { SavedSheet } from './screens/year/Saved'
 import { useDevice, useStorageProblem, useToday } from './store'
 import { BottomBar, Button, Notice, sheetHoldsText } from './ui'
+import { languageFor, setLanguage, t } from './i18n'
 
 /** One notice at a time above the choice of a card: the question after a pause, the review, the question for a planned card, a kept habit. */
 function NewsAbove({ today }: { today: TodayView }) {
@@ -96,10 +97,10 @@ function UpdateNotice() {
   if (!update.ready) return null
   return (
     <Notice
-      title="A new version is ready"
+      title={t('A new version is ready')}
       actions={[
         <Button key="now" variant="outline" onClick={update.apply}>
-          Update now
+          {t('Update now')}
         </Button>,
       ]}
     />
@@ -108,12 +109,19 @@ function UpdateNotice() {
 
 function Main() {
   const { tab, setTab, sheets, goTo } = useNav()
+  const device = useDevice()
+  const theme = device?.theme
+  const language = languageFor(device?.language)
+  // Before anything below is drawn.
+  setLanguage(language)
   const today = useToday()
   const problem = useStorageProblem()
-  const theme = useDevice()?.theme
 
   // Typed text is worth more than the way to Today.
   useEffect(() => onReminderTap(() => sheetHoldsText() || goTo('today')), [goTo])
+  useEffect(() => {
+    document.documentElement.lang = language
+  }, [language])
   useEffect(() => {
     if (!theme || theme === 'system') delete document.documentElement.dataset.theme
     else document.documentElement.dataset.theme = theme

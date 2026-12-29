@@ -2,11 +2,13 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
-import { THEME_COLOR, THEME_COLOR_DARK } from '../../config'
+import { PRIVATE_SYNC, THEME_COLOR, THEME_COLOR_DARK } from '../../config'
 import { db } from '../../store/db'
 import { createBackup, dispatch, eraseEverything, loadDevice, loadState, now, saveDevice } from '../../store'
 import { StorageProblemScreen, SupportSheet } from '.'
 import { NavProvider } from '../../nav'
+import { newCode } from '../../net/crypto'
+import { SyncPrivacy } from './Privacy'
 
 const user = userEvent.setup()
 const click = async (name: string | RegExp) => user.click(await screen.findByRole('button', { name }))
@@ -37,6 +39,31 @@ it('saves topics, evening time, country and theme', async () => {
   await waitFor(async () => expect((await loadDevice()).theme).toBe('dark'))
 })
 
+it('changes the language at once, and keeps it (D79)', async () => {
+  await openSettings()
+  await user.click(screen.getByRole('radio', { name: 'Deutsch' }))
+  await screen.findByRole('heading', { name: 'Themen' })
+  expect(document.documentElement.lang).toBe('de')
+  expect((await loadDevice()).language).toBe('de')
+  // The name of a language is the same in both, so that everyone finds the way back.
+  await user.click(screen.getByRole('radio', { name: 'English' }))
+  await screen.findByRole('heading', { name: 'Topics' })
+  expect(document.documentElement.lang).toBe('en')
+})
+
+it('describes private sync in the privacy text only where sync is offered (D78)', async () => {
+  const { unmount } = render(<SyncPrivacy />)
+  screen.getByRole('heading', { name: 'Private sync, only if you agree' })
+  screen.getByText(/no phone has used for 12 months/)
+  unmount()
+  await openSettings()
+  expect(PRIVATE_SYNC).toBe(false)
+  expect(screen.queryByRole('button', { name: /Private sync/ })).toBeNull()
+  await click('Privacy')
+  await screen.findByRole('heading', { name: 'Usage counts, only if you agree' })
+  expect(screen.queryByRole('heading', { name: /Private sync/ })).toBeNull()
+})
+
 it('shows the Impressum from the build in the Year view and in Settings, and nothing without one (D66)', async () => {
   vi.stubEnv('VITE_IMPRINT', '')
   const { unmount } = render(<App />)
@@ -64,6 +91,18 @@ it('erases only after asking twice', async () => {
   expect((await loadState()).settings.adult).toBe(true)
   await click('Erase for good')
   await waitFor(async () => expect((await loadState()).settings.adult).toBe(false))
+})
+
+it('with sync on, says that the copy on the server goes too, and keeps everything if it cannot be deleted (D78)', async () => {
+  vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('offline')))
+  await saveDevice({ sync: { consentAt: 1, code: newCode(), version: 1 } })
+  await openSettings()
+  await click('Erase everything')
+  await screen.findByText(/The locked copy on the server goes too/)
+  await click('Continue')
+  await click('Erase for good')
+  await screen.findByText(/nothing was erased.*turn off private sync first/)
+  expect((await loadState()).settings.adult).toBe(true)
 })
 
 it('erases without a connection, and says that the server entry disappears by itself', async () => {

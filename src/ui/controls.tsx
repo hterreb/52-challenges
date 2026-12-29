@@ -1,4 +1,5 @@
 import { useId, useState, type ComponentProps, type ReactNode } from 'react'
+import { t } from '../i18n'
 
 export function Button({ variant = 'solid', className = '', ...props }: ComponentProps<'button'> & { variant?: 'solid' | 'outline' | 'quiet' }) {
   return <button type="button" className={`ui-button ui-button--${variant} ${className}`} {...props} />
@@ -69,7 +70,7 @@ export function ToggleRow({ label, included, onChange }: { label: string; includ
       <input type="checkbox" checked={included} onChange={(e) => onChange(e.target.checked)} aria-labelledby={`${id}l`} aria-describedby={`${id}s`} />
       <span id={`${id}l`}>{label}</span>
       <span id={`${id}s`} className="ui-toggle-state">
-        {included ? 'Included' : 'Left out'}
+        {included ? t('Included') : t('Left out')}
       </span>
     </label>
   )
@@ -135,7 +136,7 @@ export function NumberStepper({ label, value, onChange, min = 0, max = Number.MA
       <span id={id} className="ui-legend">
         {unit ? `${label} (${unit})` : label}
       </span>
-      <button type="button" aria-label={`Less, ${label}`} disabled={value <= min} onClick={() => set(value - step)}>
+      <button type="button" aria-label={t('Less, {label}', { label })} disabled={value <= min} onClick={() => set(value - step)}>
         −
       </button>
       <input
@@ -152,7 +153,7 @@ export function NumberStepper({ label, value, onChange, min = 0, max = Number.MA
         }}
         onBlur={() => setDraft(undefined)}
       />
-      <button type="button" aria-label={`More, ${label}`} disabled={value >= max} onClick={() => set(value + step)}>
+      <button type="button" aria-label={t('More, {label}', { label })} disabled={value >= max} onClick={() => set(value + step)}>
         +
       </button>
     </div>

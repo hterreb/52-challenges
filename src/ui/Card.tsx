@@ -2,6 +2,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { amountText, goalLine } from '../domain/engine/views'
 import type { CardView, LocalDate, Pip } from '../domain/types'
 import { BARS, BoonSeal, MOON, SealShape, SuitIcon, SuitShape } from './marks'
+import { cueText, dateText, t, tr } from '../i18n'
 
 /* Where the seven days sit, as [column, half row], Monday to Sunday from the top left. */
 const SPOTS: [number, number][] = [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2], [0, 4], [2, 4]]
@@ -42,12 +43,7 @@ function Corner({ card }: { card: CardView }) {
 }
 
 /** 'Sat 9 Jan', from a local calendar day. */
-function shortDate(date: LocalDate): string {
-  const [y, m, d] = date.split('-').map(Number)
-  const parts = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).formatToParts(new Date(y!, m! - 1, d))
-  const get = (type: string) => parts.find((p) => p.type === type)?.value
-  return `${get('weekday')} ${get('day')} ${get('month')}`
-}
+const shortDate = (date: LocalDate) => dateText(date, { weekday: 'short', day: 'numeric', month: 'short' })
 
 /** '30 minutes, 4 workouts, 3 rest days'. A narrow line breaks after a comma, not inside “4 workouts”. */
 const amountLine = ({ amount, needed, challenge }: CardView) =>
@@ -66,16 +62,16 @@ interface CardProps {
   paused?: { backOn?: LocalDate }
 }
 
-export function Card({ card, compact, sub = card.challenge.evening ? undefined : card.cue?.text, paused }: CardProps) {
+export function Card({ card, compact, sub = card.challenge.evening ? undefined : card.cue && cueText(card.cue.text), paused }: CardProps) {
   const stamp = useStamp(card.runId, card.pips)
-  const veil = paused && (paused.backOn ? `Back on ${shortDate(paused.backOn)}` : 'Paused')
+  const veil = paused && (paused.backOn ? t('Back on {backOn}', { backOn: shortDate(paused.backOn) }) : t('Paused'))
   const classes = ['ui-card', `ui-suit-${card.challenge.suit}`, compact && 'ui-card--compact', card.corner === 'K' && 'ui-card--kept', veil && 'ui-card--paused']
   return (
     <div className={classes.filter(Boolean).join(' ')} role="img" aria-label={veil ? `${card.label} ${veil}.` : card.label}>
       <div className="ui-card-head">
         <Corner card={card} />
         <div className="ui-card-name">
-          <div className="ui-card-title">{card.challenge.title}</div>
+          <div className="ui-card-title">{tr(card.challenge.title)}</div>
           {sub && <div className="ui-card-sub">{sub}</div>}
           <div className="ui-card-goal">{amountLine(card)}</div>
         </div>
@@ -87,7 +83,7 @@ export function Card({ card, compact, sub = card.challenge.evening ? undefined :
             return (
               <div key={i} className="ui-spot" style={{ gridColumn: col + 1, gridRow: `${row + 1} / span 2` }}>
                 <PipShape key={pip} card={card} pip={pip} stamp={stamp === i} />
-                {pip === 'today' && !veil && <span className="ui-today">Today</span>}
+                {pip === 'today' && !veil && <span className="ui-today">{t('Today')}</span>}
               </div>
             )
           })}
@@ -122,12 +118,12 @@ export function CardStrip({ card, onCheck, onSelect }: { card: CardView; onCheck
   const stamp = useStamp(card.runId, card.pips)
   const off = card.doneToday ? !card.canUndo : !card.canCheckIn
   // The amount alone, so that it fits. The title says “None” already.
-  const note = card.opensAt ? `From ${card.opensAt}` : card.amount.text !== 'None' && card.amount.text
+  const note = card.opensAt ? t('From {opensAt}', { opensAt: card.opensAt }) : card.amount.text !== 'None' && tr(card.amount.text)
   const info = (
     <>
       <Corner card={card} />
       <span className="ui-strip-name">
-        <span className="ui-card-title">{card.challenge.title}</span>
+        <span className="ui-card-title">{tr(card.challenge.title)}</span>
         <span className="ui-strip-pips">
           {card.pips.map((pip, i) => (
             <PipShape key={`${i}${pip}`} card={card} pip={pip} stamp={stamp === i} />
@@ -142,7 +138,7 @@ export function CardStrip({ card, onCheck, onSelect }: { card: CardView; onCheck
       {onSelect ? (
         <button type="button" className="ui-strip-info" onClick={onSelect}>
           {/* One sentence to hear, as on the card. */}
-          <span className="ui-sr">{`${card.label} Show this card.`}</span>
+          <span className="ui-sr">{t('{label} Show this card.', { label: card.label })}</span>
           <span className="ui-strip-look" aria-hidden="true">
             {info}
           </span>
@@ -153,7 +149,7 @@ export function CardStrip({ card, onCheck, onSelect }: { card: CardView; onCheck
         </div>
       )}
       {onCheck && (
-        <button type="button" className="ui-check" aria-pressed={card.doneToday} aria-label={`Done for today: ${card.challenge.title}`} disabled={off} onClick={onCheck}>
+        <button type="button" className="ui-check" aria-pressed={card.doneToday} aria-label={t('Done for today: {title}', { title: tr(card.challenge.title) })} disabled={off} onClick={onCheck}>
           <svg viewBox="0 0 42 42" aria-hidden="true">
             <circle cx="21" cy="21" r="19" />
             {card.doneToday && <path d="M12 21l6.5 6.5L30.5 15" />}

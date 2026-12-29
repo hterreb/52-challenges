@@ -6,6 +6,7 @@ import { SUITS } from '../cards/text'
 import { Rows } from '../choose/rows'
 import { longDate, shortDate } from '../choose/text'
 import { usePlan } from '../choose/usePlan'
+import { t, tr } from '../../i18n'
 
 /** The plan is ready at once. This is only for the moment, so it is short, and nobody who asked for less motion gets it (D74). */
 const GENERATING_MS = 1500
@@ -31,7 +32,7 @@ export function PlanSheet({ fresh = false }: { fresh?: boolean }) {
 
   if (generating) {
     return (
-      <Sheet title="Plan your year" onClose={close}>
+      <Sheet title={t('Plan your year')} onClose={close}>
         <div className="su-generating">
           <div className="su-deck" aria-hidden="true">
             {SUITS.map((suit) => (
@@ -40,30 +41,30 @@ export function PlanSheet({ fresh = false }: { fresh?: boolean }) {
               </span>
             ))}
           </div>
-          <p role="status">{`Generating your ${cards.length || 52} challenges …`}</p>
+          <p role="status">{t('Generating your {n} challenges …', { n: cards.length || 52 })}</p>
         </div>
       </Sheet>
     )
   }
 
   return (
-    <Sheet title="Plan your year" onClose={close}>
-      <p>{`Every week to the end of ${plan?.year.year ?? 'the year'} has a card. Keep them, or tap any week to change it.`}</p>
+    <Sheet title={t('Plan your year')} onClose={close}>
+      <p>{t('Every week to the end of {year} has a card. Keep them, or tap any week to change it.', { year: plan?.year.year ?? t('the year') })}</p>
       <Rows
         rows={cards.map(({ week, challenge }, i) => ({
           id: week,
           card: challenge,
-          title: challenge.title,
-          sub: `Week ${plan!.weekNo(week)} · ${i === 0 ? longDate(week) : shortDate(week)}`,
+          title: tr(challenge.title),
+          sub: t('Week {week} · {date}', { week: plan!.weekNo(week), date: i === 0 ? longDate(week) : shortDate(week) }),
           onClick: () => open('week', week),
         }))}
       />
       <div className="ui-grow" />
       <div className="ch-foot">
-        <p className="ui-quiet">You can change everything later.</p>
-        <Button onClick={close}>Use this plan</Button>
+        <p className="ui-quiet">{t('You can change everything later.')}</p>
+        <Button onClick={close}>{t('Use this plan')}</Button>
         <Button variant="quiet" onClick={() => open('own')}>
-          Write your own card
+          {t('Write your own card')}
         </Button>
       </div>
     </Sheet>

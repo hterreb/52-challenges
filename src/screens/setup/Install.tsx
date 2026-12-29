@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { APP_NAME } from '../../config'
 import { Button, Screen } from '../../ui'
 import { Imprint } from '../settings/Imprint'
+import { t } from '../../i18n'
 
 const picture = (children: ReactNode) => (
   <svg className="su-picture" viewBox="0 0 32 32" aria-hidden="true">
@@ -36,38 +37,37 @@ function Step({ picture, title, children }: { picture: ReactNode; title: string;
 
 const addSteps = (
   <>
-    <Step picture={share} title="Tap Share">
-      in Safari’s bar
+    <Step picture={share} title={t('Tap Share')}>
+      {t('in Safari’s bar')}
     </Step>
-    <Step picture={add} title="Choose Add to Home Screen">
-      then tap Add
+    <Step picture={add} title={t('Choose Add to Home Screen')}>
+      {t('then tap Add')}
     </Step>
   </>
 )
 
 export function InstallScreen({ safari, onSkip }: { safari: boolean; onSkip: () => void }) {
   return (
-    <Screen title="Add it to your phone?">
+    <Screen title={t('Add it to your phone?')}>
       <p>
-        {APP_NAME} works fully here in {safari ? 'Safari' : 'this browser'}. Added to the Home Screen it can also remind
-        you.
+        {t('{app} works fully here in {browser}. Added to the Home Screen it can also remind you.', { app: APP_NAME, browser: safari ? 'Safari' : t('this browser') })}
       </p>
-      <p>The installed app starts empty, because the two don’t share data. You can still move later with a backup file.</p>
+      <p>{t('The installed app starts empty, because the two don’t share data. You can still move later with a backup file.')}</p>
       {!safari && (
         <>
-          <p>To install it, open this page in Safari. Copy this address, open Safari and paste it in the bar.</p>
+          <p>{t('To install it, open this page in Safari. Copy this address, open Safari and paste it in the bar.')}</p>
           <p className="su-address">{location.origin}</p>
-          <p>Then, in Safari:</p>
+          <p>{t('Then, in Safari:')}</p>
         </>
       )}
       <ol className="su-steps">
         {addSteps}
-        <Step picture={open} title="Open it from your Home Screen">
-          and start there
+        <Step picture={open} title={t('Open it from your Home Screen')}>
+          {t('and start there')}
         </Step>
       </ol>
       <div className="ui-grow" />
-      <Button variant="outline" onClick={onSkip}>{safari ? 'Carry on in Safari' : 'Carry on here'}</Button>
+      <Button variant="outline" onClick={onSkip}>{safari ? t('Carry on in Safari') : t('Carry on here')}</Button>
       <Imprint />
     </Screen>
   )
@@ -77,26 +77,25 @@ export function InstallScreen({ safari, onSkip }: { safari: boolean; onSkip: () 
 export function MoveToApp({ safari }: { safari: boolean }) {
   return (
     <section className="ui-stackv" aria-labelledby="su-move">
-      <h3 id="su-move">Move to your Home Screen</h3>
+      <h3 id="su-move">{t('Move to your Home Screen')}</h3>
       <p>
-        The installed app starts empty, because it doesn’t share data with {safari ? 'Safari' : 'this browser'}. A
-        backup file takes yours along:
+        {t('The installed app starts empty, because it doesn’t share data with {browser}. A backup file takes yours along:', { browser: safari ? 'Safari' : t('this browser') })}
       </p>
       <ol className="su-steps">
-        <Step picture={file} title="Save a backup">
-          with the button above, and keep the file on this phone
+        <Step picture={file} title={t('Save a backup')}>
+          {t('with the button above, and keep the file on this phone')}
         </Step>
         {!safari && (
-          <Step picture={share} title="Open this page in Safari">
-            at <span className="su-address">{location.origin}</span>
+          <Step picture={share} title={t('Open this page in Safari')}>
+            {t('at')} <span className="su-address">{location.origin}</span>
           </Step>
         )}
         {addSteps}
-        <Step picture={open} title="Open it from your Home Screen">
-          tap Load a backup under “Used the app before?”
+        <Step picture={open} title={t('Open it from your Home Screen')}>
+          {t('tap Load a backup under “Used the app before?”')}
         </Step>
       </ol>
-      <p>From then on, use the installed app. What you do here doesn’t reach it.</p>
+      <p>{t('From then on, use the installed app. What you do here doesn’t reach it.')}</p>
     </section>
   )
 }

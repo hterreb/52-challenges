@@ -1,8 +1,9 @@
 import type { Challenge, Refusal, SafetyKind } from '../types'
+import { fold, german } from './screenGerman'
 
 /*
  * Best effort on free text (D8). When in doubt, show the check.
- * The text is lower case with straight apostrophes, and the fields are joined by ' | '.
+ * The text is lower case with straight apostrophes, and the fields are joined by ' | '. The German words are in screenGerman.ts.
  */
 
 /** Weight, calories and body measurements are never a goal. */
@@ -115,27 +116,27 @@ export function screenOwn(
   challenge: Pick<Challenge, 'name' | 'title' | 'standard' | 'light'>,
 ): { safety?: SafetyKind; refusal?: Refusal } {
   const { name, title, standard, light } = challenge
-  const clean = (part = '') => part.trim().toLowerCase().replace(/’/g, "'").replace(/\s+/g, ' ')
+  const clean = (part = '') => fold(part.trim().toLowerCase()).replace(/’/g, "'").replace(/\s+/g, ' ')
   const text = [name, title, standard.text, standard.unit, light.text, light.unit].map(clean).join(' | ')
 
-  const food = fastNot.reduce((t, p) => t.replace(p, ' '), text)
-  const tooLong = ratio(text) || any(longFast, food) || [name, title].some((part) => oneMealName.test(clean(part)))
-  const fast = tooLong || any(fasting, food)
+  const food = [...fastNot, ...german.fastNot].reduce((t, p) => t.replace(p, ' '), text)
+  const tooLong = ratio(text) || any([...longFast, ...german.longFast], food) || [name, title].some((part) => any([oneMealName, german.oneMealName], clean(part)))
+  const fast = tooLong || any([...fasting, ...german.fasting], food)
 
   // One check per challenge: the most dangerous one first.
-  const safety: SafetyKind | undefined = any(alcohol, text)
+  const safety: SafetyKind | undefined = any([...alcohol, ...german.alcohol], text)
     ? 'alcohol'
     : fast
       ? 'fasting'
-      : any(smoking, text.replace(smokingNot, ' '))
+      : any([...smoking, ...german.smoking], text.replace(smokingNot, ' '))
         ? 'smoking'
-        : any(workout, text)
+        : any([...workout, ...german.workout], text)
           ? 'workout'
           : undefined
 
-  const refusal: Refusal | undefined = any(notAllowed, text)
+  const refusal: Refusal | undefined = any(notAllowed, text) || any(german.notAllowed, text.replace(german.weightNot, ' '))
     ? 'notAllowed'
-    : tooLong || (fast && over12Hours(food))
+    : tooLong || (fast && (over12Hours(food) || german.over12Hours(food)))
       ? 'fastTooLong'
       : undefined
 

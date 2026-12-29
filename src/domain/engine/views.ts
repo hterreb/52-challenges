@@ -9,6 +9,7 @@ import {
   corner, coverLimit, inStack, isGood, live, stage, type Model, type Progress,
 } from './model'
 import { openPlan, runIdOf } from './plan'
+import { t, tn, tr, type Text } from '../../i18n'
 
 /**
  * A boon covers an active day only (D3, D50). While a day off is left, that can fill the day instead. A boon is never
@@ -63,9 +64,9 @@ function pastDays(m: Model, rows: RunWeek[]): CardView['pastDays'] {
 /** The goal under a card’s title (D50). */
 export function goalLine(needed: number, workout: boolean) {
   const free = WEEK_DAYS - needed
-  if (!free) return 'Every day'
-  if (workout) return `${needed} ${needed === 1 ? 'workout' : 'workouts'}, ${free} ${free === 1 ? 'rest day' : 'rest days'}`
-  return `${needed} active ${needed === 1 ? 'day' : 'days'}, ${free} ${free === 1 ? 'day' : 'days'} off`
+  if (!free) return t('Every day')
+  if (workout) return `${tn(needed, '1 workout', '{n} workouts')}, ${tn(free, '1 rest day', '{n} rest days')}`
+  return `${tn(needed, '1 active day', '{n} active days')}, ${tn(free, '1 day off', '{n} days off')}`
 }
 
 const COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six']
@@ -76,25 +77,26 @@ const COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six']
  */
 export function amountText({ text, activeDays }: Amount, goal?: string) {
   const daily = activeDays === WEEK_DAYS
-  const days = goal ?? (daily ? 'Every day' : `${activeDays} ${activeDays === 1 ? 'day' : 'days'} a week`)
+  const days = goal ?? (daily ? t('Every day') : tn(activeDays, '{n} day a week', '{n} days a week'))
   if (text === 'None') return days
   const saysDays = daily
-    ? /^every |\b(a|all|each) day\b/i.test(text)
+    ? /^(every|jede[nrs]?) |\b(a|all|each) day\b|\btäglich\b|\b(am|pro|den ganzen) tag\b/i.test(text)
     : text.includes('this week') || text.toLowerCase().startsWith(`${COUNT_WORDS[activeDays]} `)
-  if (!saysDays) return `${text}, ${days[0]!.toLowerCase()}${days.slice(1)}`
+  const words = tr(text)
+  if (!saysDays) return `${words}, ${days[0]!.toLowerCase()}${days.slice(1)}`
   const off = goal?.split(', ')[1]
-  return off ? `${text}, ${off}` : text
+  return off ? `${words}, ${off}` : words
 }
 
-const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const DAY_NAMES: Text[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 /** Each day by name, as the screen reader hears it. */
 const dayWords = (pips: Pip[], workout: boolean, opensAt?: LocalTime) => {
   const words: Record<Pip, string> = {
-    done: 'done', rest: workout ? 'rest day' : 'day off', covered: 'covered by a boon', paused: 'paused',
-    missed: 'not checked in', today: opensAt ? `today, opens at ${opensAt}` : 'today, open', open: 'to come',
+    done: t('done'), rest: workout ? t('rest day') : t('day off'), covered: t('covered by a boon'), paused: t('paused'),
+    missed: t('not checked in'), today: opensAt ? t('today, opens at {opensAt}', { opensAt }) : t('today, open'), open: t('to come'),
   }
-  return pips.map((pip, i) => `${DAY_NAMES[i]} ${words[pip]}`).join(', ')
+  return pips.map((pip, i) => `${t(DAY_NAMES[i]!)} ${words[pip]}`).join(', ')
 }
 
 /** When the app proposes a rest, 0 for Monday: every other day between workouts, or the weekend (D60). Any other day is fine too. */
@@ -131,8 +133,8 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
   const mark = corner(m.stateOf(run), good)
   const name =
     challenge.title.toLowerCase().includes(amount.text.toLowerCase()) || amount.text === 'None'
-      ? challenge.title
-      : `${challenge.title}${/^\d/.test(amount.text) ? ' ' : ', '}${amount.text}`
+      ? tr(challenge.title)
+      : `${tr(challenge.title)}${/^\d/.test(amount.text) ? ' ' : ', '}${tr(amount.text)}`
   return {
     runId: run.id,
     challenge,
@@ -174,8 +176,8 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
       row !== undefined && m.safetyKinds(run).includes('alcohol') &&
       (days.filter((d) => !m.pauseOn(d)).slice(0, 3).includes(m.today) || (!m.pauseOn(m.today) && m.afterPause(3).length > 0)),
     label:
-      `${mark === 'K' ? 'Kept' : `Week ${mark}`}. ${name}. ${goalLine(needed, challenge.workout)}. ${dayWords(pips, challenge.workout, opensAt)}.` +
-      `${waitsForSafety ? ' Waits for the safety question.' : ''}${row ? '' : ' Starts next week.'}`,
+      `${mark === 'K' ? t('Kept') : t('Week {n}', { n: mark })}. ${name}. ${goalLine(needed, challenge.workout)}. ${dayWords(pips, challenge.workout, opensAt)}.` +
+      `${waitsForSafety ? ` ${t('Waits for the safety question.')}` : ''}${row ? '' : ` ${t('Starts next week.')}`}`,
   }
 }
 

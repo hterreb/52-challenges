@@ -14,12 +14,18 @@ import { preview } from './preview'
 import { Rows } from './rows'
 import { longDate, Refused, shortDate, Step } from './text'
 import { usePlan, type Plan } from './usePlan'
+import { t, tr } from '../../i18n'
 
 /** Said after “Keep this card” (D74). */
-export const keptLine = (title: string, week: string) => `${title} stays in week ${week}.`
+export const keptLine = (title: string, week: string) => t('{title} stays in week {week}.', { title: tr(title), week })
 
 export const putLine = (title: string, week: string, needsCheck: boolean, started = false) =>
-  `${title} is in week ${week}.${needsCheck ? ` There’s a short safety check before ${started ? 'your first check-in' : 'its Monday'}.` : ''}`
+  [
+    t('{title} is in week {week}.', { title: tr(title), week }),
+    needsCheck && (started ? t('There’s a short safety check before your first check-in.') : t('There’s a short safety check before its Monday.')),
+  ]
+    .filter(Boolean)
+    .join(' ')
 
 type View = { name: 'week' } | { name: 'move' } | { name: 'library' } | { name: 'own' } | { name: 'amount'; id: string; cue?: CueDraft }
 
@@ -28,7 +34,7 @@ export function WeekSheet({ week }: { week: LocalDate }) {
   const plan = usePlan()
   const [view, setView] = useState<View>({ name: 'week' })
 
-  if (!plan) return <Sheet title="Week" onClose={close}>{null}</Sheet>
+  if (!plan) return <Sheet title={t('Week')} onClose={close}>{null}</Sheet>
   const planned = plan.coming.find((w) => w.week === week)
   const no = plan.weekNo(week)
   const back = () => setView({ name: 'week' })
@@ -36,12 +42,12 @@ export function WeekSheet({ week }: { week: LocalDate }) {
 
   const title =
     view.name === 'move' && planned
-      ? `Move ${planned.challenge.title}`
+      ? t('Move {title}', { title: tr(planned.challenge.title) })
       : view.name === 'library'
-        ? `Choose for week ${no}`
+        ? t('Choose for week {no}', { no })
         : view.name === 'own'
-          ? 'Write your own'
-          : (picked?.title ?? `Week ${no}`)
+          ? t('Write your own')
+          : ((picked && tr(picked.title)) ?? t('Week {no}', { no }))
 
   return (
     <Sheet title={title} onClose={close}>
@@ -52,7 +58,7 @@ export function WeekSheet({ week }: { week: LocalDate }) {
           <>
             <Library plan={plan} onPick={(id) => setView({ name: 'amount', id })} onOwn={() => setView({ name: 'own' })} />
             <Button variant="quiet" onClick={back}>
-              Back
+              {t('Back')}
             </Button>
           </>
         )}
@@ -131,70 +137,70 @@ function Overview({ plan, week, planned, onView }: { plan: Plan; week: LocalDate
 
   return (
     <>
-      <p className="ui-quiet">{`${week > plan.today.date ? 'Starts' : 'It started on'} ${longDate(week)}.`}</p>
+      <p className="ui-quiet">{week > plan.today.date ? t('Starts {date}.', { date: longDate(week) }) : t('It started on {date}.', { date: longDate(week) })}</p>
       {hidden && (
         <Notice
-          title={`${hidden.challenge.title} is hidden`}
+          title={t('{title} is hidden', { title: tr(hidden.challenge.title) })}
           actions={
             <Button variant="outline" disabled={busy} onClick={() => undo(hidden)}>
-              Undo
+              {t('Undo')}
             </Button>
           }
         >
-          Coming weeks have other cards now. You can also bring it back in Settings.
+          {t('Coming weeks have other cards now. You can also bring it back in Settings.')}
         </Notice>
       )}
       {card ? (
         <Card card={card} compact />
       ) : (
-        <p>{canChange ? 'No card in this week yet.' : 'This week has started, so its card stays.'}</p>
+        <p>{canChange ? t('No card in this week yet.') : t('This week has started, so its card stays.')}</p>
       )}
-      {planned?.paused && <p>Your pause covers this week, so this card moves on.</p>}
+      {planned?.paused && <p>{t('Your pause covers this week, so this card moves on.')}</p>}
       {ask ? (
         <Notice
-          title="There’s a short question before it starts"
+          title={t('There’s a short question before it starts')}
           actions={
             <Button variant="outline" onClick={() => open('safety', ask.runId)}>
-              Answer the safety question
+              {t('Answer the safety question')}
             </Button>
           }
         />
       ) : (
-        planned?.needsCheck && <p className="ui-quiet">There’s a short safety check before its Monday.</p>
+        planned?.needsCheck && <p className="ui-quiet">{t('There’s a short safety check before its Monday.')}</p>
       )}
       <div className="ui-grow" />
       {problem && <Refused reason={problem} country={plan.state.settings.country} />}
       <div className="ui-stackv">
         {canChange && planned && !planned.chosen && (
           <Button disabled={busy} onClick={keep}>
-            Keep this card
+            {t('Keep this card')}
           </Button>
         )}
         {(planned || running) && (
           <Button variant="outline" disabled={busy} onClick={swap}>
-            Swap for another card
+            {t('Swap for another card')}
           </Button>
         )}
         {(canChange || planned || running) && (
           <Button variant="outline" onClick={() => onView({ name: 'library' })}>
-            Choose a card
+            {t('Choose a card')}
           </Button>
         )}
         {canChange && planned && (
           <>
             <Button variant="outline" onClick={() => onView({ name: 'amount', id: planned.challenge.id })}>
-              Amount and cue
+              {t('Amount and cue')}
             </Button>
             <Button variant="outline" onClick={() => onView({ name: 'move' })}>
-              Move to another week
+              {t('Move to another week')}
             </Button>
             <Button variant="quiet" disabled={busy} onClick={hide}>
-              Hide this card for good
+              {t('Hide this card for good')}
             </Button>
           </>
         )}
         <Button variant={canChange && planned && !planned.chosen ? 'quiet' : 'solid'} onClick={close}>
-          Done
+          {t('Done')}
         </Button>
       </div>
     </>
@@ -209,7 +215,7 @@ function Move({ plan, planned, onBack }: { plan: Plan; planned: PlannedCard; onB
     try {
       const result = await dispatch({ type: 'exchangeWeeks', weeks: [planned.week, to] })
       if (!result.ok) return setProblem(result.reason)
-      toast(`${planned.challenge.title} is in week ${plan.weekNo(to)} now.`)
+      toast(t('{title} is in week {to} now.', { title: tr(planned.challenge.title), to: plan.weekNo(to) }))
       close()
     } catch {
       setProblem('notSaved')
@@ -218,7 +224,7 @@ function Move({ plan, planned, onBack }: { plan: Plan; planned: PlannedCard; onB
 
   return (
     <>
-      <p>It changes places with the card in that week.</p>
+      <p>{t('It changes places with the card in that week.')}</p>
       {problem && <Refused reason={problem} country={plan.state.settings.country} />}
       <Rows
         rows={plan.coming
@@ -226,14 +232,14 @@ function Move({ plan, planned, onBack }: { plan: Plan; planned: PlannedCard; onB
           .map((w) => ({
             id: w.week,
             card: w.challenge,
-            title: w.challenge.title,
-            sub: `Week ${plan.weekNo(w.week)} · ${shortDate(w.week)}`,
+            title: tr(w.challenge.title),
+            sub: t('Week {week} · {date}', { week: plan.weekNo(w.week), date: shortDate(w.week) }),
             onClick: () => void move(w.week),
           }))}
       />
       <div className="ui-grow" />
       <Button variant="quiet" onClick={onBack}>
-        Back
+        {t('Back')}
       </Button>
     </>
   )

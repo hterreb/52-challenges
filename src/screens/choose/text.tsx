@@ -3,59 +3,48 @@ import { useCallback, type ReactNode } from 'react'
 import { generalAdvice, supportFor, type SupportKind } from '../../domain/safety'
 import type { LocalDate, Refusal } from '../../domain/types'
 import { addDays } from '../../domain/engine/dates'
-
-function dateParts(date: LocalDate, options: Intl.DateTimeFormatOptions) {
-  const [y, m, d] = date.split('-').map(Number)
-  const parts = new Intl.DateTimeFormat('en-GB', options).formatToParts(new Date(y!, m! - 1, d))
-  return (type: string) => parts.find((p) => p.type === type)?.value
-}
+import { currentLanguage, dateText, t, tr, type Text } from '../../i18n'
 
 /** '11 January' */
-export function shortDate(date: LocalDate): string {
-  const get = dateParts(date, { day: 'numeric', month: 'long' })
-  return `${get('day')} ${get('month')}`
-}
+export const shortDate = (date: LocalDate) => dateText(date, { day: 'numeric', month: 'long' })
 
 /** A week as '5–11 April' or '29 March – 4 April'. `last` is the Monday of the last week, if there are several. */
 export function weekRange(monday: LocalDate, last = monday): string {
   const to = addDays(last, 6)
-  return monday.slice(0, 7) === to.slice(0, 7) ? `${Number(monday.slice(8))}–${shortDate(to)}` : `${shortDate(monday)} – ${shortDate(to)}`
+  return monday.slice(0, 7) === to.slice(0, 7) ? `${dateText(monday, { day: 'numeric' })}${currentLanguage() === 'de' ? '.' : ''}–${shortDate(to)}` : `${shortDate(monday)} – ${shortDate(to)}`
 }
 
 /** 'Thursday 28 December' */
-export function longDate(date: LocalDate): string {
-  const get = dateParts(date, { weekday: 'long', day: 'numeric', month: 'long' })
-  return `${get('weekday')} ${get('day')} ${get('month')}`
-}
+export const longDate = (date: LocalDate) => dateText(date, { weekday: 'long', day: 'numeric', month: 'long' })
 
 export function refusalSentence(reason: Refusal): string {
   switch (reason) {
     case 'unknownChallenge':
-      return 'This card isn’t there any more.'
+      return t('This card isn’t there any more.')
     case 'alreadyRunning':
-      return 'This card is running. Finish it first.'
+      return t('This card is running. Finish it first.')
     case 'noBoons':
-      return 'You have no boons right now. A full week earns one.'
+      return t('You have no boons right now. A full week earns one.')
     case 'weekStarted':
-      return 'That week has started, so its card stays.'
+      return t('That week has started, so its card stays.')
     case 'oneFoodCard':
-      return 'Only one food card runs at a time.'
+      return t('Only one food card runs at a time.')
     case 'noOtherCard':
-      return 'That’s the only one left for now.'
+      return t('That’s the only one left for now.')
     case 'fastAndWorkout':
-      return 'The overnight fast never runs alongside a workout.'
+      return t('The overnight fast never runs alongside a workout.')
     case 'needsSafetyCheck':
-      return 'This card is running, and the new words need a safety check first. Finish the card, or write a new one.'
+      return t('This card is running, and the new words need a safety check first. Finish the card, or write a new one.')
     case 'tooManyWorkoutDays':
-      return 'A workout card has four active days at most.'
+      return t('A workout card has four active days at most.')
     case 'fastTooLong':
-      return 'A fast you write yourself can be 12 hours at most.'
+      return t('A fast you write yourself can be 12 hours at most.')
     case 'notAllowed':
-      return 'This one can’t be saved.'
+      return t('This one can’t be saved.')
     case 'invalidInput':
-      return 'Please fill in every part, then try again.'
+      return t('Please fill in every part, then try again.')
     default:
-      return 'That didn’t work. Please try again.'
+      return t('That didn’t work. Please try again.')
   }
 }
 
@@ -75,20 +64,20 @@ export function Step({ children }: { children: ReactNode }) {
   )
 }
 
-export const NOT_SAVED = 'That didn’t save. Please try again.'
+export const NOT_SAVED: Text = 'That didn’t save. Please try again.'
 
 export function Support({ country, kind }: { country: string; kind: SupportKind }) {
   const contacts = supportFor(country, kind)
-  if (!contacts.length) return <p>{generalAdvice}</p>
+  if (!contacts.length) return <p>{tr(generalAdvice)}</p>
   return (
     <ul className="ch-support">
       {contacts.map((c) => (
         <li key={c.name}>
-          <b>{c.name}</b>
+          <b>{tr(c.name)}</b>
           {c.phone && <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`}>{c.phone}</a>}
           {c.url && (
             <a href={c.url} target="_blank" rel="noreferrer">
-              Open website
+              {t('Open website')}
             </a>
           )}
         </li>
@@ -102,16 +91,16 @@ export function Refused({ reason, country }: { reason: Refusal | 'notSaved'; cou
   if (reason === 'notAllowed' || reason === 'fastTooLong') {
     return (
       <div className="ch-box" role="alert">
-        <b>{reason === 'notAllowed' ? 'We can’t save this one' : '12 hours is the most for a fast of your own'}</b>
+        <b>{reason === 'notAllowed' ? t('We can’t save this one') : t('12 hours is the most for a fast of your own')}</b>
         <p>
           {reason === 'notAllowed'
-            ? 'We never set a goal for weight, calories or body measurements. You could write about something you’d like to do instead.'
-            : 'Longer fasts can be dangerous, so you can’t set one yourself.'}
+            ? t('We never set a goal for weight, calories or body measurements. You could write about something you’d like to do instead.')
+            : t('Longer fasts can be dangerous, so you can’t set one yourself.')}
         </p>
-        <p>If food or your body is on your mind a lot, it can help to talk to someone.</p>
+        <p>{t('If food or your body is on your mind a lot, it can help to talk to someone.')}</p>
         <Support country={country} kind="eating" />
       </div>
     )
   }
-  return <p role="alert">{reason === 'notSaved' ? NOT_SAVED : refusalSentence(reason)}</p>
+  return <p role="alert">{reason === 'notSaved' ? t(NOT_SAVED) : refusalSentence(reason)}</p>
 }

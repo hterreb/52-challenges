@@ -6,6 +6,7 @@ import { useToday } from '../../store'
 import { Button, Card, Notice, Sheet } from '../../ui'
 import { useActions } from './actions'
 import { inWords, longDate, restWord, weekday } from './format'
+import { t, tr, type Text } from '../../i18n'
 import './today.css'
 
 interface OpenDay {
@@ -19,13 +20,13 @@ export const openDays = (cards: CardView[]): OpenDay[] =>
   cards.flatMap((card) => card.pastDays.filter((d) => !d.can.includes('undo')).map((d) => ({ card, ...d })))
 
 const dayName = (date: LocalDate, today: LocalDate) =>
-  date === addDays(today, -1) ? 'Yesterday' : date > addDays(today, -7) ? weekday(date) : longDate(date)
+  date === addDays(today, -1) ? t('Yesterday') : date > addDays(today, -7) ? weekday(date) : longDate(date)
 /** The same inside a sentence. */
-const dayInside = (date: LocalDate, today: LocalDate) => dayName(date, today).replace('Yesterday', 'yesterday')
+const dayInside = (date: LocalDate, today: LocalDate) => dayName(date, today).replace(t('Yesterday'), t('yesterday'))
 
 type Filled = { runId: string; date: LocalDate }
 
-export const COVERED = 'Covered. The day counts.'
+export const COVERED: Text = 'Covered. The day counts.'
 
 /** What can be done about one day, as buttons. `onDone` gets the day if it can be undone: a cover stays. */
 function DayChoices({ day, solid, onDone }: { day: OpenDay; solid?: boolean; onDone: (undo?: Filled) => void }) {
@@ -46,9 +47,9 @@ function DayChoices({ day, solid, onDone }: { day: OpenDay; solid?: boolean; onD
     )
   return (
     <>
-      {choice('checkIn', 'I did it', { type: 'checkIn', ...to }, 'Done.')}
+      {choice('checkIn', t('I did it'), { type: 'checkIn', ...to }, t('Done.'))}
       {choice('rest', restWord(card), { type: 'checkIn', ...to, rest: true }, `${restWord(card)}.`)}
-      {choice('cover', 'Use a boon', { type: 'coverDay', ...to }, COVERED)}
+      {choice('cover', t('Use a boon'), { type: 'coverDay', ...to }, t(COVERED))}
     </>
   )
 }
@@ -58,16 +59,16 @@ function FilledIn({ filled, today, onUndone, next }: { filled: Filled; today: Lo
   const { run } = useActions()
   return (
     <Notice
-      title={`${dayName(filled.date, today)} is filled in`}
+      title={t('{day} is filled in', { day: dayName(filled.date, today) })}
       actions={
         <>
           <Button
             variant="outline"
             onClick={async () => {
-              if (await run({ type: 'undoCheckIn', ...filled }, 'Undone.')) onUndone()
+              if (await run({ type: 'undoCheckIn', ...filled }, t('Undone.'))) onUndone()
             }}
           >
-            Undo
+            {t('Undo')}
           </Button>
           {next}
         </>
@@ -88,12 +89,12 @@ export function DaySheet({ day }: { day: string }) {
   const open = openDays(cards).find((d) => d.card.runId === runId && d.date === date)
 
   return (
-    <Sheet title={today ? dayName(date, today.date) : 'A past day'} onClose={close}>
+    <Sheet title={today ? dayName(date, today.date) : t('A past day')} onClose={close}>
       {today && filled && (
         <>
           <FilledIn filled={filled} today={today.date} onUndone={() => setFilled(undefined)} />
           <div className="ui-grow" />
-          <Button onClick={close}>Done</Button>
+          <Button onClick={close}>{t('Done')}</Button>
         </>
       )}
       {today && !filled && (
@@ -103,15 +104,15 @@ export function DaySheet({ day }: { day: string }) {
               <div className="td-tight">
                 <Card card={open.card} compact />
               </div>
-              <h3>{`How was ${dayInside(date, today.date)}?`}</h3>
+              <h3>{t('How was {day}?', { day: dayInside(date, today.date) })}</h3>
             </>
           ) : (
-            <p>That day is filled in already.</p>
+            <p>{t('That day is filled in already.')}</p>
           )}
           <div className="ui-grow" />
           {open && <DayChoices day={open} solid onDone={(undo) => (undo ? setFilled(undo) : close())} />}
           <Button variant="quiet" onClick={close}>
-            Back
+            {t('Back')}
           </Button>
         </>
       )}
@@ -138,7 +139,7 @@ export function OpenDays({ days, today, onLeave, children }: Props) {
 
   const leave = onLeave && (
     <Button key="leave" variant="quiet" onClick={onLeave}>
-      {days.length > 1 ? 'Leave them' : 'Leave it'}
+      {days.length > 1 ? t('Leave them') : t('Leave it')}
     </Button>
   )
 
@@ -152,7 +153,7 @@ export function OpenDays({ days, today, onLeave, children }: Props) {
           next={
             days.length > 0 && (
               <Button variant="outline" onClick={() => setFilled(undefined)}>
-                Next
+                {t('Next')}
               </Button>
             )
           }
@@ -169,7 +170,7 @@ export function OpenDays({ days, today, onLeave, children }: Props) {
   if (days.length === 1) {
     return (
       <Notice
-        title={`${dayName(day.date, today)} is open`}
+        title={t('{day} is open', { day: dayName(day.date, today) })}
         actions={
           <>
             <DayChoices day={day} onDone={setFilled} />
@@ -177,12 +178,12 @@ export function OpenDays({ days, today, onLeave, children }: Props) {
           </>
         }
       >
-        {titled && `${day.card.challenge.title}. `}
+        {titled && `${tr(day.card.challenge.title)}. `}
         {!day.can.includes('cover')
-          ? 'If you did it, you can still say so.'
+          ? t('If you did it, you can still say so.')
           : onLeave
-            ? 'Cover it with a boon, or leave it and carry on.'
-            : 'You can cover it with a boon.'}
+            ? t('Cover it with a boon, or leave it and carry on.')
+            : t('You can cover it with a boon.')}
       </Notice>
     )
   }
@@ -193,27 +194,27 @@ export function OpenDays({ days, today, onLeave, children }: Props) {
     <Notice
       title={
         days.length === 2 && !titled
-          ? `${dayName(days[0]!.date, today)} and ${dayInside(days[1]!.date, today)} are open`
-          : `${inWords(days.length)} days are open`
+          ? t('{day} and {day2} are open', { day: dayName(days[0]!.date, today), day2: dayInside(days[1]!.date, today) })
+          : t('{n} days are open', { n: inWords(days.length) })
       }
       actions={
         <>
           {list ? (
             days.map((d) => (
               <Button key={`${d.card.runId}:${d.date}`} variant="outline" onClick={() => open('day', `${d.date}:${d.card.runId}`)}>
-                {`${dayName(d.date, today)}${titled ? `: ${d.card.challenge.title}` : ''}`}
+                {`${dayName(d.date, today)}${titled ? `: ${tr(d.card.challenge.title)}` : ''}`}
               </Button>
             ))
           ) : (
             <Button variant="outline" onClick={() => setShown(true)}>
-              Show the days
+              {t('Show the days')}
             </Button>
           )}
           {leave}
         </>
       }
     >
-      {list ? 'Tap a day to fill it in. There’s no hurry.' : 'You can still fill them in. There’s no hurry.'}
+      {list ? t('Tap a day to fill it in. There’s no hurry.') : t('You can still fill them in. There’s no hurry.')}
     </Notice>
   )
 }

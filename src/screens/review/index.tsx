@@ -11,12 +11,13 @@ import {
 } from '../../ui'
 import { amountText } from '../cards/text'
 import { OpenDays, openDays } from '../today'
-import { inWords, restWord, weekday, whereTo } from '../today/format'
+import { inWords, weekday, whereTo } from '../today/format'
 import { weekRange } from '../choose/text'
 import { BADGES } from '../year/badges'
+import { t, tn, tr, type Text } from '../../i18n'
 import './review.css'
 
-const REFUSALS: Partial<Record<Refusal, string>> = {
+const REFUSALS: Partial<Record<Refusal, Text>> = {
   weekNotOver: 'This week isn’t over yet.',
   reviewChanged: 'Something changed in the meantime. Please look once more.',
   missingDecision: 'One card still needs an answer.',
@@ -29,9 +30,9 @@ const REFUSALS: Partial<Record<Refusal, string>> = {
   unknownRun: 'That card has changed. Please answer again.',
 }
 
-const CANNOT_SAVE = 'That didn’t save. Please try again.'
+const CANNOT_SAVE: Text = 'That didn’t save. Please try again.'
 
-const sentence = (reason: Refusal) => REFUSALS[reason] ?? CANNOT_SAVE
+const sentence = (reason: Refusal) => t(REFUSALS[reason] ?? CANNOT_SAVE)
 
 /** A refusal or storage error as a sentence, or undefined once it is saved. */
 async function send(command: Parameters<typeof dispatch>[0]): Promise<string | undefined> {
@@ -39,24 +40,21 @@ async function send(command: Parameters<typeof dispatch>[0]): Promise<string | u
     const result = await dispatch(command)
     return result.ok ? undefined : sentence(result.reason)
   } catch {
-    return CANNOT_SAVE
+    return t(CANNOT_SAVE)
   }
 }
 
 function stillCount(goodWeeks: number) {
   if (goodWeeks === 0) return ''
-  if (goodWeeks === 1) return ' Your good week still counts.'
-  return ` Your ${inWords(goodWeeks).toLowerCase()} good weeks still count.`
+  return ` ${tn(goodWeeks, 'Your good week still counts.', 'Your {n} good weeks still count.', { n: inWords(goodWeeks).toLowerCase() })}`
 }
 
-const plural = (n: number) => (n === 1 ? 'day' : 'days')
+const RESULT = { full: 'Full week', covered: 'Week covered', short: 'Week not finished', empty: 'Week not finished', paused: 'Paused week' } satisfies Record<string, Text>
 
-const RESULT = { full: 'Full week', covered: 'Week covered', short: 'Week not finished', empty: 'Week not finished', paused: 'Paused week' } as const
-
-const BOONS_FULL = 'You’re holding four, the most you can. Use one whenever you like.'
+const BOONS_FULL: Text = 'You’re holding four, the most you can. Use one whenever you like.'
 
 /** 'Full week, one boon' */
-const resultOf = (week: ReviewWeek) => `${RESULT[week.result]}${week.earnsBoon ? ', one boon' : ''}`
+const resultOf = (week: ReviewWeek) => `${t(RESULT[week.result])}${week.earnsBoon ? `, ${t('one boon')}` : ''}`
 
 /** Days a week, as they will be: from their second week on some cards need fewer, whatever the amount (D40). */
 const daysOf = ({ challenge, nextAmount }: CardView, amount: Amount) =>
@@ -64,7 +62,7 @@ const daysOf = ({ challenge, nextAmount }: CardView, amount: Amount) =>
 
 const latestOf = (item: ReviewItem) => item.weeks[item.weeks.length - 1]!
 
-const listed = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`)
+const listed = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${t('and')} ${words.at(-1)}`)
 
 /** Empty weeks that follow each other are told as one (D27). */
 const joinEmpty = (weeks: ReviewWeek[]) =>
@@ -77,39 +75,39 @@ const joinEmpty = (weeks: ReviewWeek[]) =>
 
 /** '4 workouts' or '1 active day' */
 const activeWords = ({ card }: ReviewItem, { needed }: ReviewWeek) =>
-  `${needed} ${card.challenge.workout ? (needed === 1 ? 'workout' : 'workouts') : `active ${plural(needed)}`}`
+  card.challenge.workout ? tn(needed, '1 workout', '{n} workouts') : tn(needed, '1 active day', '{n} active days')
 
 /** 'All 7 days done.' or '4 workouts and 3 rest days.' */
 function fullWords(item: ReviewItem, week: ReviewWeek) {
   const free = 7 - week.needed
-  if (!free) return 'All 7 days done.'
-  const off = item.card.challenge.workout ? (free === 1 ? 'rest day' : 'rest days') : `${plural(free)} off`
-  return `${activeWords(item, week)} and ${free} ${off}.`
+  if (!free) return t('All 7 days done.')
+  const off = item.card.challenge.workout ? tn(free, '1 rest day', '{n} rest days') : tn(free, '1 day off', '{n} days off')
+  return `${activeWords(item, week)} ${t('and')} ${off}.`
 }
 
 /** One line about a single week. */
 function headOf(item: ReviewItem, week: ReviewWeek) {
   switch (week.result) {
     case 'full':
-      return `${fullWords(item, week)} ${week.earnsBoon ? 'A boon is yours when you finish here.' : 'It counts.'}`
+      return `${fullWords(item, week)} ${week.earnsBoon ? t('A boon is yours when you finish here.') : t('It counts.')}`
     case 'covered':
       // The goal was reached around a pause (D28).
-      if (week.pips.includes('paused')) return `${fullWords(item, week)} It counts. A week with a paused day earns no boon.`
-      return 'Week covered. It counts.'
+      if (week.pips.includes('paused')) return `${fullWords(item, week)} ${t('It counts. A week with a paused day earns no boon.')}`
+      return t('Week covered. It counts.')
     case 'empty':
-      return 'Nothing checked in.'
+      return t('Nothing checked in.')
     case 'paused':
-      return 'Paused. Nothing counts against you.'
+      return t('Paused. Nothing counts against you.')
     case 'short':
-      if (week.count >= week.needed) return `${activeWords(item, week)} done. The other days are open.`
-      return `${week.count} of ${week.needed} ${plural(week.needed)} done.`
+      if (week.count >= week.needed) return t('{days} done. The other days are open.', { days: activeWords(item, week) })
+      return tn(week.needed, '{count} of 1 day done.', '{count} of {n} days done.', { count: week.count })
   }
 }
 
 /** A week in a list of several. */
 function rowWords({ result, count, needed, earnsBoon }: ReviewWeek) {
-  const words = result === 'short' ? `${count} of ${needed} ${plural(needed)}` : result === 'empty' ? 'Empty: nothing checked in' : result === 'paused' ? 'Paused' : RESULT[result]
-  return `${words}${earnsBoon ? ', one boon' : ''}`
+  const words = result === 'short' ? tn(needed, '{count} of 1 day', '{count} of {n} days', { count }) : result === 'empty' ? t('Empty: nothing checked in') : result === 'paused' ? t('Paused') : t(RESULT[result])
+  return `${words}${earnsBoon ? `, ${t('one boon')}` : ''}`
 }
 
 /** Days that would make a week full as rest days: enough active days, but not all seven checked in (D50). */
@@ -132,8 +130,7 @@ function RestQuestion({ item, days, last, onPick, onLeave }: {
   const { card } = item
   const workout = card.challenge.workout
   const one = days.length === 1
-  const off = restWord(card).toLowerCase()
-  const offs = workout ? 'rest days' : 'days off'
+  const counts = latestOf(item).pips.includes('paused')
   const fill = async () => {
     setBusy(true)
     for (const { date } of days) {
@@ -151,27 +148,31 @@ function RestQuestion({ item, days, last, onPick, onLeave }: {
         <Card card={card} compact />
       </div>
       <p>
-        {`${activeWords(item, latestOf(item))} done. `}
-        {`${listed(days.map((d) => weekday(d.date)))} ${one ? 'is' : 'are'} open.`}
+        {t('{days} done.', { days: activeWords(item, latestOf(item)) })}{' '}
+        {t(one ? '{days} is open.' : '{days} are open.', { days: listed(days.map((d) => weekday(d.date))) })}
       </p>
       <Notice
-        title={one ? `Was that a ${off}?` : `Were those ${offs}?`}
+        title={one ? t(workout ? 'Was that a rest day?' : 'Was that a day off?') : t(workout ? 'Were those rest days?' : 'Were those days off?')}
         actions={
           <>
             <Button variant="outline" disabled={busy} onClick={() => void fill()}>
-              {one ? `Yes, a ${off}` : `Yes, ${offs}`}
+              {one ? t(workout ? 'Yes, a rest day' : 'Yes, a day off') : t(workout ? 'Yes, rest days' : 'Yes, days off')}
             </Button>
             <Button variant="outline" disabled={busy} onClick={onPick}>
-              Choose day by day
+              {t('Choose day by day')}
             </Button>
           </>
         }
       >
-        {`Fill ${one ? 'it' : 'them'} in and ${latestOf(item).pips.includes('paused') ? 'the week counts' : 'it’s a full week'}.`}
+        {one
+          ? t(counts ? 'Fill it in and the week counts.' : 'Fill it in and it’s a full week.')
+          : t(counts ? 'Fill them in and the week counts.' : 'Fill them in and it’s a full week.')}
       </Notice>
       <div className="ui-grow" />
       <Button variant="quiet" disabled={busy} onClick={onLeave}>
-        {`Leave ${one ? 'it' : 'them'} open${item.decide ? '' : last ? ' and finish' : ' and go on'}`}
+        {one
+          ? t(item.decide ? 'Leave it open' : last ? 'Leave it open and finish' : 'Leave it open and go on')
+          : t(item.decide ? 'Leave them open' : last ? 'Leave them open and finish' : 'Leave them open and go on')}
       </Button>
     </>
   )
@@ -185,7 +186,6 @@ function ResultNote({ item, today }: { item: ReviewItem; today: TodayView }) {
   // Newest first: only the newest card decides whether another can join.
   const stack = today.cards.filter((c) => !c.leaving)
   const newest = stack[0]?.runId === card.runId && stack.length < 3
-  const another = stack.length === 1 ? 'a second card' : 'a third card'
   const boons = weeks.filter((w) => w.earnsBoon).length
   const missedSomething = weeks.some((w) => w.result === 'short' || w.result === 'empty')
   return (
@@ -206,17 +206,17 @@ function ResultNote({ item, today }: { item: ReviewItem; today: TodayView }) {
         <div>
           {item.smokeFree && (
             <>
-              <p><b>Four good weeks in a row: 28 days smoke-free.</b></p>
-              <p>The NHS says this makes stopping for good five times more likely.</p>
+              <p><b>{t('Four good weeks in a row: 28 days smoke-free.')}</b></p>
+              <p>{t('The NHS says this makes stopping for good five times more likely.')}</p>
             </>
           )}
           {!several && !item.smokeFree && <p>{headOf(item, latest)}</p>}
-          {several && boons > 0 && <p>{boons === 1 ? 'A boon is yours' : `${inWords(boons)} boons are yours`} when you finish here.</p>}
-          {missedSomething && <p>Nothing is taken away.{stillCount(goodWeeksAfter)}</p>}
-          {weeks.some((w) => w.boonsFull) && <p>{BOONS_FULL}</p>}
-          {item.becomesSteady && <p>This one’s steady.{newest && ` You can add ${another}.`}</p>}
-          {newest && goodWeeksAfter > card.goodWeeks && goodWeeksAfter === 3 && <p>One more good week and you can add a card.</p>}
-          {item.suggestEightWeeks && <p>In one study, the benefits of meditation showed at eight weeks, not four.</p>}
+          {several && boons > 0 && <p>{tn(boons, 'A boon is yours when you finish here.', '{n} boons are yours when you finish here.', { n: inWords(boons) })}</p>}
+          {missedSomething && <p>{t('Nothing is taken away.')}{stillCount(goodWeeksAfter)}</p>}
+          {weeks.some((w) => w.boonsFull) && <p>{t(BOONS_FULL)}</p>}
+          {item.becomesSteady && <p>{t('This one’s steady.')}{newest && ` ${stack.length === 1 ? t('You can add a second card.') : t('You can add a third card.')}`}</p>}
+          {newest && goodWeeksAfter > card.goodWeeks && goodWeeksAfter === 3 && <p>{t('One more good week and you can add a card.')}</p>}
+          {item.suggestEightWeeks && <p>{t('In one study, the benefits of meditation showed at eight weeks, not four.')}</p>}
         </div>
       </div>
     </>
@@ -228,11 +228,11 @@ function Badges({ kinds, welcomed }: { kinds: BadgeKind[]; welcomed: boolean }) 
   if (!kinds.length) return null
   return (
     <>
-      {!welcomed && kinds.includes('comeback') && <p>Good to have you back.</p>}
+      {!welcomed && kinds.includes('comeback') && <p>{t('Good to have you back.')}</p>}
       <div className="rv-badges">
-        <b>{kinds.length === 1 ? 'New badge' : 'New badges'}</b>
+        <b>{kinds.length === 1 ? t('New badge') : t('New badges')}</b>
         {kinds.map((kind) => (
-          <Badge key={kind}>{BADGES[kind].name}</Badge>
+          <Badge key={kind}>{t(BADGES[kind].name)}</Badge>
         ))}
       </div>
     </>
@@ -245,7 +245,7 @@ type Answer = Omit<ReviewDecision, 'runId'>
 function RoomNote({ next, title, undecided }: { next?: NextWeek; title: string; undecided?: boolean }) {
   const today = useToday()
   if (next?.what !== 'makesRoom' || !next.makesRoom || next.toldBefore) return null
-  return <Notice title={whereTo(next.makesRoom)}>{undecided ? `If ${title} carries on, it takes that place.` : `${title} carries on and takes its place ${today && next.week <= today.date ? 'this' : 'next'} week.`}</Notice>
+  return <Notice title={whereTo(next.makesRoom)}>{undecided ? t('If {title} carries on, it takes that place.', { title: tr(title) }) : t(today && next.week <= today.date ? '{title} carries on and takes its place this week.' : '{title} carries on and takes its place next week.', { title: tr(title) })}</Notice>
 }
 
 /** Light, standard or your own amount. The days a week stay as the card sets them (D30). */
@@ -253,7 +253,7 @@ function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: 
   const { card } = item
   const { challenge, nextAmount } = card
   const [choice, setChoice] = useState(card.nextLevel)
-  const [text, setText] = useState(nextAmount.text)
+  const [text, setText] = useState(tr(nextAmount.text))
   const [target, setTarget] = useState(nextAmount.target?.toString() ?? '')
   const [missing, setMissing] = useState(false)
   const counts = ['atLeast', 'atMost', 'timer'].includes(challenge.checkType)
@@ -278,17 +278,17 @@ function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: 
 
   return (
     <>
-      <ChoiceGroup legend="What comes next">
-        {row('light', 'Light', describe(challenge.light))}
-        {row('standard', 'Standard', describe(challenge.standard))}
-        {row('own', 'Your own', 'Same days as the card')}
+      <ChoiceGroup legend={t('What comes next')}>
+        {row('light', t('Light'), describe(challenge.light))}
+        {row('standard', t('Standard'), describe(challenge.standard))}
+        {row('own', t('Your own'), t('Same days as the card'))}
       </ChoiceGroup>
       {choice === 'own' && (
         <>
-          <Field label="What will you do?" value={text} onChange={(e) => setText(e.target.value)} />
+          <Field label={t('What will you do?')} value={text} onChange={(e) => setText(e.target.value)} />
           {counts && (
             <Field
-              label={unit ? `Goal (${unit})` : 'Goal'}
+              label={unit ? t('Goal ({unit})', { unit: tr(unit) }) : t('Goal')}
               type="number"
               inputMode="decimal"
               min={0}
@@ -298,10 +298,10 @@ function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: 
           )}
         </>
       )}
-      {missing && <p role="alert">Please write what you’ll do.</p>}
-      <Button onClick={confirm}>Keep going with this</Button>
+      {missing && <p role="alert">{t('Please write what you’ll do.')}</p>}
+      <Button onClick={confirm}>{t('Keep going with this')}</Button>
       <Button variant="quiet" onClick={onBack}>
-        Back
+        {t('Back')}
       </Button>
     </>
   )
@@ -310,13 +310,13 @@ function AmountPicker({ item, onAnswer, onBack }: { item: ReviewItem; onAnswer: 
 /** “Add next week’s card” or “Not yet” (D26). No answer means “Not yet”. */
 function AddOffer({ next, running, add, onAdd }: { next: NextWeek; running: number; add: boolean; onAdd: (add: boolean) => void }) {
   const { challenge, amount } = next.card!
-  const days = amount.activeDays === 7 ? 'every day' : `${amount.activeDays} ${plural(amount.activeDays)} a week`
+  const days = amount.activeDays === 7 ? t('every day') : tn(amount.activeDays, '{n} day a week', '{n} days a week')
   return (
-    <ChoiceGroup legend={`There’s room for a ${running === 1 ? 'second' : 'third'} card`}>
-      <ChoiceRow name="add" label="Add next week’s card" hint={`${challenge.title}, ${days}`} checked={add} onChange={() => onAdd(true)} />
+    <ChoiceGroup legend={running === 1 ? t('There’s room for a second card') : t('There’s room for a third card')}>
+      <ChoiceRow name="add" label={t('Add next week’s card')} hint={`${tr(challenge.title)}, ${days}`} checked={add} onChange={() => onAdd(true)} />
       <ChoiceRow
         name="add"
-        label="Not yet"
+        label={t('Not yet')}
         hint={next.makesRoom && !next.toldBefore ? whereTo(next.makesRoom) : undefined}
         checked={!add}
         onChange={() => onAdd(false)}
@@ -354,8 +354,8 @@ function WhatNext({ item, goesOn, coming, title, onAnswer, onChange }: {
   const row = (value: Choice, label: string, hint?: string) => (
     <ChoiceRow key={value} name={`next-${card.runId}`} label={label} hint={hint} checked={next === value} onChange={() => setNext(value)} />
   )
-  const light = canLighten && row('light', 'Go lighter', card.challenge.light.text)
-  const words: Record<Choice, string> = { keepGoing: 'Keep going', light: 'Go lighter', change: 'Make it lighter or harder', finish: 'Finish it' }
+  const light = canLighten && row('light', t('Go lighter'), tr(card.challenge.light.text))
+  const words: Record<Choice, string> = { keepGoing: t('Keep going'), light: t('Go lighter'), change: t('Make it lighter or harder'), finish: t('Finish it') }
   const answerOf = (choice: Choice): Answer => (choice === 'finish' ? { next: 'finish' } : { next: 'keepGoing', ...(choice === 'light' && { level: 'light' }) })
   // A planned card starts once this one is finished.
   const takesOver = ['starts', 'joins'].includes(coming.after(answerOf('finish'))?.what ?? '')
@@ -369,13 +369,13 @@ function WhatNext({ item, goesOn, coming, title, onAnswer, onChange }: {
     <>
       <ChoiceGroup legend={title}>
         {!several && light}
-        {row('keepGoing', 'Keep going')}
-        {several ? light : row('change', 'Make it lighter or harder')}
-        {row('finish', 'Finish it', takesOver ? 'Next week’s card takes over' : undefined)}
+        {row('keepGoing', t('Keep going'))}
+        {several ? light : row('change', t('Make it lighter or harder'))}
+        {row('finish', t('Finish it'), takesOver ? t('Next week’s card takes over') : undefined)}
       </ChoiceGroup>
       {next !== 'finish' && <RoomNote next={goesOn} title={card.challenge.title} />}
       {offer && <AddOffer next={offer} running={coming.running} add={coming.add} onAdd={coming.onAdd} />}
-      <Button onClick={confirm}>{several || offer ? 'Done' : words[next]}</Button>
+      <Button onClick={confirm}>{several || offer ? t('Done') : words[next]}</Button>
     </>
   )
 }
@@ -409,11 +409,11 @@ function CardStep({ item, goesOn, coming, today, badges, left, last, onAnswer }:
     <>
       {steady ? (
         <>
-          <p><b>{`${card.challenge.title} is steady.`}</b>{` ${inWords(item.goodWeeksAfter)} good weeks.`}</p>
-          {latestOf(item).boonsFull && <p>{BOONS_FULL}</p>}
+          <p><b>{t('{title} is steady.', { title: tr(card.challenge.title) })}</b>{` ${t('{n} good weeks.', { n: inWords(item.goodWeeksAfter) })}`}</p>
+          {latestOf(item).boonsFull && <p>{t(BOONS_FULL)}</p>}
         </>
       ) : several ? (
-        <p>{`${inWords(item.weeks.length)} weeks to look back on, for ${card.challenge.title}.`}</p>
+        <p>{t('{n} weeks to look back on, for {title}.', { n: inWords(item.weeks.length), title: tr(card.challenge.title) })}</p>
       ) : (
         <div className={`td-tight${dense ? ' td-dense' : ''}${latestOf(item).result === 'full' ? ' rv-turn' : ''}`}>
           <Card card={card} compact />
@@ -425,40 +425,40 @@ function CardStep({ item, goesOn, coming, today, badges, left, last, onAnswer }:
       {(changing || item.askHabit || item.smokeFree) && <RoomNote next={goesOn} title={card.challenge.title} undecided={!changing} />}
       <div className="ui-grow" />
       {!item.decide ? (
-        <Button onClick={() => onAnswer()}>{last ? (several ? 'Close these weeks' : 'Close the week') : 'Next'}</Button>
+        <Button onClick={() => onAnswer()}>{last ? (several ? t('Close these weeks') : t('Close the week')) : t('Next')}</Button>
       ) : changing ? (
         <AmountPicker item={item} onAnswer={answer} onBack={() => setChanging(false)} />
       ) : item.askHabit ? (
         <>
           <ScalePicker
-            legend="“I do this without having to remember.”"
+            legend={t('“I do this without having to remember.”')}
             max={5}
             value={score}
             onChange={setScore}
-            lowLabel="Not at all"
-            highLabel="Completely"
+            lowLabel={t('Not at all')}
+            highLabel={t('Completely')}
           />
-          {score === undefined && <p className="ui-quiet">Pick a number to carry on.</p>}
-          {score !== undefined && score >= 3 && <Button onClick={() => answer({ next: 'keep' })}>Keep it as a habit</Button>}
+          {score === undefined && <p className="ui-quiet">{t('Pick a number to carry on.')}</p>}
+          {score !== undefined && score >= 3 && <Button onClick={() => answer({ next: 'keep' })}>{t('Keep it as a habit')}</Button>}
           {score !== undefined && (
             <Button variant={score >= 3 ? 'outline' : 'solid'} onClick={() => answer({ next: 'keepGoing' })}>
-              Give it more time
+              {t('Give it more time')}
             </Button>
           )}
           {score !== undefined && (
             <Button variant="quiet" onClick={change}>
-              Make it lighter or harder
+              {t('Make it lighter or harder')}
             </Button>
           )}
           <Button variant="quiet" onClick={() => answer({ next: 'finish' })}>
-            Finish it
+            {t('Finish it')}
           </Button>
         </>
       ) : item.smokeFree ? (
         <>
-          <Button onClick={() => answer({ next: 'keepGoing' })}>Keep going</Button>
+          <Button onClick={() => answer({ next: 'keepGoing' })}>{t('Keep going')}</Button>
           <Button variant="outline" onClick={() => answer({ next: 'finish' })}>
-            Finish it
+            {t('Finish it')}
           </Button>
         </>
       ) : (
@@ -466,7 +466,7 @@ function CardStep({ item, goesOn, coming, today, badges, left, last, onAnswer }:
           item={item}
           goesOn={goesOn}
           coming={coming}
-          title={steady ? `What’s next for ${card.challenge.title}?` : 'What’s next?'}
+          title={steady ? t('What’s next for {title}?', { title: tr(card.challenge.title) }) : t('What’s next?')}
           onAnswer={(a, offered) => onAnswer({ ...a, ...(item.askHabit && a.next !== 'finish' && { habitScore }) }, offered)}
           onChange={change}
         />
@@ -477,11 +477,11 @@ function CardStep({ item, goesOn, coming, today, badges, left, last, onAnswer }:
 
 function nextWords(item: ReviewItem, answer: Answer | undefined) {
   if (!answer) return undefined
-  if (answer.next === 'keep') return 'Kept as a habit'
-  if (answer.next === 'finish') return 'Finish it'
-  if (answer.ownAmount) return `Next: ${amountText({ ...answer.ownAmount, activeDays: daysOf(item.card, item.card.challenge.standard) })}`
-  if (answer.level) return `Next: ${item.card.challenge[answer.level === 'light' ? 'light' : 'standard'].text}`
-  return 'Keep going'
+  if (answer.next === 'keep') return t('Kept as a habit')
+  if (answer.next === 'finish') return t('Finish it')
+  if (answer.ownAmount) return t('Next: {text}', { text: amountText({ ...answer.ownAmount, activeDays: daysOf(item.card, item.card.challenge.standard) }) })
+  if (answer.level) return t('Next: {text}', { text: tr(item.card.challenge[answer.level === 'light' ? 'light' : 'standard'].text) })
+  return t('Keep going')
 }
 
 /** Every week that is over and not answered yet, card by card. The current week goes on behind it. */
@@ -501,8 +501,8 @@ export function ReviewSheet() {
   const review = today?.review
   if (!today || !state || !review) {
     return (
-      <Sheet title="Your week" onClose={nav.close}>
-        {today && !busy && <p>There’s nothing to look back on right now.</p>}
+      <Sheet title={t('Your week')} onClose={nav.close}>
+        {today && !busy && <p>{t('There’s nothing to look back on right now.')}</p>}
       </Sheet>
     )
   }
@@ -527,8 +527,8 @@ export function ReviewSheet() {
     }
     const kept = decisions.some((d) => d.next === 'keep')
     const won = items.flatMap((i) => i.weeks).filter((w) => w.earnsBoon).length
-    const closed = several ? 'Weeks closed.' : !won ? 'Week closed.' : `Full week. You earned ${won === 1 ? 'a boon' : `${inWords(won).toLowerCase()} boons`}.`
-    nav.toast(kept ? 'This one’s kept. We’ll ask about it once a week.' : closed)
+    const closed = several ? t('Weeks closed.') : !won ? t('Week closed.') : tn(won, 'Full week. You earned a boon.', 'Full week. You earned {n} boons.', { n: inWords(won).toLowerCase() })
+    nav.toast(kept ? t('This one’s kept. We’ll ask about it once a week.') : closed)
     nav.close()
   }
 
@@ -562,14 +562,14 @@ export function ReviewSheet() {
   const earned = items.slice(0, step + 1).flatMap((i) => i.weeks).filter((w) => w.earnsBoon).length
   const restDays = item && !rest[item.card.runId] ? restDaysOpen(item) : undefined
   const title = restDays
-    ? latestOf(item!).weekId > addDays(today.date, -7) ? 'This week' : 'Last week'
+    ? latestOf(item!).weekId > addDays(today.date, -7) ? t('This week') : t('Last week')
     : item?.askHabit
-      ? `${inWords(item.goodWeeksAfter)} good weeks`
+      ? t('{n} good weeks', { n: inWords(item.goodWeeksAfter) })
       : item?.smokeFree
-        ? '28 days'
+        ? t('28 days')
       : several
-        ? 'Good to have you back'
-        : item ? RESULT[latestOf(item).result] : 'Your week'
+        ? t('Good to have you back')
+        : item ? t(RESULT[latestOf(item).result]) : t('Your week')
 
   return (
     <Sheet
@@ -581,7 +581,7 @@ export function ReviewSheet() {
         </span>
       }
     >
-      {item && !single && <p className="ui-quiet">{`Card ${step + 1} of ${items.length}`}</p>}
+      {item && !single && <p className="ui-quiet">{t('Card {n} of {all}', { n: step + 1, all: items.length })}</p>}
       {item && restDays ? (
         <>
           <RestQuestion
@@ -621,23 +621,23 @@ export function ReviewSheet() {
           <ul className="rv-summary">
             {items.map((i) => (
               <li key={i.card.runId}>
-                <b>{i.card.challenge.title}</b>
+                <b>{tr(i.card.challenge.title)}</b>
                 {joinEmpty(i.weeks).map(([week, ...more]) => (
-                  <span key={week!.weekId}>{more.length ? `${inWords(more.length + 1)} empty weeks` : resultOf(week!)}</span>
+                  <span key={week!.weekId}>{more.length ? t('{n} empty weeks', { n: inWords(more.length + 1) }) : resultOf(week!)}</span>
                 ))}
                 <span className="ui-quiet">{nextWords(i, answers[i.card.runId])}</span>
               </li>
             ))}
           </ul>
           <Badges kinds={newBadges} welcomed={several} />
-          <RoomNote next={next} title={goingOn?.card.challenge.title ?? 'Your card'} />
+          <RoomNote next={next} title={goingOn?.card.challenge.title ?? t('Your card')} />
           {next?.what === 'offer' && (
             <AddOffer next={next} running={today.cards.filter((c) => !c.leaving).length} add={add} onAdd={setAdd} />
           )}
           <div className="ui-grow" />
           {problem && <p role="alert">{problem}</p>}
           <Button disabled={busy} onClick={() => void finish(answers)}>
-            {several ? 'Close these weeks' : 'Close the week'}
+            {several ? t('Close these weeks') : t('Close the week')}
           </Button>
           <Button
             variant="quiet"
@@ -646,7 +646,7 @@ export function ReviewSheet() {
               setStep(0)
             }}
           >
-            Change my answers
+            {t('Change my answers')}
           </Button>
         </>
       )}

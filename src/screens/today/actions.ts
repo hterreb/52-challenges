@@ -6,8 +6,9 @@ import { useAskForReminders } from '../../net'
 import { dispatch } from '../../store'
 import { restWord } from './format'
 import { saveTimer } from './local'
+import { t, type Text } from '../../i18n'
 
-const SENTENCES: Partial<Record<Refusal, string>> = {
+const SENTENCES: Partial<Record<Refusal, Text>> = {
   tooEarlyInDay: 'It’s a bit early. You can check in later today.',
   alreadyDone: 'That day is already filled in.',
   dayNotOpen: 'That day isn’t open on this card.',
@@ -28,7 +29,7 @@ const SENTENCES: Partial<Record<Refusal, string>> = {
   invalidInput: 'Something in there doesn’t look right. Have another look.',
 }
 
-export const NOT_SAVED = 'That wasn’t saved. Please try again.'
+export const NOT_SAVED: Text = 'That wasn’t saved. Please try again.'
 
 export type Outcome = { ok: true } | { ok: false; reason?: Refusal; message: string }
 
@@ -40,11 +41,11 @@ export async function send(command: Command): Promise<Outcome> {
     // For a kept habit, 'alreadyDone' means that it is not due yet (D21).
     const message =
       command.type === 'keptCheck' && result.reason === 'alreadyDone'
-        ? 'Nothing to answer yet. We’ll ask again later.'
-        : (SENTENCES[result.reason] ?? NOT_SAVED)
+        ? t('Nothing to answer yet. We’ll ask again later.')
+        : t(SENTENCES[result.reason] ?? NOT_SAVED)
     return { ok: false, reason: result.reason, message }
   } catch {
-    return { ok: false, message: NOT_SAVED }
+    return { ok: false, message: t(NOT_SAVED) }
   }
 }
 
@@ -81,8 +82,8 @@ export function useActions() {
       if (!outcome.ok) return outcome
       saveTimer(card.runId, undefined)
       const filled = card.pips.filter((pip) => pip === 'done' || pip === 'rest' || pip === 'covered' || pip === 'paused').length + 1
-      const done = `${entry.rest ? restWord(card) : 'Done'}. ${filled} of 7.`
-      toast(!entry.rest && missedBefore(card, date) ? `Good to have you back. ${done}` : done)
+      const done = t('{what}. {n} of 7.', { what: entry.rest ? restWord(card) : t('Done|check-in'), n: filled })
+      toast(!entry.rest && missedBefore(card, date) ? t('Good to have you back. {done}', { done }) : done)
       askForReminders()
       return outcome
     },

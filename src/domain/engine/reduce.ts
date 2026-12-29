@@ -135,7 +135,7 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
     const amount: Amount = { ...ownOnly(ownAmount), activeDays: standard.activeDays }
     const screened = context.screenOwn({ name, title, standard: amount, light: amount })
     need(!screened.refusal, screened.refusal)
-    need(!(challenge.safety === 'fasting' && /hour/i.test(ownAmount.unit ?? '') && (ownAmount.target ?? 0) > 12), 'fastTooLong')
+    need(!(challenge.safety === 'fasting' && /hour|stunde|\bstd\b/i.test(ownAmount.unit ?? '') && (ownAmount.target ?? 0) > 12), 'fastTooLong')
     return screened.safety
   }
 

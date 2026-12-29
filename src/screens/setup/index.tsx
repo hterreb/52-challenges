@@ -9,13 +9,14 @@ import { dispatch, saveDevice, useDevice } from '../../store'
 import { useNav } from '../../nav'
 import { Button, CheckRow, Screen, ToggleRow } from '../../ui'
 import { CANNOT } from '../connect/RemindersSheet'
-import { ErrorReports, Imprint, LoadBackup } from '../settings'
+import { ErrorReports, Imprint, LanguageChoice, LoadBackup } from '../settings'
 import { InstallScreen } from './Install'
+import { t, type Text } from '../../i18n'
 import './setup.css'
 
 export { PlanSheet } from './Plan'
 
-export const TOPIC_LABELS: Record<Topic, string> = {
+export const TOPIC_LABELS: Record<Topic, Text> = {
   alcohol: 'Alcohol',
   smoking: 'Smoking and vaping',
   fasting: 'Fasting',
@@ -67,9 +68,9 @@ export function SetupFlow() {
         // Asked here, so not again after the first check-in.
         void takeOffer().catch(() => {})
         open('plan', 'new')
-      } else setProblem('That didn’t work. Please reload the app.')
+      } else setProblem(t('That didn’t work. Please reload the app.'))
     } catch {
-      setProblem('That didn’t save. Please try again.')
+      setProblem(t('That didn’t save. Please try again.'))
     } finally {
       setBusy(false)
     }
@@ -82,9 +83,9 @@ export function SetupFlow() {
     setBusy(true)
     try {
       const result = on ? await turnRemindersOn() : await turnRemindersOff()
-      if (result && result !== 'ok') setProblem(CANNOT[result])
+      if (result && result !== 'ok') setProblem(t(CANNOT[result]))
     } catch {
-      setProblem(CANNOT.failed)
+      setProblem(t(CANNOT.failed))
     } finally {
       setBusy(false)
     }
@@ -94,8 +95,8 @@ export function SetupFlow() {
   const installed = install.state === 'installed'
   const backup = (
     <section className="ui-stackv" aria-labelledby="su-backup">
-      <h2 id="su-backup">Used the app before?</h2>
-      <p>Load your backup file and carry on where you were.</p>
+      <h2 id="su-backup">{t('Used the app before?')}</h2>
+      <p>{t('Load your backup file and carry on where you were.')}</p>
       <LoadBackup />
     </section>
   )
@@ -110,19 +111,21 @@ export function SetupFlow() {
   switch (step) {
     case 'age':
       return screen(
-        'Are you 18 or over?',
+        t('Are you 18 or over?'),
         <>
-          <p>Each week you get one small challenge. Some are about alcohol, smoking or fasting, so this app is for adults only.</p>
+          <p>{t('Each week you get one small challenge. Some are about alcohol, smoking or fasting, so this app is for adults only.')}</p>
+          <LanguageChoice onProblem={setProblem} />
+          {problem && <p role="alert">{problem}</p>}
           {installed && backup}
           <div className="ui-grow" />
           <div className="ui-stackv">
-            <Button onClick={() => setStep('topics')}>Yes, I’m 18 or over</Button>
+            <Button onClick={() => setStep('topics')}>{t('Yes, I’m 18 or over')}</Button>
             <Button variant="outline" onClick={() => setStep('minor')}>
-              No, I’m under 18
+              {t('No, I’m under 18')}
             </Button>
             {install.state === 'canPrompt' && (
               <Button variant="quiet" onClick={() => void install.prompt().catch(() => {})}>
-                Install the app
+                {t('Install the app')}
               </Button>
             )}
           </div>
@@ -130,58 +133,58 @@ export function SetupFlow() {
       )
     case 'minor':
       return screen(
-        'Thank you for looking',
+        t('Thank you for looking'),
         <>
-          <p>{APP_NAME} is for adults, so we’ll stop here. Nothing about you has been saved.</p>
-          <p>If there’s something you’d like to change, an adult you trust can help you find a good way to start.</p>
+          <p>{t('{app} is for adults, so we’ll stop here. Nothing about you has been saved.', { app: APP_NAME })}</p>
+          <p>{t('If there’s something you’d like to change, an adult you trust can help you find a good way to start.')}</p>
         </>,
       )
     case 'topics':
       return screen(
-        'What should we leave out?',
+        t('What should we leave out?'),
         <>
-          <p>We won’t suggest these. No reasons needed, and you can change it any time in Settings.</p>
+          <p>{t('We won’t suggest these. No reasons needed, and you can change it any time in Settings.')}</p>
           <div className="ui-stackv">
             {(Object.keys(TOPIC_LABELS) as Topic[]).map((topic) => (
               <ToggleRow
                 key={topic}
-                label={TOPIC_LABELS[topic]}
+                label={t(TOPIC_LABELS[topic])}
                 included={!hidden.includes(topic)}
                 onChange={(included) => setHidden(included ? hidden.filter((t) => t !== topic) : [...hidden, topic])}
               />
             ))}
           </div>
           <div className="ui-grow" />
-          <Button onClick={() => setStep('extras')}>Next</Button>
+          <Button onClick={() => setStep('extras')}>{t('Next')}</Button>
           <Button variant="quiet" onClick={() => setStep('age')}>
-            Back
+            {t('Back')}
           </Button>
           {!installed && backup}
         </>,
       )
     case 'extras':
       return screen(
-        'Before your first card',
+        t('Before your first card'),
         <>
-          <p>Nothing here is on until you turn it on. You can change it any time in Settings.</p>
+          <p>{t('Nothing here is on until you turn it on. You can change it any time in Settings.')}</p>
           <CheckRow
-            label="Remind me"
-            hint={support === 'supported' ? 'At most once a day for each card. It never names your challenge.' : CANNOT[support]}
+            label={t('Remind me')}
+            hint={support === 'supported' ? t('At most once a day for each card. It never names your challenge.') : t(CANNOT[support])}
             checked={device.reminders.on}
             disabled={support !== 'supported' || busy}
             onChange={(e) => void remind(e.target.checked)}
           />
           <ErrorReports on={device.errorReports} onProblem={setProblem} />
           <Button variant="quiet" onClick={() => open('privacy')}>
-            Read the privacy text
+            {t('Read the privacy text')}
           </Button>
           <div className="ui-grow" />
           {problem && <p role="alert">{problem}</p>}
           <Button disabled={busy} onClick={finish}>
-            Plan my year
+            {t('Plan my year')}
           </Button>
           <Button variant="quiet" onClick={() => setStep('topics')}>
-            Back
+            {t('Back')}
           </Button>
         </>,
       )

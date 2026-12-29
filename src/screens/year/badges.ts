@@ -1,7 +1,8 @@
 import type { BadgeKind } from '../../domain/types'
+import type { Text } from '../../i18n'
 
 /** Every badge, in the order they usually arrive, with a sentence on how it is earned. */
-export const BADGES: Record<BadgeKind, { name: string; how: string }> = {
+export const BADGES: Record<BadgeKind, { name: Text; how: Text }> = {
   firstFullWeek: { name: 'First full week', how: 'Every day a card asked for, for one week.' },
   comeback: { name: 'Comeback', how: 'A check-in the day after a miss.' },
   firstOwn: { name: 'Your own card', how: 'The first card you write yourself.' },

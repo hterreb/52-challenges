@@ -1,6 +1,7 @@
 /** The cards for one week. Saved cards come first; hidden topics and hidden cards are not listed. */
 import { useState } from 'react'
 import { engine } from '../../domain/engine'
+import { goalLine } from '../../domain/engine/views'
 import type { Challenge, Suit } from '../../domain/types'
 import { Button, ChipGroup, SUIT_NAMES } from '../../ui'
 import { browsable } from '../cards'
@@ -8,13 +9,11 @@ import { HiddenCards } from '../cards/HiddenCards'
 import { SUITS, amountText } from '../cards/text'
 import { Rows, type Row } from './rows'
 import type { Plan } from './usePlan'
+import { t } from '../../i18n'
 
 function sub({ safety, workout, standard }: Challenge) {
-  if (safety && safety !== 'workout') return 'We’ll ask a question first'
-  const days = standard.activeDays
-  if (days === 7) return 'Every day'
-  if (workout) return `${days} ${days === 1 ? 'workout' : 'workouts'}, ${7 - days} rest days`
-  return `${days} active ${days === 1 ? 'day' : 'days'}, ${7 - days} ${days === 6 ? 'day' : 'days'} off`
+  if (safety && safety !== 'workout') return t('We’ll ask a question first')
+  return goalLine(standard.activeDays, workout)
 }
 
 interface Props {
@@ -37,26 +36,26 @@ export function Library({ plan, onPick, onOwn }: Props) {
   return (
     <>
       <ChipGroup
-        legend="Suit"
+        legend={t('Suit')}
         hideLegend
-        options={[{ value: 'all' as const, label: 'All' }, ...SUITS.map((s) => ({ value: s, label: s === 'people' ? 'People' : SUIT_NAMES[s] }))]}
+        options={[{ value: 'all' as const, label: t('All') }, ...SUITS.map((s) => ({ value: s, label: s === 'people' ? t('People') : t(SUIT_NAMES[s]) }))]}
         value={suit}
         onChange={setSuit}
       />
       <Button variant="outline" onClick={onOwn}>
-        Write your own card
+        {t('Write your own card')}
       </Button>
       {saved.length > 0 && (
         <>
-          <h3>Saved for later</h3>
+          <h3>{t('Saved for later')}</h3>
           <Rows rows={saved} />
-          <h3>All cards</h3>
+          <h3>{t('All cards')}</h3>
         </>
       )}
       <Rows rows={cards} />
       {kept.length === 0 && (
         <>
-          <p>Every card is hidden. Bring some back below.</p>
+          <p>{t('Every card is hidden. Bring some back below.')}</p>
           <HiddenCards state={plan.state} />
         </>
       )}

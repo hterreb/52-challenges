@@ -3,6 +3,7 @@ import type { TodayView } from '../../domain/types'
 import { Button, Notice } from '../../ui'
 import { useActions } from './actions'
 import { loadClosed, saveClosed } from './local'
+import { t, tr } from '../../i18n'
 import './today.css'
 
 /** The quick weekly check on a kept habit, or else the offer to bring one back (D34). One at a time. */
@@ -22,42 +23,42 @@ export function KeptChecks({ today }: { today: TodayView }) {
     return (
       <div className="td-kept">
         <Notice
-          title={`${back.title}, two weeks running`}
+          title={t('{title}, two weeks running', { title: tr(back.title) })}
           actions={
             <>
-              <Button variant="outline" onClick={() => run({ type: 'bringBack', runId: back.runId }, `${back.title} is back from Monday.`)}>
-                Bring it back
+              <Button variant="outline" onClick={() => run({ type: 'bringBack', runId: back.runId }, t('{title} is back from Monday.', { title: tr(back.title) }))}>
+                {t('Bring it back')}
               </Button>
               <Button variant="outline" onClick={notNow}>
-                Not now
+                {t('Not now')}
               </Button>
             </>
           }
         >
-          You said not really, and that happens. Want the card back from Monday? It stays kept until you say yes.
+          {t('You said not really, and that happens. Want the card back from Monday? It stays kept until you say yes.')}
         </Notice>
       </div>
     )
   }
   if (!kept) return null
   const answer = (stillDoing: boolean) =>
-    run({ type: 'keptCheck', runId: kept.runId, stillDoing }, stillDoing ? 'Good to hear.' : 'Thanks. That’s noted.')
+    run({ type: 'keptCheck', runId: kept.runId, stillDoing }, stillDoing ? t('Good to hear.') : t('Thanks. That’s noted.'))
   return (
     <div className="td-kept">
       <Notice
-        title="A kept habit"
+        title={t('A kept habit')}
         actions={
           <>
             <Button variant="outline" onClick={() => answer(true)}>
-              Still doing it
+              {t('Still doing it')}
             </Button>
             <Button variant="outline" onClick={() => answer(false)}>
-              Not lately
+              {t('Not lately')}
             </Button>
           </>
         }
       >
-        {`${kept.title}: still part of your week?`}
+        {t('{title}: still part of your week?', { title: tr(kept.title) })}
       </Notice>
     </div>
   )

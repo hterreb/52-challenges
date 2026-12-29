@@ -1,4 +1,5 @@
 import { CardIcon, SUIT_NAMES, type Face } from '../../ui'
+import { t, tr } from '../../i18n'
 import './choose.css'
 
 export interface Row {
@@ -20,9 +21,9 @@ export function Rows({ rows }: { rows: Row[] }) {
           <button type="button" className={`ch-pick ui-suit-${row.card.suit}`} onClick={row.onClick}>
             <CardIcon card={row.card} />
             <span className="ch-pick-text">
-              <b>{row.title}</b>
+              <b>{tr(row.title)}</b>
               <small>{row.sub}</small>
-              <span className="ui-sr">{SUIT_NAMES[row.card.suit]}</span>
+              <span className="ui-sr">{t(SUIT_NAMES[row.card.suit])}</span>
             </span>
             <span className="ch-pick-end" aria-hidden={row.end ? undefined : true}>
               {row.end && `${row.end} `}›

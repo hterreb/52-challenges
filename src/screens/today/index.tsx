@@ -17,6 +17,7 @@ import { loadClosed, saveClosed } from './local'
 import { OpenDays, openDays } from './OpenDays'
 import { ReviewEntry } from './ReviewEntry'
 import { SafetyNotice } from './Safety'
+import { t, tn, tr } from '../../i18n'
 import './today.css'
 
 export { RunSheet } from './RunSheet'
@@ -35,7 +36,7 @@ function TodayActions({ card, today }: {
   const { run, checkIn } = useActions()
   const details = (
     <Button variant="quiet" onClick={() => open('run', card.runId)}>
-      Card details
+      {t('Card details')}
     </Button>
   )
 
@@ -43,13 +44,13 @@ function TodayActions({ card, today }: {
     const { text, person, rest } = card.todayCheckIn ?? {}
     return (
       <div className="ui-stackv">
-        <p className="td-say">{rest ? restWord(card) : 'Done for today'}. See you tomorrow.</p>
-        {person && <p className="td-say">{`With ${person}`}</p>}
+        <p className="td-say">{rest ? restWord(card) : t('Done for today')}. {t('See you tomorrow.')}</p>
+        {person && <p className="td-say">{t('With {person}', { person })}</p>}
         {text && <p className="td-written">{text}</p>}
         <div className="td-row">
           {card.canUndo && (
-            <Button variant="quiet" onClick={() => run({ type: 'undoCheckIn', runId: card.runId, date: today.date }, 'Undone.')}>
-              Undo
+            <Button variant="quiet" onClick={() => run({ type: 'undoCheckIn', runId: card.runId, date: today.date }, t('Undone.'))}>
+              {t('Undo')}
             </Button>
           )}
           {details}
@@ -71,13 +72,13 @@ function TodayActions({ card, today }: {
   )
   const restLine = card.joined && restWords(card)
   const reason = !card.joined
-    ? 'This card starts on Monday.'
+    ? t('This card starts on Monday.')
     : card.waitsForSafety
-      ? 'Answer the safety question first. Then you can check in.'
+      ? t('Answer the safety question first. Then you can check in.')
       : card.opensAt
-      ? `You can check in from ${card.opensAt}, once the day is mostly over.`
+      ? t('You can check in from {opensAt}, once the day is mostly over.', { opensAt: card.opensAt })
         : !card.canCheckIn
-          ? 'Nothing to check in today.'
+          ? t('Nothing to check in today.')
           : undefined
 
   // The question is above, in the place of the news. Check-in follows once it is answered.
@@ -96,13 +97,13 @@ function TodayActions({ card, today }: {
 
   return (
     <div className="ui-stackv">
-      {card.detail && card.amount.asks && <p className="ui-quiet td-say">{`${DETAIL_LABELS[card.amount.asks]}: ${card.detail}`}</p>}
+      {card.detail && card.amount.asks && <p className="ui-quiet td-say">{`${t(DETAIL_LABELS[card.amount.asks])}: ${card.detail}`}</p>}
       {restLine && <p className="ui-quiet td-say">{restLine}</p>}
       <CheckInControls key={`${today.date}:${card.amount.text}`} card={card} date={today.date} short={today.cards.length > 1} />
       <div className="td-row">
         {rest || (
           <Button variant="quiet" onClick={() => open('notToday', card.runId)}>
-            Not today
+            {t('Not today')}
           </Button>
         )}
         {details}
@@ -147,7 +148,7 @@ export function TodayScreen({ today }: { today: TodayView }) {
 
   /** The strip's own check: done in one tap, whatever the type (D35). */
   const stripCheck = async (card: CardView) => {
-    if (card.doneToday) return void run({ type: 'undoCheckIn', runId: card.runId, date: today.date }, 'Undone.')
+    if (card.doneToday) return void run({ type: 'undoCheckIn', runId: card.runId, date: today.date }, t('Undone.'))
     const outcome = await checkIn(card, today.date)
     if (!outcome.ok) toast(outcome.message)
   }
@@ -164,20 +165,20 @@ export function TodayScreen({ today }: { today: TodayView }) {
   } else if (heavy) {
     news = (
       <Notice
-        title="Good to have you back"
+        title={t('Good to have you back')}
         actions={
           <>
-            <Button variant="outline" onClick={() => run({ type: 'changeLevel', runId: front.runId, level: 'light' }, 'Light version it is.')}>
-              Go lighter
+            <Button variant="outline" onClick={() => run({ type: 'changeLevel', runId: front.runId, level: 'light' }, t('Light version it is.'))}>
+              {t('Go lighter')}
             </Button>
             <Button variant="outline" onClick={() => leave([lightId])}>
-              Keep it as it is
+              {t('Keep it as it is')}
             </Button>
           </>
         }
       >
-        {`A lighter first week helps: ${front.challenge.light.text}.`}
-        {front.lightCostsBoon && ' This week then earns no boon.'}
+        {t('A lighter first week helps: {text}.', { text: tr(front.challenge.light.text) })}
+        {front.lightCostsBoon && ' ' + t('This week then earns no boon.')}
       </Notice>
     )
   } else if (madeRoom && !today.askSafety.length && !today.keptDue.length) {
@@ -186,11 +187,11 @@ export function TodayScreen({ today }: { today: TodayView }) {
         title={whereTo(madeRoom)}
         actions={
           <Button variant="outline" onClick={() => leave([roomId])}>
-            OK
+            {t('OK')}
           </Button>
         }
       >
-        It made room for something else this week.
+        {t('It made room for something else this week.')}
       </Notice>
     )
   }
@@ -204,31 +205,28 @@ export function TodayScreen({ today }: { today: TodayView }) {
   const dense = older.length > 0 && front !== undefined && !front.doneToday && (front.challenge.checkType !== 'tap' || missed.length > 0)
 
   return (
-    <Screen title={paused ? 'Paused' : weekday(today.date)} right={<BoonBalance balance={today.boons} onClick={() => open('boons')} />}>
+    <Screen title={paused ? t('Paused') : weekday(today.date)} right={<BoonBalance balance={today.boons} onClick={() => open('boons')} />}>
       {/* Above the card, so that it is seen without scrolling (D19). */}
       {reminders.map((card) => (
         <Notice
           key={card.runId}
-          title="Please keep an eye out"
+          title={t('Please keep an eye out')}
           actions={
             <Button variant="outline" onClick={() => open('support', 'alcohol')}>
-              Find support near me
+              {t('Find support near me')}
             </Button>
           }
         >
-          {safetyChecks.alcohol.reminder}
+          {tr(safetyChecks.alcohol.reminder!)}
         </Notice>
       ))}
       {paused && (
         <p>
-          {paused.backOn
-            ? `Paused until ${longDate(paused.backOn)}. ${
-                paused.backOn > addDays(today.date, LONGEST_HOLIDAY)
-                  ? 'Reminders start again once you open the app after that, '
-                  : 'No reminders until then, '
-              }`
-            : 'Paused for as long as you need. No reminders until you come back, '}
-          and nothing counts against you.
+          {!paused.backOn
+            ? t('Paused for as long as you need. No reminders until you come back, and nothing counts against you.')
+            : paused.backOn > addDays(today.date, LONGEST_HOLIDAY)
+              ? t('Paused until {date}. Reminders start again once you open the app after that, and nothing counts against you.', { date: longDate(paused.backOn) })
+              : t('Paused until {date}. No reminders until then, and nothing counts against you.', { date: longDate(paused.backOn) })}
         </p>
       )}
       {front && (
@@ -255,22 +253,23 @@ export function TodayScreen({ today }: { today: TodayView }) {
       {front && !older.length && !missed.length && !today.review && !today.askSafety.length && !asks && <GoodWeekTrack goodWeeks={front.goodWeeks} />}
       <div className="ui-grow" />
       {paused ? (
-        <Button variant="outline" onClick={() => run({ type: 'endPause' }, 'Good to have you back.')}>
-          Come back early
+        <Button variant="outline" onClick={() => run({ type: 'endPause' }, t('Good to have you back.'))}>
+          {t('Come back early')}
         </Button>
       ) : (
         front && (
           <>
             <TodayActions key={front.runId} card={front} today={today} />
             {SECOND_RELEASE && <OutingHint challengeId={front.challenge.id} />}
-            {front.challenge.safety === 'smoking' && <p className="ui-quiet td-say">{safetyChecks.smoking.limits[0]}</p>}
+            {front.challenge.safety === 'smoking' && <p className="ui-quiet td-say">{tr(safetyChecks.smoking.limits[0]!)}</p>}
           </>
         )
       )}
       {!paused && today.goodWeeksToAdd !== undefined && (
         <p className="ui-quiet td-say">
-          {inWords(today.goodWeeksToAdd)} more good {today.goodWeeksToAdd === 1 ? 'week' : 'weeks'} with{' '}
-          {today.cards.length > 1 ? 'your newest card' : 'this card'} and you can add another.
+          {today.cards.length > 1
+            ? tn(today.goodWeeksToAdd, 'One more good week with your newest card and you can add another.', '{n} more good weeks with your newest card and you can add another.', { n: inWords(today.goodWeeksToAdd), d: today.goodWeeksToAdd })
+            : tn(today.goodWeeksToAdd, 'One more good week with this card and you can add another.', '{n} more good weeks with this card and you can add another.', { n: inWords(today.goodWeeksToAdd), d: today.goodWeeksToAdd })}
         </p>
       )}
     </Screen>

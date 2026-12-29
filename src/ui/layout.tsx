@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { t, type Text } from '../i18n'
 
 export function Screen({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
   return (
@@ -14,7 +15,7 @@ export function Screen({ title, right, children }: { title: string; right?: Reac
 
 export type Tab = 'today' | 'cards' | 'year'
 
-const TABS: { tab: Tab; label: string; icon: ReactNode }[] = [
+const TABS: { tab: Tab; label: Text; icon: ReactNode }[] = [
   {
     tab: 'today',
     label: 'Today',
@@ -40,13 +41,13 @@ const TABS: { tab: Tab; label: string; icon: ReactNode }[] = [
 
 export function BottomBar({ current, onSelect }: { current: Tab; onSelect: (tab: Tab) => void }) {
   return (
-    <nav className="ui-tabs" aria-label="Main">
+    <nav className="ui-tabs" aria-label={t('Main')}>
       {TABS.map(({ tab, label, icon }) => (
         <button key={tab} type="button" aria-current={tab === current ? 'page' : undefined} onClick={() => onSelect(tab)}>
           <svg viewBox="0 0 26 26" aria-hidden="true">
             {icon}
           </svg>
-          {label}
+          {t(label)}
         </button>
       ))}
     </nav>
@@ -99,7 +100,7 @@ export function Sheet({ title, right, onClose, children }: { title: string; righ
         <h2 id={id}>{title}</h2>
         {right}
         <button type="button" className="ui-close" onClick={onClose}>
-          Close
+          {t('Close')}
         </button>
       </header>
       <div className="ui-body">{children}</div>

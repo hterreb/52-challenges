@@ -1,8 +1,9 @@
 import { addDays } from '../domain/engine/dates'
 import type { Challenge, Suit, YearCell } from '../domain/types'
 import { CARD_ICONS, CROSS } from './cardIcons'
+import { t, tn, tr, type Text } from '../i18n'
 
-export const SUIT_NAMES: Record<Suit, string> = {
+export const SUIT_NAMES: Record<Suit, Text> = {
   body: 'Body',
   without: 'Go without',
   mind: 'Mind',
@@ -63,7 +64,7 @@ export function BoonSeal({ held = true }: { held?: boolean }) {
 
 export function BoonRow({ balance, max = 4 }: { balance: number; max?: number }) {
   return (
-    <div className="ui-boonrow" role="img" aria-label={`${balance} of ${max} boons`}>
+    <div className="ui-boonrow" role="img" aria-label={t('{balance} of {max} boons', { balance, max })}>
       {Array.from({ length: max }, (_, i) => (
         <BoonSeal key={i} held={i < balance} />
       ))}
@@ -73,7 +74,7 @@ export function BoonRow({ balance, max = 4 }: { balance: number; max?: number })
 
 export function BoonBalance({ balance, onClick }: { balance: number; onClick: () => void }) {
   return (
-    <button type="button" className="ui-balance" onClick={onClick} aria-label={`${balance} ${balance === 1 ? 'boon' : 'boons'}. Open boons`}>
+    <button type="button" className="ui-balance" onClick={onClick} aria-label={tn(balance, '1 boon. Open boons', '{n} boons. Open boons')}>
       <BoonSeal />
       {balance}
     </button>
@@ -84,11 +85,11 @@ export function BoonBalance({ balance, onClick }: { balance: number; onClick: ()
 export function GoodWeekTrack({ goodWeeks }: { goodWeeks: number }) {
   const n = Math.min(10, goodWeeks)
   return (
-    <div className="ui-track" role="img" aria-label={`${n} of 10 good weeks. Kept at 10.`}>
+    <div className="ui-track" role="img" aria-label={t('{n} of 10 good weeks. Kept at 10.', { n })}>
       {Array.from({ length: 10 }, (_, i) => (
         <span key={i} className={i < n ? 'ui-mark ui-mark--on' : 'ui-mark'} />
       ))}
-      <span className="ui-track-kept">kept</span>
+      <span className="ui-track-kept">{t('kept')}</span>
     </div>
   )
 }
@@ -97,7 +98,7 @@ export function GoodWeekTrack({ goodWeeks }: { goodWeeks: number }) {
 export function WeekChip({ n, suit }: { n: number | 'K'; suit: Suit }) {
   const solid = n === 'K' || n > 4
   return (
-    <svg className={`ui-weekchip ui-suit-${suit}${solid ? ' ui-weekchip--solid' : ''}`} viewBox="0 0 28 36" role="img" aria-label={`${n === 'K' ? 'Kept' : `Week ${n}`}, ${SUIT_NAMES[suit]}`}>
+    <svg className={`ui-weekchip ui-suit-${suit}${solid ? ' ui-weekchip--solid' : ''}`} viewBox="0 0 28 36" role="img" aria-label={`${n === 'K' ? t('Kept') : t('Week {n}', { n })}, ${t(SUIT_NAMES[suit])}`}>
       <rect className="ui-weekchip-card" x="1" y="1" width="26" height="34" rx="5" />
       {n === 'K' && <rect className="ui-weekchip-frame" x="4" y="4" width="20" height="28" rx="2.5" />}
       <text x="14" y="23.5" textAnchor="middle">
@@ -120,7 +121,7 @@ function CardArt({ id, suit, title }: Face) {
     return (
       <g className="ui-art-own">
         <text x="10.3" y="16" textAnchor="middle">
-          {[...title.trim()][0]?.toUpperCase()}
+          {[...tr(title).trim()][0]?.toUpperCase()}
         </text>
         <g transform="translate(11.6 11.6) scale(.52)">
           <SuitShape suit={suit} />
@@ -152,7 +153,7 @@ export function CardIcon({ card, label }: { card: Face; label?: string }) {
 
 type Look = Omit<YearCell, 'week'>
 
-const CELL_WORDS: Record<YearCell['state'], string> = {
+const CELL_WORDS: Record<YearCell['state'], Text> = {
   before: 'Before you started',
   full: 'Full week',
   covered: 'Week covered',
@@ -166,9 +167,9 @@ const CELL_WORDS: Record<YearCell['state'], string> = {
 
 /** How a week ended, or what it waits for. */
 export const weekWords = ({ state, light, chosen, challenge }: Look) => {
-  if (state === 'open') return chosen ? 'Planned by you' : challenge ? CELL_WORDS.open : 'Nothing planned'
-  if (light) return state === 'full' ? 'Light week' : 'Light week, covered'
-  return CELL_WORDS[state]
+  if (state === 'open') return chosen ? t('Planned by you') : challenge ? t(CELL_WORDS.open) : t('Nothing planned')
+  if (light) return state === 'full' ? t('Light week') : t('Light week, covered')
+  return t(CELL_WORDS[state])
 }
 
 /** Each kind of week has a shape of its own, not only a colour (D64). Finished: a tick. Not finished: an X (D70). */
@@ -239,12 +240,12 @@ function MiniWeek({ state, challenge, light, chosen, others = [], kept = [] }: L
 function yearLabel(cells: YearCell[]): string {
   const count = (...states: YearCell['state'][]) => cells.filter((c) => states.includes(c.state)).length
   const now = cells.findIndex((c) => c.state === 'now')
-  const parts = [`${count('full')} full`, `${count('covered')} covered`, `${count('short', 'empty')} not finished`, `${count('paused')} paused`]
-  return `Your year: ${parts.join(', ')}${now < 0 ? '' : `, this is week ${now + 1}`}.`
+  const parts = [t('{n} full', { n: count('full') }), t('{n} covered', { n: count('covered') }), t('{n} not finished', { n: count('short', 'empty') }), t('{n} paused', { n: count('paused') })]
+  return `${t('Your year: {parts}', { parts: parts.join(', ') })}${now < 0 ? '' : `, ${t('this is week {n}', { n: now + 1 })}`}.`
 }
 
 const sample = (id: string, suit: Suit) => ({ id: `lib:${id}`, suit, title: '' })
-const KEY: (Look & { words?: string })[] = [
+const KEY: (Look & { words?: Text })[] = [
   { state: 'full', challenge: sample('walk', 'body') },
   { state: 'covered', challenge: sample('walk', 'body') },
   { state: 'full', light: true, challenge: sample('read', 'mind') },
@@ -259,7 +260,7 @@ const KEY: (Look & { words?: string })[] = [
   { state: 'before' },
 ]
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTHS: Text[] = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /** The month of its Thursday, like its year. */
 const monthOf = ({ week }: YearCell) => MONTHS[Number(addDays(week, 3).slice(5, 7)) - 1]!
 
@@ -289,7 +290,7 @@ export function YearGrid({ cells, cellLabel, selected, onSelect }: YearGridProps
           return (
             <div key={c.week}>
               <span className="ui-year-month" aria-hidden="true">
-                {i === 0 || monthOf(cells[i - 1]!) !== month ? month : ''}
+                {i === 0 || monthOf(cells[i - 1]!) !== month ? t(month) : ''}
               </span>
               {onSelect && c.state !== 'before' ? (
                 <button type="button" aria-label={cellLabel?.(i)} aria-pressed={i === selected} onClick={() => onSelect(i)}>
@@ -306,7 +307,7 @@ export function YearGrid({ cells, cellLabel, selected, onSelect }: YearGridProps
         {KEY.map(({ words, ...c }) => (
           <li key={words ?? weekWords(c)}>
             <MiniWeek {...c} />
-            {words ?? weekWords(c)}
+            {words ? t(words) : weekWords(c)}
           </li>
         ))}
       </ul>

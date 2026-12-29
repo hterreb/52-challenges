@@ -218,20 +218,20 @@ describe('sync', () => {
     const remote = await exportForSync()
     remote.people = [{ id: 'h1', updatedAt: 100, deleted: true } as never]
     remote.outings.push({ id: 'o2', updatedAt: 100, what: 'Film', date: '2027-01-10' })
-    expect(await applySync(remote)).toBe(true)
+    expect(await applySync(remote, undefined)).toBe('applied')
     const state = await loadState()
     expect(state.people).toEqual([])
     expect(state.outings.map((o) => o.id)).toEqual(['o1', 'o2'])
   })
 
   it('takes the other phone’s settings on a phone that is not set up', async () => {
-    expect(await applySync(fullState())).toBe(true)
+    expect(await applySync(fullState(), undefined)).toBe('applied')
     expect((await loadState()).settings.country).toBe('GB')
   })
 
   it('refuses data that is not valid', async () => {
     await seed()
-    expect(await applySync({ ...emptyState(), runs: [{ id: 'x' }] })).toBe(false)
+    expect(await applySync({ ...emptyState(), runs: [{ id: 'x' }] }, undefined)).toBe('invalid')
     expect(await loadStored()).toEqual(fullState())
   })
 })

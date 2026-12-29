@@ -56,7 +56,7 @@ describe('hooks', () => {
     await waitFor(() => expect(result.current.state?.people).toHaveLength(1))
     otherTab.close()
     const stored = await exportForSync()
-    await act(() => applySync({ ...stored, people: [{ id: 'p2', updatedAt: 2, name: 'Ben', kind: 'friend' }] }))
+    await act(() => applySync({ ...stored, people: [{ id: 'p2', updatedAt: 2, name: 'Ben', kind: 'friend' }] }, undefined))
     await waitFor(() => expect(result.current.state?.people.map((p) => p.name).sort()).toEqual(['Ana', 'Ben']))
   })
 

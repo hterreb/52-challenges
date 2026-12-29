@@ -11,9 +11,10 @@ import { useActions } from './actions'
 import { DetailForm } from './DetailForm'
 import { longDate } from './format'
 import { saveTimer } from './local'
+import { cueText, t, tn, tr, type Text } from '../../i18n'
 import './today.css'
 
-const LEVELS: Record<Level, string> = { light: 'Light', standard: 'Standard', own: 'My own' }
+const LEVELS: Record<Level, Text> = { light: 'Light', standard: 'Standard', own: 'My own' }
 
 function Amounts({ card }: { card: CardView }) {
   const { run } = useActions()
@@ -30,46 +31,46 @@ function Amounts({ card }: { card: CardView }) {
   const lightDays = activeDays === challenge.thenDays ? activeDays : challenge.light.activeDays
   const own: OwnAmount = { text: text.trim(), ...(counted && (target > 0 || checkType === 'atMost') && { target, unit }) }
   const save = () =>
-    run({ type: 'changeLevel', runId, level, ...(level === 'own' && { ownAmount: own }) }, 'Saved.')
+    run({ type: 'changeLevel', runId, level, ...(level === 'own' && { ownAmount: own }) }, t('Saved.'))
   const choice = (value: Level, hint: string) => (
-    <ChoiceRow name="level" label={LEVELS[value]} hint={hint} checked={level === value} onChange={() => setLevel(value)} />
+    <ChoiceRow name="level" label={t(LEVELS[value])} hint={hint} checked={level === value} onChange={() => setLevel(value)} />
   )
 
   return (
-    <section className="ui-stackv" aria-label="Amount">
-      <h3>How much</h3>
+    <section className="ui-stackv" aria-label={t('Amount')}>
+      <h3>{t('How much')}</h3>
       <p>
-        Now: {LEVELS[card.level]}, {card.amount.text}.
-        {card.nextLevel !== card.level && ` From next week: ${LEVELS[card.nextLevel]}, ${card.nextAmount.text}.`}
+        {t('Now: {level}, {amount}.', { level: t(LEVELS[card.level]), amount: tr(card.amount.text) })}
+        {card.nextLevel !== card.level && ` ${t('From next week: {level}, {amount}.', { level: t(LEVELS[card.nextLevel]), amount: tr(card.nextAmount.text) })}`}
       </p>
       {card.nextLevel !== 'light' && (
         <>
-          <Button variant="outline" onClick={() => run({ type: 'changeLevel', runId, level: 'light' }, 'Light version it is.')}>
-            Switch to the light version
+          <Button variant="outline" onClick={() => run({ type: 'changeLevel', runId, level: 'light' }, t('Light version it is.'))}>
+            {t('Switch to the light version')}
           </Button>
           <p className="ui-quiet">
-            {`Light is “${challenge.light.text}”, ${lightDays} ${lightDays === 1 ? 'day' : 'days'} a week. `}
+            {tn(lightDays, 'Light is “{text}”, {n} day a week.', 'Light is “{text}”, {n} days a week.', { text: tr(challenge.light.text) })}{' '}
             {!card.lightNow
-              ? 'It starts next week.'
+              ? t('It starts next week.')
               : card.lightCostsBoon
-                ? 'It starts now and the days you’ve done stay. This week can still be a good week, but it earns no boon.'
-                : 'It counts from this Monday and costs no boon.'}
+                ? t('It starts now and the days you’ve done stay. This week can still be a good week, but it earns no boon.')
+                : t('It counts from this Monday and costs no boon.')}
           </p>
         </>
       )}
-      <ChoiceGroup legend="From next week">
-        {choice('standard', standard.text)}
-        {choice('light', challenge.light.text)}
-        {choice('own', 'Your own amount, on the same days')}
+      <ChoiceGroup legend={t('From next week')}>
+        {choice('standard', tr(standard.text))}
+        {choice('light', tr(challenge.light.text))}
+        {choice('own', t('Your own amount, on the same days'))}
       </ChoiceGroup>
       {level === 'own' && (
         <>
-          <Field label="Your amount, in words" value={text} onChange={(e) => setText(e.target.value)} />
-          {counted && <NumberStepper label="Your number" unit={unit} value={target} onChange={setTarget} />}
+          <Field label={t('Your amount, in words')} value={text} onChange={(e) => setText(e.target.value)} />
+          {counted && <NumberStepper label={t('Your number')} unit={unit && tr(unit)} value={target} onChange={setTarget} />}
         </>
       )}
       <Button onClick={save} disabled={level === 'own' && !own.text}>
-        Save the amount
+        {t('Save the amount')}
       </Button>
     </section>
   )
@@ -77,20 +78,20 @@ function Amounts({ card }: { card: CardView }) {
 
 function CueForm({ card }: { card: CardView }) {
   const { run } = useActions()
-  const [text, setText] = useState(card.cue?.text ?? '')
+  const [text, setText] = useState(card.cue ? cueText(card.cue.text) : '')
   const [time, setTime] = useState(card.cue?.time ?? '')
   const save = () => {
     // A time needs words to go with it.
     const words = text.trim() || (time && `At ${time}`)
-    run({ type: 'changeCue', runId: card.runId, cue: words ? { text: words, ...(time && { time }) } : undefined }, 'Saved.')
+    run({ type: 'changeCue', runId: card.runId, cue: words ? { text: words, ...(time && { time }) } : undefined }, t('Saved.'))
   }
   return (
-    <section className="ui-stackv" aria-label="Cue">
-      <h3>When you’ll do it</h3>
-      <Field label="I’ll do it after…" value={text} onChange={(e) => setText(e.target.value)} />
-      <Field label="Reminder time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+    <section className="ui-stackv" aria-label={t('Cue')}>
+      <h3>{t('When you’ll do it')}</h3>
+      <Field label={t('I’ll do it after…')} value={text} onChange={(e) => setText(e.target.value)} />
+      <Field label={t('Reminder time')} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
       <Button variant="outline" onClick={save}>
-        Save the cue
+        {t('Save the cue')}
       </Button>
     </section>
   )
@@ -99,13 +100,13 @@ function CueForm({ card }: { card: CardView }) {
 function Journal({ card, today }: { card: CardView; today: LocalDate }) {
   if (!card.journal.length) return null
   return (
-    <section className="ui-stackv" aria-label="Your notes">
-      <h3>Your notes</h3>
+    <section className="ui-stackv" aria-label={t('Your notes')}>
+      <h3>{t('Your notes')}</h3>
       <ul className="td-journal">
         {card.journal.map((entry) => (
           <li key={entry.date}>
-            <b>{entry.date === today ? 'Today' : longDate(entry.date)}</b>
-            {entry.person && <span>{`With ${entry.person}`}</span>}
+            <b>{entry.date === today ? t('Today') : longDate(entry.date)}</b>
+            {entry.person && <span>{t('With {person}', { person: entry.person })}</span>}
             {entry.text && <span className="td-written">{entry.text}</span>}
           </li>
         ))}
@@ -124,37 +125,37 @@ export function RunSheet({ runId }: { runId?: string }) {
 
   /** Until the first check-in, its week can still get another card (D23). */
   const swap = async () => {
-    if (!(await run({ type: 'swapWeek', week: mondayOf(today!.date) }, 'Here’s another card.'))) return
+    if (!(await run({ type: 'swapWeek', week: mondayOf(today!.date) }, t('Here’s another card.')))) return
     void countSwap(card!.challenge.id).catch(() => {})
     close()
   }
   const stop = async () => {
     if (!(await run({ type: 'stopRun', runId: runId! }))) return
     saveTimer(runId!, undefined)
-    toast('Card stopped.')
+    toast(t('Card stopped.'))
     close()
   }
 
   return (
-    <Sheet title="Card details" onClose={close}>
-      {today && !card && <p>That card isn’t running any more.</p>}
+    <Sheet title={t('Card details')} onClose={close}>
+      {today && !card && <p>{t('That card isn’t running any more.')}</p>}
       {today && card && (
         <>
           <Card card={card} />
-          {card.leaving && <p>This is its last week.</p>}
+          {card.leaving && <p>{t('This is its last week.')}</p>}
           {card.canSwap && (
             <Button variant="outline" onClick={swap}>
-              Swap for another card
+              {t('Swap for another card')}
             </Button>
           )}
           {card.canSwapForBoon && (
             <Button variant="outline" onClick={() => replace('swap', card.runId)}>
-              Swap for 1 boon
+              {t('Swap for 1 boon')}
             </Button>
           )}
           {card.canUndo && (
-            <Button variant="outline" onClick={() => run({ type: 'undoCheckIn', runId: card.runId, date: today.date }, 'Undone.')}>
-              Undo today’s check-in
+            <Button variant="outline" onClick={() => run({ type: 'undoCheckIn', runId: card.runId, date: today.date }, t('Undone.'))}>
+              {t('Undo today’s check-in')}
             </Button>
           )}
           <Journal card={card} today={today.date} />
@@ -162,26 +163,26 @@ export function RunSheet({ runId }: { runId?: string }) {
           {/* A card that lasts all day has no “after what” (D39). */}
           {!card.challenge.evening && <CueForm card={card} />}
           {detailKind(card.challenge) && <DetailForm key={card.runId} card={card} kind={detailKind(card.challenge)!} />}
-          {card.challenge.safety === 'smoking' && <p className="ui-quiet">{safetyChecks.smoking.limits[0]}</p>}
+          {card.challenge.safety === 'smoking' && <p className="ui-quiet">{tr(safetyChecks.smoking.limits[0]!)}</p>}
           {stopping ? (
             <Notice
-              title="Stop this card?"
+              title={t('Stop this card?')}
               actions={
                 <>
                   <Button variant="outline" onClick={stop}>
-                    Stop it
+                    {t('Stop it')}
                   </Button>
                   <Button variant="outline" onClick={() => setStopping(false)}>
-                    Keep it
+                    {t('Keep it')}
                   </Button>
                 </>
               }
             >
-              It leaves your week. Your good weeks stay in your year.
+              {t('It leaves your week. Your good weeks stay in your year.')}
             </Notice>
           ) : (
             <Button variant="quiet" onClick={() => setStopping(true)}>
-              Stop this card
+              {t('Stop this card')}
             </Button>
           )}
         </>

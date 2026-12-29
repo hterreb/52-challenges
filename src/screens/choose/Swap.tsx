@@ -14,6 +14,7 @@ import { SafetyAdvice, SafetyQuestion } from './Safety'
 import { Refused, Step } from './text'
 import { usePlan } from './usePlan'
 import type { CueDraft } from './CuePicker'
+import { t, tr } from '../../i18n'
 
 export function SwapSheet({ runId }: { runId: string }) {
   const { close, toast } = useNav()
@@ -29,14 +30,14 @@ export function SwapSheet({ runId }: { runId: string }) {
 
   const old = plan?.today.cards.find((c) => c.runId === runId)
   const challenge = plan && engine.allChallenges(plan.state).find((c) => c.id === id)
-  if (!plan || !old) return <Sheet title="Swap a card" onClose={close}>{plan && <p>That card isn’t running any more.</p>}</Sheet>
+  if (!plan || !old) return <Sheet title={t('Swap a card')} onClose={close}>{plan && <p>{t('That card isn’t running any more.')}</p>}</Sheet>
   const { country } = plan.state.settings
 
   const swap = async (card: CardSetup, cleared = false): Promise<Refusal | 'notSaved' | undefined> => {
     try {
       const result = await dispatch({ type: 'swapCard', runId, ...card, cleared })
       if (!result.ok) return result.reason
-      toast('Swapped. Your days so far stay.')
+      toast(t('Swapped. Your days so far stay.'))
       close()
     } catch {
       return 'notSaved'
@@ -68,7 +69,7 @@ export function SwapSheet({ runId }: { runId: string }) {
     }
     const shared = { kind: kind!, country, busy, problem: problem && <Refused reason={problem} country={country} />, onPass: pass, onOther: back }
     return (
-      <Sheet title={advice ? check.advice!.title : 'Before you swap'} onClose={close}>
+      <Sheet title={advice ? tr(check.advice!.title) : t('Before you swap')} onClose={close}>
         {advice ? (
           <SafetyAdvice key="advice" {...shared} />
         ) : (
@@ -76,7 +77,7 @@ export function SwapSheet({ runId }: { runId: string }) {
             key={kind}
             {...shared}
             suit={challenge.suit}
-            about={{ heading: kind === challenge.safety ? challenge.title : `${challenge.title}. ${check.title}`, note: 'Your answer isn’t saved.' }}
+            about={{ heading: kind === challenge.safety ? tr(challenge.title) : `${tr(challenge.title)}. ${tr(check.title)}`, note: t('Your answer isn’t saved.') }}
             onSome={some}
           />
         )}
@@ -86,7 +87,7 @@ export function SwapSheet({ runId }: { runId: string }) {
 
   if (writing) {
     return (
-      <Sheet title="Write your own" onClose={close}>
+      <Sheet title={t('Write your own')} onClose={close}>
         <Step key="own">
           <OwnForm
             country={country}
@@ -103,16 +104,16 @@ export function SwapSheet({ runId }: { runId: string }) {
   }
   if (!challenge) {
     return (
-      <Sheet title={`Swap “${old.challenge.title}”`} onClose={close}>
+      <Sheet title={t('Swap “{title}”', { title: tr(old.challenge.title) })} onClose={close}>
         <Step key="library">
-          <p>The days you’ve filled in stay, and the new card takes the rest of the week. The week still counts, but it earns no boon.</p>
+          <p>{t('The days you’ve filled in stay, and the new card takes the rest of the week. The week still counts, but it earns no boon.')}</p>
           <Library plan={plan} onPick={setId} onOwn={() => setWriting(true)} />
         </Step>
       </Sheet>
     )
   }
   return (
-    <Sheet title={challenge.title} onClose={close}>
+    <Sheet title={tr(challenge.title)} onClose={close}>
       <Step key="amount">
         <AmountStep
           plan={plan}

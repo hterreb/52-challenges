@@ -178,7 +178,7 @@ The first release does not show these, even where the code is already written. *
 
 ### Later
 
-A shared week with a friend, more languages, and app store versions that can read screen time and sleep data.
+A shared week with a friend, languages other than English and German **[D79]**, and app store versions that can read screen time and sleep data.
 
 ## Safety
 

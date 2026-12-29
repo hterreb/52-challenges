@@ -3,8 +3,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { AppState } from '../domain/types'
 import { dispatch, eraseEverything, exportForSync, loadDevice, loadState } from '../store'
 import { fakeServer } from '../test/server'
+import { MAX_SYNC_COPIES } from './contract'
 import { decrypt, deriveKeys, encrypt, newCode } from './crypto'
-import { deleteFromServer, disableSync, enableSync, noteChange, syncNow } from './sync'
+import { eraseWithReminders } from './reminders'
+import { CopyLeft, deleteFromServer, disableSync, enableSync, noteChange, syncNow } from './sync'
 
 let server: Awaited<ReturnType<typeof fakeServer>>
 beforeAll(async () => {
@@ -182,5 +184,57 @@ describe('private sync', () => {
     expect(await syncNow()).toBe('deleted')
     await syncNow()
     expect(await stored()).toEqual([])
+  })
+
+  it('erasing everything deletes the copy too, or erases nothing (D78)', async () => {
+    await setUp()
+    await enableSync()
+    server.online = false
+    await expect(eraseWithReminders()).rejects.toBeInstanceOf(CopyLeft)
+    expect((await loadState()).settings.adult).toBe(true)
+    expect(await sync()).toBeDefined()
+    server.online = true
+    await eraseWithReminders()
+    expect(await stored()).toEqual([])
+    expect(await sync()).toBeUndefined()
+    expect((await loadState()).settings.adult).toBe(false)
+  })
+
+  it('an answer that comes after erasing brings nothing back (D78)', async () => {
+    await setUp()
+    await addPerson('Ana')
+    await enableSync()
+    // Another window erases while this one waits for the copy.
+    server.before = { method: 'GET', run: () => eraseEverything() }
+    await syncNow()
+    expect(await names()).toEqual([])
+    expect(await sync()).toBeUndefined()
+    expect(server.seen.filter((r) => r.method === 'PUT')).toHaveLength(1)
+  })
+
+  it('erasing waits for a sync that runs, and wins', async () => {
+    await setUp()
+    await addPerson('Ana')
+    await enableSync()
+    await addPerson('Ben')
+    await Promise.all([syncNow(), eraseWithReminders()])
+    expect(await names()).toEqual([])
+    expect(await stored()).toEqual([])
+  })
+
+  it('says when the server has no room (D78)', async () => {
+    await setUp()
+    await server.DB.prepare(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${MAX_SYNC_COPIES})
+       INSERT INTO sync SELECT 'made-up-' || i, 'x', 1, 'x', 0 FROM n`,
+    ).run()
+    expect(await enableSync()).toBe('full')
+    expect(await stored()).toHaveLength(MAX_SYNC_COPIES)
+    // It goes out as soon as there is room.
+    await server.DB.prepare('DELETE FROM sync WHERE id = ?').bind('made-up-1').run()
+    expect(await syncNow()).toBeUndefined()
+    // A copy that is there can still be written.
+    await addPerson('Ana')
+    expect(await syncNow()).toBeUndefined()
   })
 })

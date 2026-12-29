@@ -9,9 +9,10 @@ import {
 import { useInstall } from '../../pwa'
 import { Button, Notice } from '../../ui'
 import { MoveToApp } from '../setup/Install'
+import { locale, t, tn, type Text } from '../../i18n'
 import './settings.css'
 
-const REFUSALS: Record<BackupProblem, string> = {
+const REFUSALS: Record<BackupProblem, Text> = {
   tooLarge: 'That file is too big to be a backup.',
   unreadable: 'That file couldn’t be read. Choose a backup file saved by this app.',
   notABackup: 'That file isn’t a backup from this app.',
@@ -19,12 +20,13 @@ const REFUSALS: Record<BackupProblem, string> = {
   newerFormat: 'That backup was made by a newer version of the app. Update the app, then load it again.',
   damaged: 'Parts of that file are damaged, so nothing was loaded. Try another backup.',
 }
-const UNCHANGED = ' What’s on your phone hasn’t changed.'
+const UNCHANGED: Text = 'What’s on your phone hasn’t changed.'
+const unchanged = (reason: Text) => `${t(reason)} ${t(UNCHANGED)}`
 
-export const FILE_WARNING = 'Anyone who has the file can read it, journal entries too.'
+export const FILE_WARNING: Text = 'Anyone who has the file can read it, journal entries too.'
 
 const day = (at: Instant) =>
-  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(at)
+  new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).format(at)
 
 /** Share sheet where files can be shared, otherwise a download. False if the person closed the share sheet. */
 async function handOver(blob: Blob, filename: string): Promise<boolean> {
@@ -55,18 +57,15 @@ export async function saveBackup(lastBackupAt?: Instant): Promise<boolean> {
 }
 
 function summary(data: AppState) {
-  const count = (list: { deleted?: true }[], one: string, many = `${one}s`) => {
-    const n = list.filter((r) => !r.deleted).length
-    return `${n} ${n === 1 ? one : many}`
-  }
+  const count = (list: { deleted?: true }[], one: Text, many: Text) => tn(list.filter((r) => !r.deleted).length, one, many)
   return [
     // The rows name every week with something in it. `weeks` holds only those that were looked back on.
-    count([...new Map(data.runWeeks.filter((r) => !r.deleted).map((r) => [r.weekId, r])).values()], 'week'),
-    count(data.runs.filter((r) => r.state !== 'finished'), 'card on the go or kept', 'cards on the go or kept'),
-    count(data.checkIns, 'check-in'),
-    count(data.own, 'card of your own', 'cards of your own'),
+    count([...new Map(data.runWeeks.filter((r) => !r.deleted).map((r) => [r.weekId, r])).values()], '1 week', '{n} weeks'),
+    count(data.runs.filter((r) => r.state !== 'finished'), '1 card on the go or kept', '{n} cards on the go or kept'),
+    count(data.checkIns, '1 check-in', '{n} check-ins'),
+    count(data.own, '1 card of your own', '{n} cards of your own'),
     // Parts of a later release show only where the file holds some (D43).
-    ...[count(data.people, 'person', 'people'), count(data.outings, 'outing')].filter((line) => !line.startsWith('0 ')),
+    ...[count(data.people, '1 person', '{n} people'), count(data.outings, '1 outing', '{n} outings')].filter((line) => !line.startsWith('0 ')),
   ]
 }
 
@@ -100,9 +99,9 @@ export function LoadBackup() {
     try {
       const contents = await readBackup(file)
       if (contents.ok) setPending({ file, contents })
-      else setProblem(REFUSALS[contents.reason] + UNCHANGED)
+      else setProblem(unchanged(REFUSALS[contents.reason]))
     } catch {
-      setProblem(REFUSALS.unreadable + UNCHANGED)
+      setProblem(unchanged(REFUSALS.unreadable))
     }
   }
 
@@ -110,14 +109,14 @@ export function LoadBackup() {
     try {
       const result = await restoreBackup(pending!.file)
       if (!result.ok) {
-        setProblem(REFUSALS[result.reason] + UNCHANGED)
+        setProblem(unchanged(REFUSALS[result.reason]))
         setPending(undefined)
         return
       }
       goTo('today')
-      toast('Your backup is loaded.')
+      toast(t('Your backup is loaded.'))
     } catch {
-      setProblem('The backup couldn’t be saved on this phone.' + UNCHANGED)
+      setProblem(unchanged('The backup couldn’t be saved on this phone.'))
     }
   }
 
@@ -125,14 +124,14 @@ export function LoadBackup() {
   return (
     <>
       <Button variant="outline" onClick={() => input.current!.click()}>
-        Load a backup
+        {t('Load a backup')}
       </Button>
       <input
         ref={input}
         className="ui-sr"
         type="file"
         accept="text/plain,.txt,application/json,.json"
-        aria-label="Backup file"
+        aria-label={t('Backup file')}
         tabIndex={-1}
         onChange={(e) => {
           const file = e.target.files?.[0]
@@ -142,23 +141,23 @@ export function LoadBackup() {
       />
       {pending && (
         <Notice
-          title="Replace what’s on this phone?"
+          title={t('Replace what’s on this phone?')}
           actions={[
             <Button key="yes" variant="outline" onClick={() => void replace()}>
-              Replace with this backup
+              {t('Replace with this backup')}
             </Button>,
             <Button key="no" variant="outline" onClick={() => setPending(undefined)}>
-              Keep what I have
+              {t('Keep what I have')}
             </Button>,
           ]}
         >
-          <p>{made ? `This backup was made on ${day(made)}. It holds:` : 'This backup holds:'}</p>
+          <p>{made ? t('This backup was made on {date}. It holds:', { date: day(made) }) : t('This backup holds:')}</p>
           <ul>
             {summary(pending.contents.data).map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
-          <p>Everything on this phone now is replaced by it.</p>
+          <p>{t('Everything on this phone now is replaced by it.')}</p>
         </Notice>
       )}
       {problem && <p role="alert">{problem}</p>}
@@ -180,25 +179,25 @@ export function Backup({ startOn, children }: { startOn?: string; children: Reac
   async function save() {
     setMessage(undefined)
     try {
-      if (await saveBackup(last)) setMessage('Your backup file is ready. Keep it somewhere safe.')
+      if (await saveBackup(last)) setMessage(t('Your backup file is ready. Keep it somewhere safe.'))
     } catch {
-      setMessage('The backup file couldn’t be made. Please try again.')
+      setMessage(t('The backup file couldn’t be made. Please try again.'))
     }
   }
 
   return (
     <>
       <section className="ui-stackv" aria-labelledby="st-backup">
-        <h3 id="st-backup">Backup</h3>
-        <p>Everything stays on this phone. A backup file brings it to a new one. You can keep it in Google Drive, iCloud or anywhere you like.</p>
-        <p>{last ? `Last backup: ${day(last)}.` : 'No backup yet.'}</p>
-        {old && <p className="ui-quiet">It’s been more than 30 days. A new one only takes a moment.</p>}
-        <Button onClick={() => void save()}>Save a backup</Button>
-        <p className="ui-quiet">{FILE_WARNING}</p>
+        <h3 id="st-backup">{t('Backup')}</h3>
+        <p>{t('Everything stays on this phone. A backup file brings it to a new one. You can keep it in Google Drive, iCloud or anywhere you like.')}</p>
+        <p>{last ? t('Last backup: {date}.', { date: day(last) }) : t('No backup yet.')}</p>
+        {old && <p className="ui-quiet">{t('It’s been more than 30 days. A new one only takes a moment.')}</p>}
+        <Button onClick={() => void save()}>{t('Save a backup')}</Button>
+        <p className="ui-quiet">{t(FILE_WARNING)}</p>
         <p role="status">{message}</p>
         <LoadBackup />
         {kept !== undefined && (
-          <p>{kept ? 'This phone protects the app’s data.' : 'This phone may clear the app’s data if it runs out of space.'}</p>
+          <p>{kept ? t('This phone protects the app’s data.') : t('This phone may clear the app’s data if it runs out of space.')}</p>
         )}
         {children}
       </section>

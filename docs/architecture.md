@@ -32,6 +32,7 @@ screen <- view model        <- engine.todayView(state, now) ...   <- state   <- 
 | `src/domain/engine/` | Rules, view models, the year plan, badges | Pure functions, tested |
 | `src/domain/library/` | The challenges | Data only |
 | `src/domain/safety/` | Safety checks, word detection, support contacts | Data and pure functions |
+| `src/i18n/` | The German texts and the functions `t`, `tn` and `tr` | See “Languages” |
 | `src/store/` | Dexie, `dispatch`, hooks, backup, merge | Exports from `src/store/index.ts` |
 | `src/ui/` | Tokens, fonts, card, buttons and other shared components | No data access |
 | `src/screens/<name>/` | One folder per screen group | Uses `src/ui` and `src/store` |
@@ -42,6 +43,14 @@ screen <- view model        <- engine.todayView(state, now) ...   <- state   <- 
 | `e2e/` | Playwright tests | |
 
 `src/App.tsx` chooses the screen from `TodayView.mode` and the open tab. Detail screens open as full-screen sheets.
+
+## Languages (D79)
+
+- The English text is the key: `t('Not today')`. `src/i18n/de.ts` holds the German one. A text without a German version does not compile, because `t` takes only keys of that file.
+- `tn(n, one, many)` chooses between a text for 1 and one for every other number. `tr(text)` translates data, such as the title of a card, and leaves the person’s own words as they are.
+- State, view models’ IDs and backups hold English. Only the sentences of a view model, such as `CardView.label`, are in the language of the app.
+- `Main` in `src/App.tsx` sets the language before it draws. The service worker sets it before it writes a reminder.
+- A text after “|” in a key is for the translator only: `t('Light|theme')`.
 
 ## Error reports (D56)
 

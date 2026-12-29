@@ -50,6 +50,16 @@ it('reaches the first card on the fourth screen, with the choices saved', async 
   expect(settings.country).toBeTruthy()
 })
 
+it('starts in the language of the phone, and the first screen can change it (D79)', async () => {
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE', 'en'])
+  render(<App />)
+  await title('Bist du 18 oder älter?')
+  expect(document.documentElement.lang).toBe('de')
+  fireEvent.click(screen.getByRole('radio', { name: 'English' }))
+  await title('Are you 18 or over?')
+  expect((await loadDevice()).language).toBe('en')
+})
+
 it('saves nothing for someone under 18', async () => {
   render(<App />)
   await tap('No, I’m under 18')

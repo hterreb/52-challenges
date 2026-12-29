@@ -22,7 +22,7 @@ If two of them disagree and `decisions.md` does not settle it, say so. Do not pi
 - Lock-screen text never names a challenge unless the person turned that on.
 - Nothing leaves the device without consent. No trackers, no third-party requests at runtime.
 - This repository is public. Never commit keys, tokens, personal data or local paths.
-- English only, British spelling, curly apostrophes in interface text.
+- Code, docs and commits are in English, with British spelling and curly apostrophes in interface text. The interface is in English and German (D79): write the English text with `t()` and add the German one to `src/i18n/de.ts`. Without it, the code does not compile. The German wording rules are at the top of that file.
 
 ## Commands
 

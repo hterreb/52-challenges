@@ -5,6 +5,7 @@ import { addDays } from '../domain/engine/dates'
 import type { CardView, DeviceSettings, TodayView } from '../domain/types'
 import { loadDevice, loadState } from '../store/db'
 import { setIconBadge } from './badge'
+import { languageFor, setLanguage, t, tn, tr } from '../i18n'
 
 /** A card that waits for the evening counts too, and one that waits for the safety answer: the reminder leads there. */
 const openCards = (today: TodayView): CardView[] => today.cards.filter((card) => card.canCheckIn || card.opensAt || card.waitsForSafety)
@@ -19,18 +20,18 @@ const isYesterdayOpen = (today: TodayView, { challenge, pastDays }: CardView) =>
 
 /** Lock-screen text. It names a challenge only if the person turned that on. `today` is missing if reading failed. */
 export function reminderText(today: TodayView | undefined, showNames: boolean, isMorning = false): string {
-  if (today?.mode === 'paused' || today?.mode === 'waiting') return 'Nothing to do today.'
+  if (today?.mode === 'paused' || today?.mode === 'waiting') return t('Nothing to do today.')
   if (today?.mode === 'running') {
     // The extra reminder in the morning, for a “Go without” day that was not checked in (D58).
-    const forgotten = isMorning ? today.cards.filter((card) => isYesterdayOpen(today, card)).map((card) => card.challenge.title) : []
-    if (forgotten.length) return showNames ? `Yesterday is still open: ${forgotten.join(', ')}.` : 'Yesterday is still open.'
-    const titles = openCards(today).map((card) => card.challenge.title)
-    if (titles.length === 0) return 'Done for today.'
+    const forgotten = isMorning ? today.cards.filter((card) => isYesterdayOpen(today, card)).map((card) => tr(card.challenge.title)) : []
+    if (forgotten.length) return showNames ? t('Yesterday is still open: {titles}.', { titles: forgotten.join(', ') }) : t('Yesterday is still open.')
+    const titles = openCards(today).map((card) => tr(card.challenge.title))
+    if (titles.length === 0) return t('Done for today.')
     if (showNames) {
-      return `${titles.length === 1 ? 'Your card is' : 'Your cards are'} waiting: ${titles.join(', ')}.`
+      return tn(titles.length, 'Your card is waiting: {titles}.', 'Your cards are waiting: {titles}.', { titles: titles.join(', ') })
     }
   }
-  return 'Your card is waiting.'
+  return t('Your card is waiting.')
 }
 
 /**
@@ -39,11 +40,14 @@ export function reminderText(today: TodayView | undefined, showNames: boolean, i
  */
 export async function showReminder(registration: ServiceWorkerRegistration): Promise<void> {
   const at = new Date()
+  setLanguage(languageFor())
   let today: TodayView | undefined
   let reminders: DeviceSettings['reminders'] | undefined
   try {
     today = engine.todayView(await loadState(), at)
-    reminders = (await loadDevice()).reminders
+    const device = await loadDevice()
+    reminders = device.reminders
+    setLanguage(languageFor(device.language))
   } catch {
     // Show the general text.
   }

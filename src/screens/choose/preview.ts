@@ -1,5 +1,6 @@
 import { amountText } from '../../domain/engine/views'
 import type { Amount, CardView, Challenge, Cue } from '../../domain/types'
+import { tr } from '../../i18n'
 
 /** A card that has not started, drawn like a real one. */
 export function preview(challenge: Challenge, amount: Amount, cue?: Cue): CardView {
@@ -32,6 +33,6 @@ export function preview(challenge: Challenge, amount: Amount, cue?: Cue): CardVi
     lightCostsBoon: false,
     waitsForSafety: false,
     journal: [],
-    label: `${challenge.title}. ${amountText(amount)}.`,
+    label: `${tr(challenge.title)}. ${amountText(amount)}.`,
   }
 }

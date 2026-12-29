@@ -2,6 +2,7 @@ import { useNav } from '../../nav'
 import { useToday } from '../../store'
 import { Button, Sheet } from '../../ui'
 import { useActions } from './actions'
+import { t, tr } from '../../i18n'
 import './today.css'
 
 function Option({ label, hint, onClick }: { label: string; hint: string; onClick: () => void }) {
@@ -20,28 +21,28 @@ export function NotTodaySheet({ runId }: { runId: string }) {
   const card = useToday()?.cards.find((c) => c.runId === runId)
 
   const lighter = async () => {
-    if (await run({ type: 'changeLevel', runId, level: 'light' }, 'Light version it is.')) close()
+    if (await run({ type: 'changeLevel', runId, level: 'light' }, t('Light version it is.'))) close()
   }
   const leave = () => {
-    toast('Today stays open.')
+    toast(t('Today stays open.'))
     close()
   }
 
   return (
-    <Sheet title="Not today" onClose={close}>
-      <p>That’s fine. What would help?</p>
+    <Sheet title={t('Not today')} onClose={close}>
+      <p>{t('That’s fine. What would help?')}</p>
       {card && card.level !== 'light' && card.nextLevel !== 'light' && (
         <Option
-          label="Go lighter"
-          hint={`${card.challenge.light.text}.${card.lightCostsBoon ? ' This week then earns no boon.' : ''}`}
+          label={t('Go lighter')}
+          hint={`${tr(card.challenge.light.text)}.${card.lightCostsBoon ? ' ' + t('This week then earns no boon.') : ''}`}
           onClick={() => void lighter()}
         />
       )}
-      <Option label="Pause" hint="A holiday, illness or a hard time." onClick={() => replace('boons')} />
-      <Option label="Leave it" hint="Today stays open. You can still fill it in." onClick={leave} />
+      <Option label={t('Pause')} hint={t('A holiday, illness or a hard time.')} onClick={() => replace('boons')} />
+      <Option label={t('Leave it')} hint={t('Today stays open. You can still fill it in.')} onClick={leave} />
       <div className="ui-grow" />
       <Button variant="quiet" onClick={close}>
-        Back
+        {t('Back')}
       </Button>
     </Sheet>
   )

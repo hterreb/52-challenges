@@ -8,6 +8,7 @@ import { now } from './clock'
 import * as store from './db'
 import { mergeStates } from './merge'
 import { parseState } from './validate'
+import { currentLanguage } from '../i18n'
 
 export { now } from './clock'
 export { loadDevice, loadState } from './db'
@@ -111,16 +112,20 @@ export function exportForSync(): Promise<AppState> {
   return store.loadStored()
 }
 
-/** Merges the other device’s data into this one. `false`: the data is not valid, and nothing changed. */
-export async function applySync(remote: unknown): Promise<boolean> {
+/**
+ * Merges the other device’s data into this one, if sync still runs with this code: everything may have been erased since
+ * the request was sent (D78). 'invalid' and 'off' changed nothing.
+ */
+export async function applySync(remote: unknown, code: string | undefined): Promise<'applied' | 'invalid' | 'off'> {
   const clean = parseState(remote)
-  if (!clean) return false
-  await save(() =>
-    store.db.transaction('rw', store.TABLES, async () => {
+  if (!clean) return 'invalid'
+  return save(() =>
+    store.db.transaction('rw', store.db.tables, async () => {
+      if ((await store.loadDevice()).sync?.code !== code) return 'off'
       await store.replaceStored(mergeStates(await store.loadStored(), clean))
+      return 'applied'
     }),
   )
-  return true
 }
 
 /** All tables, the settings of this device included, and what screens keep in localStorage. */
@@ -236,16 +241,17 @@ export function useDevice(): DeviceSettings | undefined {
   return useLiveQuery(() => reading(store.loadDevice), [])
 }
 
+// The views hold sentences for screen readers, so a new language makes new ones.
 export function useToday(): TodayView | undefined {
   const state = useAppState()
   const at = useNow()
-  return useMemo(() => state && engine.todayView(state, at), [state, at])
+  return useMemo(() => state && engine.todayView(state, at), [state, at, currentLanguage()])
 }
 
 export function useYear(year?: number): YearView | undefined {
   const state = useAppState()
   const at = useNow()
-  return useMemo(() => state && engine.yearView(state, at, year), [state, at, year])
+  return useMemo(() => state && engine.yearView(state, at, year), [state, at, year, currentLanguage()])
 }
 
 export function useBoons(): BoonsView | undefined {

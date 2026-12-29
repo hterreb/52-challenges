@@ -290,13 +290,15 @@ export interface Change {
 
 /**
  * off: the server has sync switched off. stale: the server sent an older copy. deleted: the copy
- * on the server is gone. unreadable: the copy cannot be decrypted or is not valid.
+ * on the server is gone. unreadable: the copy cannot be decrypted or is not valid. full: no room for a new copy.
  */
-export type SyncProblem = 'off' | 'unreachable' | 'stale' | 'deleted' | 'unreadable' | 'tooLarge'
+export type SyncProblem = 'off' | 'unreachable' | 'stale' | 'deleted' | 'unreadable' | 'tooLarge' | 'full'
 
 /** Stays on this device: never in a backup, never in sync. */
 export interface DeviceSettings {
   theme: 'system' | 'light' | 'dark'
+  /** Missing: the language of the phone (D79). */
+  language?: 'en' | 'de'
   reminders: {
     on: boolean
     asked: boolean

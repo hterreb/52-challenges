@@ -9,6 +9,7 @@ import type { AppState, DeviceSettings, LocalDate, LocalTime } from '../domain/t
 import { clearShownReminders, currentSubscription, pushSupport, subscribePush, unsubscribePush, type PushSupport, type SubscribeResult } from '../pwa'
 import { eraseEverything, loadDevice, loadState, now, saveDevice } from '../store'
 import { api, queue } from './api'
+import { eraseWithCopy } from './sync'
 import { MAX_QUIET_DAYS, MAX_REMINDER_TIMES, type PushKeyResponse, type ReminderCreated, type ReminderRequest } from './contract'
 
 type Reminders = DeviceSettings['reminders']
@@ -184,21 +185,23 @@ export function turnRemindersOff() {
 }
 
 /**
- * “Erase everything”: the server entry and the push subscription go first. The data is erased in any
- * case. False: the server could not be reached, so its entry is still there.
+ * “Erase everything”: what is on the server goes first. False: the reminder server could not be reached, so its entry is
+ * still there, and the data is erased all the same. Throws `CopyLeft` if a synced copy is left: then nothing is erased.
  */
 export function eraseWithReminders(): Promise<boolean> {
-  return inOrder(async () => {
-    const { server } = (await loadDevice()).reminders
-    let removed = true
-    if (server) {
-      const { status } = await api('DELETE', `/api/reminders/${server.id}`, { token: server.secret })
-      removed = status === 200 || status === 404
-    }
-    await unsubscribePush().catch(() => {})
-    await eraseEverything()
-    return removed
-  })
+  return inOrder(() =>
+    eraseWithCopy(async () => {
+      const { server } = (await loadDevice()).reminders
+      let removed = true
+      if (server) {
+        const { status } = await api('DELETE', `/api/reminders/${server.id}`, { token: server.secret })
+        removed = status === 200 || status === 404
+      }
+      await unsubscribePush().catch(() => {})
+      await eraseEverything()
+      return removed
+    }),
+  )
 }
 
 export const setShowNames = (showNames: boolean) =>

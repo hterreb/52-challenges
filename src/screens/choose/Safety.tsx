@@ -5,6 +5,7 @@ import type { SafetyKind, Suit } from '../../domain/types'
 import { useNav } from '../../nav'
 import { Button, SuitIcon } from '../../ui'
 import { Step, Support } from './text'
+import { t, tr } from '../../i18n'
 
 interface CheckProps {
   kind: SafetyKind
@@ -31,19 +32,19 @@ export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onS
         <SuitIcon suit={suit} />
         <h3>{about.heading}</h3>
       </div>
-      <p>{check.intro}</p>
+      <p>{tr(check.intro)}</p>
       {check.items.length > 0 && (
         <ul className="ch-list">
           {check.items.map((item) => (
-            <li key={item}>{item}</li>
+            <li key={item}>{tr(item)}</li>
           ))}
         </ul>
       )}
-      {!running && check.footnote && <p>{check.footnote}</p>}
+      {!running && check.footnote && <p>{tr(check.footnote)}</p>}
       {about.note && <p className="ui-quiet">{about.note}</p>}
       {check.limits.map((limit) => (
         <p key={limit} className="ui-quiet">
-          {limit}
+          {tr(limit)}
         </p>
       ))}
       {!check.answers && check.support && <Support country={country} kind={check.support} />}
@@ -54,25 +55,25 @@ export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onS
           // Both look the same, so neither is the “right” button.
           <>
             <Button variant="outline" disabled={busy} onClick={onPass}>
-              {check.answers.none}
+              {tr(check.answers.none)}
             </Button>
             <Button variant="outline" disabled={busy} onClick={onSome}>
-              {check.answers.some}
+              {tr(check.answers.some)}
             </Button>
           </>
         ) : (
           <>
             <Button disabled={busy} onClick={onPass}>
-              {running ? 'Keep this card' : 'Take this card'}
+              {running ? t('Keep this card') : t('Take this card')}
             </Button>
             <Button variant="quiet" onClick={onOther}>
-              {running ? 'Stop this card' : 'Choose another card'}
+              {running ? t('Stop this card') : t('Choose another card')}
             </Button>
           </>
         )}
         {about.onLater && (
           <Button variant="quiet" onClick={about.onLater}>
-            Ask me later
+            {t('Ask me later')}
           </Button>
         )}
       </div>
@@ -90,33 +91,33 @@ export function SafetyAdvice({ kind, country, busy, problem, onPass, onOther, ru
   const leads = check.support && check.blocks
   return (
     <Step>
-      <p>{advice.body}</p>
+      <p>{tr(advice.body)}</p>
       {advice.emergency && (
         <div className="ch-box">
-          <b>{advice.emergency.title}</b>
-          <p>{advice.emergency.body}</p>
-          <p>{number ? <a href={`tel:${number}`}>Call {number}</a> : 'Call your local emergency number.'}</p>
+          <b>{tr(advice.emergency.title)}</b>
+          <p>{tr(advice.emergency.body)}</p>
+          <p>{number ? <a href={`tel:${number}`}>{t('Call {number}', { number })}</a> : t('Call your local emergency number.')}</p>
         </div>
       )}
-      {advice.after && <p>{advice.after}</p>}
+      {advice.after && <p>{tr(advice.after)}</p>}
       {check.support && <Support country={country} kind={check.support} />}
       <div className="ui-grow" />
       {problem}
       <div className="ui-stackv">
         {check.support && (
           <Button variant={leads ? 'solid' : 'outline'} onClick={() => open('support')}>
-            Find support near me
+            {t('Find support near me')}
           </Button>
         )}
         {check.blocks ? (
-          <Button variant={leads ? 'outline' : 'solid'} onClick={onOther}>{running ? 'Back to today' : 'Choose another card'}</Button>
+          <Button variant={leads ? 'outline' : 'solid'} onClick={onOther}>{running ? t('Back to today') : t('Choose another card')}</Button>
         ) : (
           <>
             <Button disabled={busy} onClick={onPass}>
-              {running ? 'Keep this card' : 'Take this card'}
+              {running ? t('Keep this card') : t('Take this card')}
             </Button>
             <Button variant="outline" onClick={onOther}>
-              {running ? 'Stop this card' : 'Choose another card'}
+              {running ? t('Stop this card') : t('Choose another card')}
             </Button>
           </>
         )}

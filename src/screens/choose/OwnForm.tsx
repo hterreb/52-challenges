@@ -7,8 +7,9 @@ import { dispatch } from '../../store'
 import { Button, ChoiceGroup, ChoiceRow, Field, NumberStepper, ScalePicker, SUIT_NAMES, SuitIcon } from '../../ui'
 import { CuePicker, emptyCue, type CueDraft } from './CuePicker'
 import { Refused } from './text'
+import { t, tr, type Text } from '../../i18n'
 
-const CHECK_TYPES: { value: CheckType; label: string; hint: string }[] = [
+const CHECK_TYPES: { value: CheckType; label: Text; hint: Text }[] = [
   { value: 'tap', label: 'One tap', hint: 'Just say it’s done' },
   { value: 'atLeast', label: 'Reach a number', hint: 'Such as 10 pages' },
   { value: 'atMost', label: 'Stay under a number', hint: 'Such as 30 minutes on your phone' },
@@ -97,74 +98,74 @@ export function OwnForm({ country, old, onBack, onSaved }: Props) {
 
   const remove = () =>
     send({ type: 'deleteOwn', id: old!.id }, () => {
-      toast('Card deleted.')
+      toast(t('Card deleted.'))
       close()
     })
 
   return (
     <form className="ch-step" onSubmit={save}>
-      <Field label="What will you do, or go without?" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
+      <Field label={t('What will you do, or go without?')} value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
       <fieldset className="ui-group">
-        <legend className="ui-legend">Suit</legend>
+        <legend className="ui-legend">{t('Suit')}</legend>
         <div className="ch-suits">
           {(Object.keys(SUIT_NAMES) as Suit[]).map((s) => (
             <label key={s} className={`ui-chip ui-suit-${s}`}>
               <input type="radio" name="suit" checked={suit === s} onChange={() => setSuit(s)} />
               <span>
                 <SuitIcon suit={s} />
-                {s === 'people' ? 'People' : SUIT_NAMES[s]}
+                {s === 'people' ? t('People') : t(SUIT_NAMES[s])}
               </span>
             </label>
           ))}
         </div>
       </fieldset>
-      <ScalePicker legend="Active days a week" max={workout ? 4 : 7} value={activeDays} onChange={(n) => setDays(n as DayCount)} />
-      <p className="ui-quiet">The other days are days off. Workouts: four at most.</p>
+      <ScalePicker legend={t('Active days a week')} max={workout ? 4 : 7} value={activeDays} onChange={(n) => setDays(n as DayCount)} />
+      <p className="ui-quiet">{t('The other days are days off. Workouts: four at most.')}</p>
       {counted ? (
         <>
           {checkType !== 'timer' && (
-            <Field label="What are you counting?" hint="Such as pages, glasses or minutes" value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} />
+            <Field label={t('What are you counting?')} hint={t('Such as pages, glasses or minutes')} value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} />
           )}
-          <NumberStepper label="Standard" unit={unitWord || undefined} value={target} onChange={setTarget} min={checkType === 'atMost' ? 0 : 1} />
-          <NumberStepper label="Light" unit={unitWord || undefined} value={lightTarget} onChange={setLightTarget} min={checkType === 'atMost' ? 0 : 1} />
+          <NumberStepper label={t('Standard')} unit={tr(unitWord) || undefined} value={target} onChange={setTarget} min={checkType === 'atMost' ? 0 : 1} />
+          <NumberStepper label={t('Light')} unit={tr(unitWord) || undefined} value={lightTarget} onChange={setLightTarget} min={checkType === 'atMost' ? 0 : 1} />
         </>
       ) : (
         <>
-          <Field label="Standard" hint="Such as 15 minutes" value={standard} maxLength={60} onChange={(e) => setStandard(e.target.value)} />
-          <Field label="Light" hint="An easier version, such as 5 minutes" value={light} maxLength={60} onChange={(e) => setLight(e.target.value)} />
+          <Field label={t('Standard')} hint={t('Such as 15 minutes')} value={standard} maxLength={60} onChange={(e) => setStandard(e.target.value)} />
+          <Field label={t('Light')} hint={t('An easier version, such as 5 minutes')} value={light} maxLength={60} onChange={(e) => setLight(e.target.value)} />
         </>
       )}
-      <ChoiceGroup legend="How do you check in?">
-        {CHECK_TYPES.map((t) => (
-          <ChoiceRow key={t.value} name="check" label={t.label} hint={t.hint} checked={checkType === t.value} onChange={() => setCheckType(t.value)} />
+      <ChoiceGroup legend={t('How do you check in?')}>
+        {CHECK_TYPES.map((c) => (
+          <ChoiceRow key={c.value} name="check" label={t(c.label)} hint={t(c.hint)} checked={checkType === c.value} onChange={() => setCheckType(c.value)} />
         ))}
       </ChoiceGroup>
       {/* D39: other “Go without” cards are checked in at the end of the day. */}
       {!old && suit !== 'without' && <CuePicker value={cue} onChange={setCue} />}
-      {!complete && <p className="ui-quiet">Fill in each part to save your card.</p>}
+      {!complete && <p className="ui-quiet">{t('Fill in each part to save your card.')}</p>}
       {problem && <Refused reason={problem} country={country} />}
       <Button type="submit" disabled={busy || !complete}>
-        Save card
+        {t('Save card')}
       </Button>
       {onBack && (
         <Button variant="quiet" onClick={onBack}>
-          Back
+          {t('Back')}
         </Button>
       )}
       {old &&
         (sure ? (
           <div className="ui-stackv">
-            <p>Delete this card for good?</p>
+            <p>{t('Delete this card for good?')}</p>
             <Button variant="outline" disabled={busy} onClick={remove}>
-              Yes, delete it
+              {t('Yes, delete it')}
             </Button>
             <Button variant="quiet" onClick={() => setSure(false)}>
-              Keep it
+              {t('Keep it')}
             </Button>
           </div>
         ) : (
           <Button variant="quiet" onClick={() => setSure(true)}>
-            Delete card
+            {t('Delete card')}
           </Button>
         ))}
     </form>

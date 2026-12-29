@@ -73,7 +73,14 @@ In the Sentry project, turn on “Prevent Storing of IP Addresses” (Settings, 
 
 ## Private sync
 
-Sync is off: `SYNC_ENABLED` is `"false"` in `wrangler.jsonc`. Do not set it to `"true"` before a legal review (D14).
+Sync is off. Do not turn it on before a legal review (D14). Two switches belong together (D78):
+
+1. `SYNC_ENABLED` in `wrangler.jsonc`: `"true"` lets the server store copies. The test “is off in the committed configuration” in `worker/api.test.ts` has to change too.
+2. `PRIVATE_SYNC` in `src/config.ts`: `true` shows “Private sync” in the settings and its section in the privacy text. The test “describes private sync in the privacy text only where sync is offered” in `src/screens/settings/settings.test.tsx` has to change too.
+
+To turn sync off again, set both back. People can still delete their copy.
+
+The server holds at most 400 copies (`MAX_SYNC_COPIES` in `src/net/contract.ts`), because the free plan has 500 MB for the whole database. With a paid plan, raise the number. If somebody fills the places with made-up copies, delete the ones that were never updated: `DELETE FROM sync WHERE version = 1`. A real phone then makes a new copy after sync is turned off and on again.
 
 ## What the server stores
 

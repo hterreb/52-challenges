@@ -2,7 +2,7 @@
 
 > summary: Rules that were settled after the first draft of the spec, with the reason for each.
 > They win over `product-requirements.md` and `design-guide.html` where those are unclear.
-> IDs (D1 to D77) are stable. Code comments and tests refer to them.
+> IDs (D1 to D79) are stable. Code comments and tests refer to them.
 > D22 to D50 come from the spec audit on 28 December 2026. Where they differ from D1 to D21, they win.
 > D58 to D65 come from the first test on a phone on 28 December 2026. Where they differ from older ones, they win.
 > Replaced: D1 and D2 in full, the 28-day count in D7 (see D31), the noon limit in D10 (see D47), and the 52 weeks from the first Monday in D23 and D49 (see D63). All others still apply.
@@ -84,12 +84,14 @@
 | D75 | Cards can be filtered by category, days a week, difficulty, and who made them: the app, the person, or adapted by the person. “Adapted” means that the card was planned with an amount of the person’s own (D30). Every library card has a difficulty: easy, medium or hard. It rates the standard version for most people. It only helps to find a card: no rule and no random plan uses it. A card the person wrote has none. | 81 cards are too many to read through. |
 | D76 | Set-up has one more step before the plan: reminders and error reports. Both are off, and nothing is ticked in advance. Someone who was asked here is not asked again after the first check-in. Where reminders cannot work yet, such as on an iPhone before the app is installed, the step says why, and the app asks later as before. | The owner asked for it after the second test on a phone. In Settings, both are easy to miss. |
 | D77 | A backup is a text file (`.txt`) with the same content as before. Files that end in `.json` still load. | Browsers do not share `.json` files, so the phone could only download it. As text, the share menu can offer Google Drive, iCloud and mail. |
+| D78 | Private sync (D14) is finished and has its own switch, `PRIVATE_SYNC` in `src/config.ts`. It stays off, like `SYNC_ENABLED` on the server, until the legal review is done, and it no longer waits for the people list and the outings (this changes D43). The privacy text has a section on it, shown only when the switch is on. “Erase everything” deletes the copy on the server first, and says so. If the server cannot be reached, nothing is erased, because the code to delete the copy would be gone. Someone who wants to erase only this phone turns sync off first. An answer that arrives after erasing writes nothing back. The server holds at most 400 copies, so that sync can never use up the space that reminders need. | The security review of 28 December 2026 found these three faults. The owner asked for sync on 29 December 2026. |
+| D79 | The app speaks English and German. It starts in the first language of the phone that it knows, or else in English. The first screen and Settings can change it. The choice stays on this phone and is not part of a backup. What the app stores stays English, such as a card, an amount or a ready-made cue, and is translated where it is shown. Words that a person wrote are never translated. A German text uses “du” and »…« as quotation marks, because the fonts have no others. The words in a person’s own card are checked in both languages, whatever the language of the app (D8). The people list and the outings are not translated while they are hidden (D43). This replaces “more languages” in D18. | The owner asked for it on 29 December 2026. |
 
 ## Open, and only a person can close them
 
-1. A clinician reviews the safety wording and the support contacts. This includes the 16-hour fast (D72) and the button “None of these. I know the risk” (D73). They also decide if the alcohol warning should last longer than days 1 to 3, because withdrawal can last up to 7 days.
+1. A clinician reviews the safety wording and the support contacts. This includes the 16-hour fast (D72) and the button “None of these. I know the risk” (D73). The German wording needs its own review, with a clinician who speaks German (D79). They also decide if the alcohol warning should last longer than days 1 to 3, because withdrawal can last up to 7 days.
 2. Five people try the card and boon screens.
 3. A small group tests on real iPhones and Android phones.
 4. The trademark check for “52 Chaser” (D16) and the logo (D51).
-5. A legal review of sync and of the privacy text.
+5. A legal review of sync and of the privacy text, in English and in German. After it, sync can be switched on (`deploy.md`, “Private sync”).
 6. The launch countries. Partner links (D65) are one way for the app to make money. Someone has to join each partner programme first.

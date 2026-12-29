@@ -1,41 +1,41 @@
 import type { CardView, LocalDate, MakesRoom } from '../../domain/types'
-
-function parts(date: LocalDate, options: Intl.DateTimeFormatOptions) {
-  const [y, m, d] = date.split('-').map(Number)
-  const list = new Intl.DateTimeFormat('en-GB', options).formatToParts(new Date(y!, m! - 1, d))
-  return (type: Intl.DateTimeFormatPartTypes) => list.find((p) => p.type === type)?.value
-}
+import { dateText, t, tn, tr, type Text } from '../../i18n'
 
 /** 'Thursday' */
-export const weekday = (date: LocalDate) => parts(date, { weekday: 'long' })('weekday')!
+export const weekday = (date: LocalDate) => dateText(date, { weekday: 'long' })
 
 /** 'Saturday 9 January' */
-export function longDate(date: LocalDate) {
-  const get = parts(date, { weekday: 'long', day: 'numeric', month: 'long' })
-  return `${get('weekday')} ${get('day')} ${get('month')}`
-}
+export const longDate = (date: LocalDate) => dateText(date, { weekday: 'long', day: 'numeric', month: 'long' })
 
 /** What a day without the challenge is called on this card (D50). */
-export const restWord = (card: CardView) => (card.challenge.workout ? 'Rest day' : 'Day off')
+export const restWord = (card: CardView) => (card.challenge.workout ? t('Rest day') : t('Day off'))
 
-const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
-export const inWords = (n: number) => WORDS[n] ?? String(n)
-
-const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1)
+const WORDS: Text[] = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
+export const inWords = (n: number) => (WORDS[n] ? t(WORDS[n]) : String(n))
 
 /** What is left of the week’s rest days or days off. Nothing to say for a card that runs every day. */
 export function restWords(card: CardView): string | undefined {
   const all = 7 - card.needed
   if (!all) return undefined
   const left = card.restLeft
-  const [one, many] = card.challenge.workout ? ['rest day', 'rest days'] : ['day off', 'days off']
-  if (card.restProposed) return `Today is a good ${one}. ${inWords(left)} left.`
-  if (!left) return `No ${many} left this week.`
+  const { workout } = card.challenge
+  // `n` in words for the start of a sentence, `d` as a digit for the languages that need it elsewhere.
+  const say = (one: Text, many: Text) => t(left === 1 ? one : many, { n: inWords(left), low: inWords(left).toLowerCase(), d: left })
+  if (card.restProposed) {
+    return workout
+      ? say('Today is a good rest day. One left.', 'Today is a good rest day. {n} left.')
+      : say('Today is a good day off. One left.', 'Today is a good day off. {n} left.')
+  }
+  if (!left) return workout ? t('No rest days left this week.') : t('No days off left this week.')
   const used = all - left
-  if (card.challenge.workout && used > 0) return `${capital(inWords(used).toLowerCase())} ${used === 1 ? one : many} used, ${inWords(left).toLowerCase()} left.`
-  return `${inWords(left)} ${left === 1 ? one : many} left.`
+  if (workout && used > 0) {
+    return `${tn(used, 'One rest day used', '{n} rest days used', { n: inWords(used) })}, ${t('{low} left.', { low: inWords(left).toLowerCase(), d: left })}`
+  }
+  return workout ? say('One rest day left.', '{n} rest days left.') : say('One day off left.', '{n} days off left.')
 }
 
 /** 'Read is saved for later', or 'Read waits until Monday 18 January' */
 export const whereTo = ({ challenge, to }: MakesRoom) =>
-  `${challenge.title} ${to === 'saved' ? 'is saved for later' : `waits until ${longDate(to)}`}`
+  to === 'saved'
+    ? t('{title} is saved for later', { title: tr(challenge.title) })
+    : t('{title} waits until {date}', { title: tr(challenge.title), date: longDate(to) })

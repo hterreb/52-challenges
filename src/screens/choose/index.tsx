@@ -12,6 +12,7 @@ import { Rows } from './rows'
 import { longDate, shortDate, Step } from './text'
 import { usePlan } from './usePlan'
 import { putLine } from './Week'
+import { t, tr } from '../../i18n'
 import './choose.css'
 
 export { SwapSheet } from './Swap'
@@ -21,19 +22,19 @@ export { WeekSheet } from './Week'
 export function ChooseScreen() {
   const { open } = useNav()
   return (
-    <Screen title="Your card this week">
+    <Screen title={t('Your card this week')}>
       <p>
-        <b>No card to suggest right now.</b>
+        <b>{t('No card to suggest right now.')}</b>
       </p>
-      <p>Choose one for next week, write your own, or bring back hidden cards and topics in Settings.</p>
+      <p>{t('Choose one for next week, write your own, or bring back hidden cards and topics in Settings.')}</p>
       <div className="ui-grow" />
       <div className="ui-stackv">
-        <Button onClick={() => open('choose')}>Choose a card</Button>
+        <Button onClick={() => open('choose')}>{t('Choose a card')}</Button>
         <Button variant="outline" onClick={() => open('own')}>
-          Write your own
+          {t('Write your own')}
         </Button>
         <Button variant="quiet" onClick={() => open('settings')}>
-          Open Settings
+          {t('Open Settings')}
         </Button>
       </div>
     </Screen>
@@ -46,30 +47,30 @@ export function WaitingScreen({ today }: { today: TodayView }) {
   const first = today.weekIndex === 0
   const { startsOn } = today
   return (
-    <Screen title={startsOn ? 'Starts Monday' : 'Your next week'} right={<BoonBalance balance={today.boons} onClick={() => open('boons')} />}>
+    <Screen title={startsOn ? t('Starts Monday') : t('Your next week')} right={<BoonBalance balance={today.boons} onClick={() => open('boons')} />}>
       {today.cards.map((card) => (
         <Card key={card.runId} card={card} />
       ))}
       {startsOn ? (
         <p>
-          Your {first ? 'first' : 'next'} card starts on {longDate(startsOn)}. There’s nothing to do until then.
+          {t(first ? 'Your first card starts on {date}. There’s nothing to do until then.' : 'Your next card starts on {date}. There’s nothing to do until then.', { date: longDate(startsOn) })}
         </p>
       ) : (
-        <p>Your pause covers next week, so no card starts then. Your plan goes on after it.</p>
+        <p>{t('Your pause covers next week, so no card starts then. Your plan goes on after it.')}</p>
       )}
       <div className="ui-grow" />
       <div className="ui-stackv">
         <Button variant="outline" onClick={() => setTab('year')}>
-          Look at your year
+          {t('Look at your year')}
         </Button>
         {!startsOn && (
           <Button variant="quiet" onClick={() => open('boons')}>
-            Change the pause
+            {t('Change the pause')}
           </Button>
         )}
         {startsOn && (
           <Button variant="quiet" onClick={() => open('week', startsOn)}>
-            Change this card
+            {t('Change this card')}
           </Button>
         )}
       </div>
@@ -93,11 +94,11 @@ export function ChooseSheet({ challengeId, initialCue }: { challengeId?: string;
       <Step key={key}>{children}</Step>
     </Sheet>
   )
-  if (!plan) return sheet('Plan a card', 'wait', null)
+  if (!plan) return sheet(t('Plan a card'), 'wait', null)
 
   if (writing) {
     return sheet(
-      'Write your own',
+      t('Write your own'),
       'own',
       <OwnForm
         country={plan.state.settings.country}
@@ -112,7 +113,7 @@ export function ChooseSheet({ challengeId, initialCue }: { challengeId?: string;
   }
   if (!challenge) {
     return sheet(
-      `Choose for week ${plan.weekNo(plan.today.newCardStartsOn)}`,
+      t('Choose for week {no}', { no: plan.weekNo(plan.today.newCardStartsOn) }),
       'library',
       <Library plan={plan} onPick={setId} onOwn={() => setWriting(true)} />,
     )
@@ -124,16 +125,16 @@ export function ChooseSheet({ challengeId, initialCue }: { challengeId?: string;
       ? changeable
       : [{ week: plan.today.newCardStartsOn, challenge: undefined }, ...changeable]
     return sheet(
-      `Plan ${challenge.title}`,
+      t('Plan {title}', { title: tr(challenge.title) }),
       'week',
       <>
-        <p>Which week?</p>
+        <p>{t('Which week?')}</p>
         <Rows
           rows={weeks.map((w) => ({
             id: w.week,
             card: w.challenge ?? challenge,
-            title: `Week ${plan.weekNo(w.week)} · ${shortDate(w.week)}`,
-            sub: w.challenge ? `Planned: ${w.challenge.title}` : 'Nothing planned',
+            title: t('Week {week} · {date}', { week: plan.weekNo(w.week), date: shortDate(w.week) }),
+            sub: w.challenge ? t('Planned: {title}', { title: tr(w.challenge.title) }) : t('Nothing planned'),
             onClick: () => setWeek(w.week),
           }))}
         />
@@ -141,7 +142,7 @@ export function ChooseSheet({ challengeId, initialCue }: { challengeId?: string;
     )
   }
   return sheet(
-    challenge.title,
+    tr(challenge.title),
     'amount',
     <AmountStep
       plan={plan}
@@ -167,17 +168,17 @@ export function OwnSheet({ challengeId }: { challengeId?: string }) {
 
   if (saved) return <ChooseSheet challengeId={saved.id} initialCue={saved.cue} />
   return (
-    <Sheet title={challengeId ? 'Change your card' : 'Write your own'} onClose={close}>
+    <Sheet title={challengeId ? t('Change your card') : t('Write your own')} onClose={close}>
       {state &&
         (challengeId && !old ? (
-          <p>This card isn’t there any more.</p>
+          <p>{t('This card isn’t there any more.')}</p>
         ) : (
           <OwnForm
             country={state.settings.country}
             old={old}
             onSaved={(id, cue) => {
               if (!old) return setSaved({ id, cue })
-              toast('Card saved.')
+              toast(t('Card saved.'))
               close()
             }}
           />

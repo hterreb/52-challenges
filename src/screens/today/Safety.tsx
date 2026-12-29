@@ -9,11 +9,12 @@ import { Button, Notice, Sheet } from '../../ui'
 import { SafetyAdvice, SafetyQuestion } from '../choose/Safety'
 import '../choose/choose.css'
 import { send } from './actions'
+import { t, tr } from '../../i18n'
 import './today.css'
 
 /** 'Next week: No alcohol' */
 const plannedFor = ({ challenge, startsOn }: SafetyAsk, today?: TodayView) =>
-  `${today && startsOn! <= today.date ? 'This' : 'Next'} week: ${challenge.title}`
+  t(today && startsOn! <= today.date ? 'This week: {title}' : 'Next week: {title}', { title: tr(challenge.title) })
 
 /** One open question at a time. Renders nothing when there is none. */
 export function SafetyNotice({ today }: { today: TodayView }) {
@@ -23,14 +24,14 @@ export function SafetyNotice({ today }: { today: TodayView }) {
   return (
     <div className="td-kept">
       <Notice
-        title={ask.startsOn ? plannedFor(ask, today) : 'Before you carry on'}
+        title={ask.startsOn ? plannedFor(ask, today) : t('Before you carry on')}
         actions={
           <Button variant="outline" onClick={() => open('safety', ask.runId)}>
-            Answer the safety question
+            {t('Answer the safety question')}
           </Button>
         }
       >
-        {ask.startsOn ? 'There’s a short question before it starts.' : `${ask.challenge.title}: you’ve had a pause, so we ask again.`}
+        {ask.startsOn ? t('There’s a short question before it starts.') : t('{title}: you’ve had a pause, so we ask again.', { title: tr(ask.challenge.title) })}
       </Notice>
     </div>
   )
@@ -47,12 +48,12 @@ export function SafetySheet({ runId }: { runId: string }) {
   if (open && !ask) setAsk(open)
 
   const ahead = ask?.startsOn && today && ask.startsOn > today.date
-  const title = advice ? safetyChecks[advice].advice!.title : !ask?.startsOn ? 'Welcome back' : ahead ? 'Before Monday' : 'Before you start'
+  const title = advice ? tr(safetyChecks[advice].advice!.title) : !ask?.startsOn ? t('Welcome back') : ahead ? t('Before Monday') : t('Before you start')
   // Its week has another card already. The week names it, and the person can choose one there.
   const onDone = (away?: boolean) => (away && ask?.startsOn ? replace('week', ask.startsOn) : close())
   return (
     <Sheet title={title} onClose={close}>
-      {ask ? <Questions ask={ask} advice={advice} onAdvice={setAdvice} onDone={onDone} /> : today && <p>There’s nothing to answer for this card.</p>}
+      {ask ? <Questions ask={ask} advice={advice} onAdvice={setAdvice} onDone={onDone} /> : today && <p>{t('There’s nothing to answer for this card.')}</p>}
     </Sheet>
   )
 }
@@ -110,15 +111,15 @@ function Questions({ ask, advice, onAdvice, onDone }: {
       about={{
         // An own amount can bring a check that the title does not explain (D8).
         heading: !startsOn
-          ? `Before ${challenge.title} carries on`
-          : `${plannedFor(ask, today)}${kind === challenge.safety ? '' : `. ${safetyChecks[kind].title}`}`,
+          ? t('Before {title} carries on', { title: tr(challenge.title) })
+          : `${plannedFor(ask, today)}${kind === challenge.safety ? '' : `. ${tr(safetyChecks[kind].title)}`}`,
         note: !startsOn
-          ? 'Much can change during a pause, so we ask again. Your answer isn’t saved.'
+          ? t('Much can change during a pause, so we ask again. Your answer isn’t saved.')
           : !waits
             ? undefined
             : today && startsOn <= today.date
-              ? 'Your first check-in waits for the answer.'
-              : 'Without an answer by Monday, another card takes the week and this one waits for later.',
+              ? t('Your first check-in waits for the answer.')
+              : t('Without an answer by Monday, another card takes the week and this one waits for later.'),
         onLater: () => onDone(),
       }}
       onSome={() => {
