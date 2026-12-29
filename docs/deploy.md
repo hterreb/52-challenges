@@ -90,7 +90,7 @@ The app offers this backup (D87) only when both values below are set. The phone 
 In the [Google Cloud console](https://console.cloud.google.com):
 
 1. Make a project, for example “52 Chaser”. In the API library, turn on “Google Drive API”.
-2. Open “Google Auth Platform” and set it up: name `52 Chaser`, a support email, audience “External”.
+2. Open “Google Auth Platform” and set it up: name `52 Chaser`, a support email, audience “External”. Everyone who connects sees the support email. Google offers only the address of the signed-in account and its Google Groups, so we use a group.
 3. In “Branding”, enter the home page `https://52.chaser.page`, the privacy text `https://52.chaser.page/?sheet=privacy` and the authorised domain `chaser.page`.
 4. In “Data access”, add the scope `https://www.googleapis.com/auth/drive.file` and no other. It is not a sensitive scope, so Google does not have to verify the app.
 5. In “Audience”, publish the app. While its status is “Testing”, only listed people can sign in, and each permission ends after seven days.

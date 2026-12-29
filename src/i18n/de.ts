@@ -451,6 +451,10 @@ export const de = {
   'Turn off': 'Ausschalten',
   'The file stays in your Drive until you delete it there. To take back the permission as well, remove this app in your Google Account, under the connections to other apps.': 'Die Datei bleibt in deinem Drive, bis du sie dort löschst. Wenn du auch die Erlaubnis zurücknehmen willst, entferne diese App in deinem Google-Konto bei den Verbindungen zu anderen Apps.',
   'One moment …': 'Einen Moment …',
+  'Opening Google …': 'Google wird geöffnet …',
+  'Connecting to Google Drive …': 'Google Drive wird verbunden …',
+  'Looking for your backup …': 'Dein Backup wird gesucht …',
+  'Saving …': 'Wird gespeichert …',
 
   // screens/connect/SyncSheet.tsx
   'The server has sync switched off. Everything stays safe on this phone.': 'Auf dem Server ist die Synchronisierung ausgeschaltet. Auf diesem Handy bleibt alles sicher.',
@@ -649,6 +653,8 @@ export const de = {
   'Your backup is loaded.': 'Dein Backup ist geladen.',
   'The backup couldn’t be saved on this phone.': 'Das Backup ließ sich auf diesem Handy nicht speichern.',
   'Load from Google Drive': 'Aus Google Drive laden',
+  'Loading …': 'Wird geladen …',
+  'Opening …': 'Wird geöffnet …',
   'Load a backup': 'Backup laden',
   'Backup file': 'Backup-Datei',
   'Replace what’s on this phone?': 'Die Daten auf diesem Handy ersetzen?',
@@ -706,6 +712,7 @@ export const de = {
   // screens/settings/Imprint.tsx
   'Legal notice (Impressum)': 'Impressum',
   'Under § 5 of the German Digital Services Act (DDG)': 'Angaben gemäß § 5 DDG',
+  'All apps by chaser studios': 'Alle Apps von chaser studios',
 
   // screens/settings/Privacy.tsx
   Privacy: 'Datenschutz',

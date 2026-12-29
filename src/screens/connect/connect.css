@@ -12,3 +12,9 @@
 .cn-list { margin: 0; padding-left: 1.25rem; }
 .cn-list li + li { margin-top: var(--space-1); }
 .cn-error { font-weight: 600; }
+.cn-waiting {
+  display: grid;
+  place-items: center;
+  min-height: 40vh;
+  font-weight: 700;
+}

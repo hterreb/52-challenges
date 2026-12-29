@@ -99,6 +99,15 @@ describe('the backup in Google Drive', () => {
     expect(google.seen).toEqual([])
   })
 
+  it('asks Google nothing by itself while there is nothing to save, so that a tap does not wait for it (D88)', async () => {
+    expect(await connect()).toBeUndefined()
+    const before = google.seen.length
+    await saveToDrive()
+    await setUp()
+    await saveToDrive()
+    expect(google.seen).toHaveLength(before)
+  })
+
   it('writes one locked file, again only after a change, and notes the date', async () => {
     await connectedPhone()
     await addPerson('Margaret Secretname')

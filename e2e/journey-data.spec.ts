@@ -76,7 +76,7 @@ test('a backup from one phone gives the same screens on a fresh one, and a bad f
   // There are no people and no outings in it, so they are not named.
   await expect(other.getByText(/\d+ (people|person|outing)/)).toHaveCount(0)
   await tap(other, 'Replace with this backup')
-  await expect(other.getByRole('status')).toHaveText('Your backup is loaded.')
+  await expect(other.getByText('Your backup is loaded.')).toBeVisible()
   expect(await screens(other)).toEqual(before)
   await context.close()
 })

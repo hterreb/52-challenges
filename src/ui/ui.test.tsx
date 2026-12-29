@@ -201,6 +201,17 @@ describe('controls', () => {
     expect(screen.getByRole<HTMLButtonElement>('button').type).toBe('button')
   })
 
+  it('says what a tap has started, and takes no other tap meanwhile (D88)', () => {
+    const { rerender } = render(<Button busy="Saving …">Save</Button>)
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Saving …' })
+    expect(button.disabled).toBe(true)
+    expect(button.querySelector('.ui-ring')).not.toBeNull()
+    expect(screen.getByRole('status').textContent).toBe('Saving …')
+    rerender(<Button busy={false}>Save</Button>)
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(false)
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
   it('offers choices as a radio group, with hint and cost as the description', async () => {
     const onChange = vi.fn()
     render(

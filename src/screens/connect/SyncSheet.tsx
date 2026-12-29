@@ -29,21 +29,22 @@ export function SyncSheet() {
   const [typed, setTyped] = useState('')
   const [show, setShow] = useState(false)
   const [confirm, setConfirm] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'on' | 'code' | 'now' | 'delete' | 'other'>()
   const [message, setMessage] = useState<string>()
 
-  const attempt = async (job: () => Promise<string | void>) => {
+  const attempt = async (step: typeof busy, job: () => Promise<string | void>) => {
     setMessage(undefined)
-    setBusy(true)
+    setBusy(step)
     try {
       setMessage((await job()) || undefined)
     } catch {
       setMessage(t('That did not work. Please try again.'))
     }
-    setBusy(false)
+    setBusy(undefined)
   }
+  const waiting = (step: typeof busy) => busy === step && t('One moment …')
   const turnOn = (code?: string) =>
-    attempt(async () => {
+    attempt(code === undefined ? 'on' : 'code', async () => {
       const problem = await enableSync(code)
       // Some problems leave sync on, and then the sheet shows them itself.
       if (!problem) toast(t('Sync is on.'))
@@ -70,7 +71,7 @@ export function SyncSheet() {
             onChange={(e) => setAgreed(e.target.checked)}
           />
           {privacy}
-          <Button disabled={!agreed || busy} onClick={() => void turnOn()}>
+          <Button disabled={!agreed || !!busy} busy={waiting('on')} onClick={() => void turnOn()}>
             {t('Turn on sync')}
           </Button>
           <Field
@@ -82,7 +83,7 @@ export function SyncSheet() {
             spellCheck={false}
             onChange={(e) => setTyped(e.target.value)}
           />
-          <Button variant="outline" disabled={!agreed || busy || !typed.trim()} onClick={() => void turnOn(typed)}>
+          <Button variant="outline" disabled={!agreed || !!busy || !typed.trim()} busy={waiting('code')} onClick={() => void turnOn(typed)}>
             {t('Use this code')}
           </Button>
           {error}
@@ -106,7 +107,7 @@ export function SyncSheet() {
               <p className="ui-quiet">{t('Type it on your other phone. Anyone with this code can read your data, so keep it to yourself.')}</p>
               <Button
                 variant="outline"
-                onClick={() => void attempt(() => navigator.clipboard.writeText(sync.code).then(() => toast(t('Code copied.'))))}
+                onClick={() => void attempt('other', () => navigator.clipboard.writeText(sync.code).then(() => toast(t('Code copied.'))))}
               >
                 {t('Copy code')}
               </Button>
@@ -116,7 +117,7 @@ export function SyncSheet() {
               {t('Show my code')}
             </Button>
           )}
-          <Button disabled={busy || sync.problem === 'deleted'} onClick={() => void attempt(async () => void (await syncNow()))}>
+          <Button disabled={!!busy || sync.problem === 'deleted'} busy={waiting('now')} onClick={() => void attempt('now', async () => void (await syncNow()))}>
             {t('Sync now')}
           </Button>
           {confirm ? (
@@ -124,9 +125,10 @@ export function SyncSheet() {
               <p>{t('This deletes the copy on the server and turns sync off. What is on your phones stays.')}</p>
               <Button
                 variant="outline"
-                disabled={busy}
+                disabled={!!busy}
+                busy={waiting('delete')}
                 onClick={() =>
-                  void attempt(async () => {
+                  void attempt('delete', async () => {
                     if (!(await deleteFromServer())) return t('The server can’t be reached, so nothing was deleted. Please try again.')
                     setConfirm(false)
                     setAgreed(false)
@@ -145,7 +147,7 @@ export function SyncSheet() {
               <Button
                 variant="outline"
                 onClick={() =>
-                  void attempt(async () => {
+                  void attempt('other', async () => {
                     await disableSync()
                     setAgreed(false)
                     setShow(false)

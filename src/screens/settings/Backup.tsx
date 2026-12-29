@@ -90,7 +90,7 @@ export function ChoosePassword({ onLock, onCancel }: { onLock: (lock: BackupLock
       />
       <Field label={t('The same password again')} type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
       {problem && <p role="alert">{problem}</p>}
-      <Button type="submit" disabled={busy}>
+      <Button type="submit" busy={busy && t('One moment …')}>
         {t('Use this password')}
       </Button>
       <Button variant="quiet" onClick={onCancel}>
@@ -202,6 +202,13 @@ export function LoadBackup({ source }: { source?: () => Promise<{ file: Blob; lo
   const loaded = useRef<() => Promise<void>>(undefined)
   const [password, setPassword] = useState('')
   const [problem, setProblem] = useState<string>()
+  const [busy, setBusy] = useState<'file' | 'password' | 'replace'>()
+
+  const during = async (step: typeof busy, job: Promise<void>) => {
+    setBusy(step)
+    await job
+    setBusy(undefined)
+  }
 
   async function choose(file: Blob, typed?: string) {
     setProblem(undefined)
@@ -249,7 +256,11 @@ export function LoadBackup({ source }: { source?: () => Promise<{ file: Blob; lo
   const made = pending?.contents.createdAt && Date.parse(pending.contents.createdAt)
   return (
     <>
-      <Button variant="outline" onClick={() => (source ? void fetchFile() : input.current!.click())}>
+      <Button
+        variant="outline"
+        busy={busy === 'file' && t('Loading …')}
+        onClick={() => (source ? void during('file', fetchFile()) : input.current!.click())}
+      >
         {source ? t('Load from Google Drive') : t('Load a backup')}
       </Button>
       <input
@@ -261,7 +272,7 @@ export function LoadBackup({ source }: { source?: () => Promise<{ file: Blob; lo
         onChange={(e) => {
           const file = e.target.files?.[0]
           e.target.value = ''
-          if (file) void choose(file)
+          if (file) void during('file', choose(file))
         }}
       />
       {locked && (
@@ -269,7 +280,7 @@ export function LoadBackup({ source }: { source?: () => Promise<{ file: Blob; lo
           className="ui-stackv"
           onSubmit={(e) => {
             e.preventDefault()
-            void choose(locked, password)
+            void during('password', choose(locked, password))
           }}
         >
           <b>{t('This file is locked')}</b>
@@ -281,7 +292,7 @@ export function LoadBackup({ source }: { source?: () => Promise<{ file: Blob; lo
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-          <Button type="submit" variant="outline" disabled={!password}>
+          <Button type="submit" variant="outline" disabled={!password} busy={busy === 'password' && t('Opening …')}>
             {t('Open the file')}
           </Button>
         </form>
@@ -290,10 +301,10 @@ export function LoadBackup({ source }: { source?: () => Promise<{ file: Blob; lo
         <Notice
           title={t('Replace what’s on this phone?')}
           actions={[
-            <Button key="yes" variant="outline" onClick={() => void replace()}>
+            <Button key="yes" variant="outline" busy={busy === 'replace' && t('Loading …')} onClick={() => void during('replace', replace())}>
               {t('Replace with this backup')}
             </Button>,
-            <Button key="no" variant="outline" onClick={() => setPending(undefined)}>
+            <Button key="no" variant="outline" disabled={busy === 'replace'} onClick={() => setPending(undefined)}>
               {t('Keep what I have')}
             </Button>,
           ]}

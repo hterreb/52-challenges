@@ -106,6 +106,7 @@ it('shows the Impressum from the build in Settings only, and nothing without one
     ])
     expect(address.querySelector('a')!.getAttribute('href')).toBe('mailto:hello@example.com')
   }
+  expect(screen.getAllByText('All apps by chaser studios')[0]!.getAttribute('href')).toBe('https://chaser.page/imprint/#en')
   for (const tab of ['Today', 'Cards', 'Year']) {
     await click(tab)
     expect(screen.queryByText('Legal notice (Impressum)')).toBeNull()

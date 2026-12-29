@@ -4,7 +4,7 @@ import type { DriveProblem } from '../../domain/types'
 import { useNav } from '../../nav'
 import { driveSignIn, fetchFromDrive, saveToDrive, signInResult, turnOffDrive, type SignInProblem } from '../../net/drive'
 import { useAppState, useDevice } from '../../store'
-import { Button, CheckRow, Notice, Sheet } from '../../ui'
+import { Button, CheckRow, Notice, Sheet, Waiting } from '../../ui'
 import { ChoosePassword, LoadBackup } from '../settings/Backup'
 import { locale, t, type Text } from '../../i18n'
 
@@ -21,6 +21,15 @@ const SIGN_IN: Record<SignInProblem, Text> = {
 
 const moment = (at: number) => new Date(at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
 
+/** Google’s page can take seconds to open. This ends only if the person comes back to this same page, or if nothing opens. */
+const openGoogle = async () => {
+  location.assign(await driveSignIn())
+  await new Promise((done) => {
+    addEventListener('pageshow', done, { once: true })
+    setTimeout(done, 20_000)
+  })
+}
+
 async function source() {
   const got = await fetchFromDrive()
   if (typeof got === 'object') return got
@@ -32,29 +41,31 @@ export function DriveSheet() {
   const device = useDevice()
   const state = useAppState()
   const [agreed, setAgreed] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'signIn' | 'google' | 'save' | 'off'>()
   const [choosing, setChoosing] = useState(false)
   const [message, setMessage] = useState<string>()
 
-  const attempt = async (job: () => Promise<string | void>) => {
+  const attempt = async (step: typeof busy, job: () => Promise<string | void>) => {
     setMessage(undefined)
-    setBusy(true)
+    setBusy(step)
     try {
       setMessage((await job()) || undefined)
     } catch {
       setMessage(t('That did not work. Please try again.'))
     }
-    setBusy(false)
+    setBusy(undefined)
   }
   useEffect(() => {
     const ended = signInResult()
-    if (ended) void attempt(async () => ended.then((problem) => problem && t(SIGN_IN[problem])))
+    if (ended) void attempt('signIn', async () => ended.then((problem) => problem && t(SIGN_IN[problem])))
   }, [])
 
   const { drive, backupLock } = device ?? {}
   const startOn = state?.settings.startOn
-  const connect = () => void attempt(async () => location.assign(await driveSignIn()))
-  const save = (how: 'asked' | 'replace') => void attempt(() => saveToDrive(how))
+  const connect = () => void attempt('google', openGoogle)
+  const save = (how: 'asked' | 'replace') => void attempt('save', () => saveToDrive(how))
+  const opening = busy === 'google' && t('Opening Google …')
+  const saving = busy === 'save' && t('Saving …')
 
   const off = () => (
     <>
@@ -66,7 +77,7 @@ export function DriveSheet() {
         <p>{t('The app locks the file with your backup password first, so Google can’t read it. If you forget the password, nobody can open it.')}</p>
       </Notice>
       <CheckRow label={t('I agree to store all my information in my Google Drive')} checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-      <Button disabled={!agreed || busy} onClick={connect}>
+      <Button disabled={!agreed || !!busy} busy={opening} onClick={connect}>
         {t('Connect Google Drive')}
       </Button>
       <p className="ui-quiet">{t('You sign in at Google and then come back here. The app sees only the file it makes, nothing else in your Drive.')}</p>
@@ -77,7 +88,7 @@ export function DriveSheet() {
     <Notice
       title={t('There’s already a backup in your Drive')}
       actions={
-        <Button variant="outline" disabled={busy} onClick={() => (backupLock ? save('replace') : setChoosing(true))}>
+        <Button variant="outline" disabled={!!busy} busy={saving} onClick={() => (backupLock ? save('replace') : setChoosing(true))}>
           {t('Replace it with what’s on this phone')}
         </Button>
       }
@@ -91,7 +102,7 @@ export function DriveSheet() {
     // Before set-up there is nothing to save, only something to load.
     if (!startOn) {
       if (problem === 'other') return <p>{t('There’s a backup from {date} in your Drive.', { date: moment(drive!.otherAt!) })}</p>
-      return !busy && <p>{problem ? t(PROBLEMS[problem]) : t('There’s no backup in this Google Drive yet.')}</p>
+      return <p>{problem ? t(PROBLEMS[problem]) : t('There’s no backup in this Google Drive yet.')}</p>
     }
     if (choosing && !backupLock) return <ChoosePassword onCancel={() => setChoosing(false)} onLock={() => save('replace')} />
     if (problem === 'other') return other()
@@ -103,11 +114,11 @@ export function DriveSheet() {
         </p>
         {problem && <p className="cn-error">{t(PROBLEMS[problem])}</p>}
         {problem === 'ended' ? (
-          <Button disabled={busy} onClick={connect}>
+          <Button disabled={!!busy} busy={opening} onClick={connect}>
             {t('Connect again')}
           </Button>
         ) : (
-          <Button disabled={busy} onClick={() => save('asked')}>
+          <Button disabled={!!busy} busy={saving} onClick={() => save('asked')}>
             {t('Save now')}
           </Button>
         )}
@@ -115,6 +126,15 @@ export function DriveSheet() {
     )
   }
 
+  if (busy === 'signIn') {
+    return (
+      <Sheet title={t('Google Drive backup')} onClose={close}>
+        <p className="cn-waiting" role="status">
+          <Waiting>{drive?.permission ? t('Looking for your backup …') : t('Connecting to Google Drive …')}</Waiting>
+        </p>
+      </Sheet>
+    )
+  }
   return (
     <Sheet title={t('Google Drive backup')} onClose={close}>
       <div className="ui-stackv">
@@ -124,9 +144,10 @@ export function DriveSheet() {
             {(drive.file || drive.problem === 'other') && <LoadBackup source={source} />}
             <Button
               variant="outline"
-              disabled={busy}
+              disabled={!!busy}
+              busy={busy === 'off' && t('One moment …')}
               onClick={() =>
-                void attempt(async () => {
+                void attempt('off', async () => {
                   await turnOffDrive()
                   setAgreed(false)
                   toast(t('Google Drive backup is off.'))
@@ -143,7 +164,6 @@ export function DriveSheet() {
         <Button variant="quiet" onClick={() => open('privacy')}>
           {t('Read the privacy text')}
         </Button>
-        {busy && <p role="status">{t('One moment …')}</p>}
         {message && <p role="alert">{message}</p>}
       </div>
     </Sheet>
