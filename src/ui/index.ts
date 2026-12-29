@@ -31,11 +31,14 @@
  *   TextArea     textarea props + { label; hint? }
  * Layout and messages
  *   Screen       { title; right?; children }           renders <main> with the h1
- *   BottomBar    { current: Tab; onSelect(tab) }       Tab = 'today' | 'cards' | 'year'
+ *   BottomBar    { current: Tab; onSelect(tab) }       Tab = 'today' | 'cards' | 'year' | 'settings'
  *   Sheet        { title; right?; small?; onClose(); children } full-screen dialog, or a small window; open while mounted
  *   Notice       { title; children?; actions?: Button[] }
  *   Badge        { children }                          a chip that is not tappable
  *   Toast        { message?: string; onDone() }        keep it mounted; it calls onDone after 4 s
+ *
+ * Hook
+ *   useHold      (onHold(value))                       handlers for a list whose buttons have data-hold={value}
  *
  * CSS helpers: ui-grow (pushes what follows to the bottom of a Screen), ui-stackv (column of
  * buttons or rows), ui-quiet (secondary text).
@@ -46,4 +49,5 @@ import './ui.css'
 export { Card, CardStrip, Stack, WeekPips } from './Card'
 export { BoonBalance, BoonRow, BoonSeal, CardIcon, GoodWeekTrack, SuitIcon, SUIT_NAMES, WeekChip, weekWords, YearGrid, type Face } from './marks'
 export { Button, ChipGroup, ChoiceGroup, ChoiceRow, Field, NumberStepper, ScalePicker, TextArea, ToggleRow, CheckRow } from './controls'
+export { useHold } from './hold'
 export { Badge, BottomBar, Notice, Screen, Sheet, sheetHoldsText, Toast, type Tab } from './layout'

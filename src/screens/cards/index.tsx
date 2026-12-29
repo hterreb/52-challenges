@@ -96,11 +96,6 @@ export function CardsScreen() {
           {t('You can change them in Settings.')}
         </p>
       )}
-      {leftOut > 0 && (
-        <Button variant="quiet" onClick={() => open('settings')}>
-          {t('Open Settings')}
-        </Button>
-      )}
       <HiddenCards state={state} />
     </Screen>
   )

@@ -120,22 +120,25 @@ test('the running week, the other tabs and settings are readable for everyone', 
 
   await tab(page, 'Year')
   await fine(page, 'year')
+  await page.getByRole('button', { name: /^Week 5: / }).click({ button: 'right' })
+  await fine(page, 'keep, change or remove')
+  await close(page)
+  await tab(page, 'Settings')
+  await fine(page, 'settings')
   await page.getByText('Legal notice (Impressum)').click()
   await expect(page.getByText('Example Street 1')).toBeVisible()
   await fine(page, 'Impressum')
-  await tap(page, 'Settings')
-  await fine(page, 'settings')
   for (const [row, where] of [
     [/^Support/, 'support'],
     [/^Reminders/, 'reminders'],
     [/^Usage counts/, 'usage counts'],
     [/^Privacy/, 'privacy'],
   ] as const) {
-    await inFront(page, row)
+    await tap(page, row)
     await fine(page, where)
     await close(page)
   }
-  await inFront(page, 'Erase everything')
+  await tap(page, 'Erase everything')
   await fine(page, 'erase')
 })
 

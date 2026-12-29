@@ -5,7 +5,6 @@
 import type { ReactNode } from 'react'
 import { APP_NAME } from '../../config'
 import { Button, Screen } from '../../ui'
-import { Imprint } from '../settings/Imprint'
 import { t } from '../../i18n'
 
 const picture = (children: ReactNode) => (
@@ -68,7 +67,6 @@ export function InstallScreen({ safari, onSkip }: { safari: boolean; onSkip: () 
       </ol>
       <div className="ui-grow" />
       <Button variant="outline" onClick={onSkip}>{safari ? t('Carry on in Safari') : t('Carry on here')}</Button>
-      <Imprint />
     </Screen>
   )
 }
@@ -77,7 +75,7 @@ export function InstallScreen({ safari, onSkip }: { safari: boolean; onSkip: () 
 export function MoveToApp({ safari }: { safari: boolean }) {
   return (
     <section className="ui-stackv" aria-labelledby="su-move">
-      <h3 id="su-move">{t('Move to your Home Screen')}</h3>
+      <h2 id="su-move">{t('Move to your Home Screen')}</h2>
       <p>
         {t('The installed app starts empty, because it doesn’t share data with {browser}. A backup file takes yours along:', { browser: safari ? 'Safari' : t('this browser') })}
       </p>

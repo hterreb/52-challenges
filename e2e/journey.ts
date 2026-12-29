@@ -45,7 +45,7 @@ export async function visit(page: Page, when: string, query = '') {
 }
 
 export const tap = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true }).click()
-export const tab = (page: Page, name: 'Today' | 'Cards' | 'Year') =>
+export const tab = (page: Page, name: 'Today' | 'Cards' | 'Year' | 'Settings') =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click()
 export const h1 = (page: Page) => page.getByRole('heading', { level: 1 })
 

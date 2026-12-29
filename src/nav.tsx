@@ -4,13 +4,13 @@ import { Toast, type Tab } from './ui'
 
 /** Full-screen sheets that any screen can open. */
 export type SheetName =
-  | 'boons' | 'choose' | 'own' | 'settings' | 'support' | 'privacy'
+  | 'boons' | 'choose' | 'own' | 'support' | 'privacy'
   | 'people' | 'outings' | 'reminders' | 'sync' | 'drive' | 'usage' | 'card' | 'run' | 'review' | 'safety'
-  | 'notToday' | 'day' | 'week' | 'plan' | 'saved' | 'swap' | 'goodWeek'
+  | 'notToday' | 'day' | 'week' | 'weekMenu' | 'plan' | 'saved' | 'swap' | 'goodWeek'
 
 export interface OpenSheet {
   name: SheetName
-  /** What the sheet is about, such as a Monday for 'week', a challenge ID for 'card', 'choose' and 'own', or a run ID for 'run' and 'swap'. */
+  /** What the sheet is about, such as a Monday for 'week' and 'weekMenu', a challenge ID for 'card', 'choose' and 'own', or a run ID for 'run' and 'swap'. */
   param?: string
 }
 

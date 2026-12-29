@@ -6,18 +6,18 @@ const names = (nav: ReturnType<typeof useNav>) => nav.sheets.map((sheet) => shee
 
 it('stacks sheets, and back closes the front one', async () => {
   const { result } = renderHook(useNav, { wrapper: NavProvider })
-  act(() => result.current.open('settings'))
+  act(() => result.current.open('support'))
   act(() => result.current.open('reminders'))
-  expect(names(result.current)).toEqual(['settings', 'reminders'])
+  expect(names(result.current)).toEqual(['support', 'reminders'])
   act(() => history.back())
-  await waitFor(() => expect(names(result.current)).toEqual(['settings']))
+  await waitFor(() => expect(names(result.current)).toEqual(['support']))
   act(() => result.current.close())
   await waitFor(() => expect(names(result.current)).toEqual([]))
 })
 
 it('goTo closes everything and shows the tab', async () => {
   const { result } = renderHook(useNav, { wrapper: NavProvider })
-  act(() => result.current.open('settings'))
+  act(() => result.current.open('support'))
   act(() => result.current.open('people'))
   act(() => result.current.goTo('cards'))
   await waitFor(() => expect(names(result.current)).toEqual([]))

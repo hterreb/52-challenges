@@ -326,7 +326,7 @@ export function Backup({ startOn, drive, children }: { startOn?: string; drive?:
   return (
     <>
       <section className="ui-stackv" aria-labelledby="st-backup">
-        <h3 id="st-backup">{t('Backup')}</h3>
+        <h2 id="st-backup">{t('Backup')}</h2>
         <p>{t('A backup file brings everything to a new phone. You can keep it in Google Drive, iCloud or anywhere you like.')}</p>
         <p>{last ? t('Last backup: {date}.', { date: day(last) }) : t('No backup yet.')}</p>
         {drive}

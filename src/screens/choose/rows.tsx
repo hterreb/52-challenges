@@ -18,7 +18,7 @@ export function Rows({ rows }: { rows: Row[] }) {
     <ul className="ch-rows">
       {rows.map((row) => (
         <li key={row.id}>
-          <button type="button" className={`ch-pick ui-suit-${row.card.suit}`} onClick={row.onClick}>
+          <button type="button" className={`ch-pick ui-suit-${row.card.suit}`} data-hold={row.id} onClick={row.onClick}>
             <CardIcon card={row.card} />
             <span className="ch-pick-text">
               <b>{tr(row.title)}</b>

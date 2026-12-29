@@ -53,7 +53,6 @@ it('shows the switch, off, next to the usage counts; it is not part of a backup'
   const user = userEvent.setup()
   await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
   render(<App />)
-  await user.click(await screen.findByRole('button', { name: 'Year' }))
   await user.click(await screen.findByRole('button', { name: 'Settings' }))
   const box = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Send error reports' })
   expect(box.checked).toBe(false)

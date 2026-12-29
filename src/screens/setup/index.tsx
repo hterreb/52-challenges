@@ -10,7 +10,7 @@ import { dispatch, saveDevice, useDevice } from '../../store'
 import { useNav } from '../../nav'
 import { Button, CheckRow, Screen, ToggleRow } from '../../ui'
 import { CANNOT } from '../connect/RemindersSheet'
-import { ErrorReports, Imprint, LanguageChoice, LoadBackup } from '../settings'
+import { ErrorReports, LanguageChoice, LoadBackup } from '../settings'
 import { InstallScreen } from './Install'
 import { t, type Text } from '../../i18n'
 import './setup.css'
@@ -110,7 +110,6 @@ export function SetupFlow() {
   const screen = (title: string, children: ReactNode) => (
     <Screen key={title} title={title}>
       {children}
-      <Imprint />
     </Screen>
   )
 

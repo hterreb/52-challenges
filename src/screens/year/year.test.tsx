@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
@@ -45,7 +45,6 @@ it('lists the challenges and the badges still to come, with how to earn them', a
   await screen.findByText('0 good weeks')
   screen.getByRole('heading', { name: '0 badges' })
   screen.getByText('Four good weeks with one card.')
-  screen.getByRole('button', { name: 'Settings' })
 })
 
 it('says what is open, empty and waiting for its review', async () => {
@@ -64,16 +63,68 @@ it('says what is open, empty and waiting for its review', async () => {
   expect(screen.getByRole('region', { name: 'Week 2: Not finished' }).textContent).toContain('0 of 7 days')
 })
 
-it('lists the next coming cards, and a week is changed from there', async () => {
+it('lists the next coming cards, more with each tap until the year is complete, and a week is changed from there (D89)', async () => {
   render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Year' }))
   const list = await screen.findByRole('region', { name: 'Coming cards' })
   const rows = within(list).getAllByRole('button')
-  expect(rows).toHaveLength(3)
+  // Three weeks and “Show more weeks”.
+  expect(rows).toHaveLength(4)
   expect(rows[0]!.textContent).toContain('Week 2 · 11 January')
   await user.click(rows[0]!)
   await screen.findByRole('dialog', { name: 'Week 2' })
   screen.getByRole('button', { name: 'Move to another week' })
+  await user.click(screen.getByRole('button', { name: 'Done' }))
+
+  await user.click(within(list).getByRole('button', { name: 'Show more weeks' }))
+  expect(within(list).getAllByRole('button')).toHaveLength(14)
+  for (let i = 0; i < 4; i++) await user.click(within(list).getByRole('button', { name: 'Show more weeks' }))
+  // Weeks 2 to 52, and nothing of the next year.
+  expect(within(list).getAllByRole('button')).toHaveLength(51)
+  expect(within(list).queryByRole('button', { name: 'Show more weeks' })).toBeNull()
+})
+
+/** A finger that stays on it for longer than a tap. */
+const hold = async (element: HTMLElement) => {
+  await user.pointer({ keys: '[TouchA>]', target: element })
+  await new Promise((done) => setTimeout(done, 600))
+  await user.pointer({ keys: '[/TouchA]', target: element })
+}
+
+it('keeps, changes or removes a coming card with a long press (D89)', async () => {
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Year' }))
+  const week = (n: number) => screen.findByRole('button', { name: new RegExp(`^Week ${n}: `) })
+  const title = async (n: number) => (await week(n)).getAttribute('aria-label')!.split(', ')[1]!
+
+  const fifth = await title(5)
+  await hold(await week(5))
+  await user.click(within(await screen.findByRole('dialog', { name: fifth })).getByRole('button', { name: 'Keep this card' }))
+  await screen.findByRole('region', { name: 'Week 5: Planned by you' })
+
+  // A card the person keeps has nothing to confirm. What takes its place is a recommendation.
+  await hold(await week(5))
+  const menu = within(await screen.findByRole('dialog', { name: fifth }))
+  expect(menu.queryByRole('button', { name: 'Keep this card' })).toBeNull()
+  await user.click(menu.getByRole('button', { name: 'Remove it from this week' }))
+  await screen.findByRole('region', { name: 'Week 5: Recommended' })
+  expect(await title(5)).not.toBe(fifth)
+  await screen.findByText(`${fifth} is out of week 5.`)
+
+  // The rows below do the same, and so does the menu key.
+  const list = await screen.findByRole('region', { name: 'Coming cards' })
+  fireEvent.contextMenu(within(list).getAllByRole('button')[0]!)
+  await user.click(within(await screen.findByRole('dialog', { name: await title(2) })).getByRole('button', { name: 'Change it' }))
+  await screen.findByRole('dialog', { name: 'Week 2' })
+})
+
+it('only shows a week that cannot change any more after a long press (D89)', async () => {
+  setClock('2027-01-19')
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Year' }))
+  await hold(await screen.findByRole('button', { name: /^Week 2: / }))
+  await screen.findByRole('region', { name: 'Week 2: Not finished' })
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 it('shows a past week with its result and its seven days', async () => {

@@ -13,7 +13,7 @@ export function HiddenCards({ state }: { state: AppState }) {
   const hidden = all.filter((c) => state.settings.hiddenChallenges.includes(c.id))
   return (
     <section className="ui-stackv" aria-labelledby="cd-hidden">
-      <h3 id="cd-hidden">{t('Hidden cards')}</h3>
+      <h2 id="cd-hidden">{t('Hidden cards')}</h2>
       {hidden.length === 0 && <p className="ui-quiet">{t('Nothing is hidden.')}</p>}
       <ul className="cd-list">
         {hidden.map((c) => (

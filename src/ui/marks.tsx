@@ -293,7 +293,7 @@ export function YearGrid({ cells, cellLabel, selected, onSelect }: YearGridProps
                 {i === 0 || monthOf(cells[i - 1]!) !== month ? t(month) : ''}
               </span>
               {onSelect && c.state !== 'before' ? (
-                <button type="button" aria-label={cellLabel?.(i)} aria-pressed={i === selected} onClick={() => onSelect(i)}>
+                <button type="button" aria-label={cellLabel?.(i)} aria-pressed={i === selected} data-hold={c.week} onClick={() => onSelect(i)}>
                   <MiniWeek {...c} />
                 </button>
               ) : (

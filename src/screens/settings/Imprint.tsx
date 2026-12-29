@@ -1,6 +1,6 @@
 import { t } from '../../i18n'
 /**
- * The Impressum, the legal notice that German law asks for (D66). It opens in place, so it also works before set-up.
+ * The Impressum, the legal notice that German law asks for (D66). Only in Settings (D89).
  * The text comes from the build, one line for each part, because this repository is public.
  */
 export function Imprint() {

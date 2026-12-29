@@ -6,7 +6,7 @@ import { canReportErrors, setErrorReports } from '../../monitoring'
 import { useNav, type SheetName } from '../../nav'
 import { canUseDrive } from '../../net/drive'
 import { saveDevice, useAppState, useDevice } from '../../store'
-import { CheckRow, ChipGroup, Field, Sheet, ToggleRow } from '../../ui'
+import { CheckRow, ChipGroup, Field, Screen, ToggleRow } from '../../ui'
 import { HiddenCards } from '../cards/HiddenCards'
 import { NOT_SAVED, send } from '../cards/text'
 import { Backup } from './Backup'
@@ -17,7 +17,6 @@ import { currentLanguage, t, tr, type Text } from '../../i18n'
 import './settings.css'
 
 export { LoadBackup } from './Backup'
-export { Imprint } from './Imprint'
 export { PrivacySheet } from './Privacy'
 export { CrashGuard, StorageProblemScreen } from './StorageProblem'
 export { SupportSheet } from './Support'
@@ -91,7 +90,7 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
       </section>
 
       <section className="ui-stackv" aria-labelledby="st-topics">
-        <h3 id="st-topics">{t('Topics')}</h3>
+        <h2 id="st-topics">{t('Topics')}</h2>
         <p className="ui-quiet">{t('We won’t suggest what you leave out. No reasons needed.')}</p>
         {TOPICS.map(({ topic, label }) => (
           <ToggleRow
@@ -108,7 +107,7 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
       <HiddenCards state={state} />
 
       <section className="ui-stackv" aria-labelledby="st-day">
-        <h3 id="st-day">{t('Your day')}</h3>
+        <h2 id="st-day">{t('Your day')}</h2>
         <Field
           label={t('Evening starts at')}
           hint={t('“Go without” cards can be checked in from this time.')}
@@ -178,7 +177,7 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
       </Backup>
 
       <section className="ui-stackv" aria-labelledby="st-about">
-        <h3 id="st-about">{t('About')}</h3>
+        <h2 id="st-about">{t('About')}</h2>
         <Row name="privacy" label={t('Privacy')} />
         <Imprint />
         <p>
@@ -193,13 +192,12 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
   )
 }
 
-export function SettingsSheet() {
-  const { close } = useNav()
+export function SettingsScreen() {
   const state = useAppState()
   const device = useDevice()
   return (
-    <Sheet title={t('Settings')} onClose={close}>
+    <Screen title={t('Settings')}>
       {state && device && <Body state={state} device={device} />}
-    </Sheet>
+    </Screen>
   )
 }

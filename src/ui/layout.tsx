@@ -13,7 +13,7 @@ export function Screen({ title, right, children }: { title: string; right?: Reac
   )
 }
 
-export type Tab = 'today' | 'cards' | 'year'
+export type Tab = 'today' | 'cards' | 'year' | 'settings'
 
 const TABS: { tab: Tab; label: Text; icon: ReactNode }[] = [
   {
@@ -37,6 +37,17 @@ const TABS: { tab: Tab; label: Text; icon: ReactNode }[] = [
     ),
   },
   { tab: 'year', label: 'Year', icon: <path d="M4 4h4v6H4zM11 4h4v6h-4zM18 4h4v6h-4zM4 15h4v6H4zM11 15h4v6h-4zM18 15h4v6h-4z" /> },
+  {
+    tab: 'settings',
+    label: 'Settings',
+    icon: (
+      <>
+        <path d="M3 8h11M20 8h3M3 18h3M12 18h11" />
+        <circle cx="17" cy="8" r="3" />
+        <circle cx="9" cy="18" r="3" />
+      </>
+    ),
+  },
 ]
 
 export function BottomBar({ current, onSelect }: { current: Tab; onSelect: (tab: Tab) => void }) {

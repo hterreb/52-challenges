@@ -220,6 +220,15 @@ describe('changing the plan (D23)', () => {
     expect(sim.year().coming).toHaveLength(51)
   })
 
+  it('puts a recommendation in the place of a card that the person takes out of a week (D89)', () => {
+    const { sim } = started()
+    sim.ok({ type: 'keepWeek', week: week(5) })
+    const before = cardOf(sim, 5)
+    sim.ok({ type: 'swapWeek', week: week(5), remove: true })
+    expect(cardOf(sim, 5)).not.toBe(before)
+    expect(planned(sim).get(week(5))!.chosen).toBe(false)
+  })
+
   it('counts a recommended card as chosen once the person keeps it or swaps it (D74)', () => {
     const { sim } = started()
     const before = planned(sim).get(week(5))!

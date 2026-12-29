@@ -15,7 +15,7 @@ const KINDS: { kind: SupportKind; title: Text }[] = [
 const tel = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`
 
 export function SupportSheet() {
-  const { open, close } = useNav()
+  const { goTo, close } = useNav()
   const country = useAppState()?.settings.country
   const emergency = country && emergencyNumber(country)
   return (
@@ -29,7 +29,7 @@ export function SupportSheet() {
           <p>
             {t('Contacts for:')} <b>{countryName(country)}</b>. {t('You can change the country in Settings.')}
           </p>
-          <button type="button" className="ui-button ui-button--outline" onClick={() => open('settings')}>
+          <button type="button" className="ui-button ui-button--outline" onClick={() => goTo('settings')}>
             {t('Change country')}
           </button>
           {KINDS.map(({ kind, title }) => {

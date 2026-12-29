@@ -89,7 +89,7 @@ test('year, a card, settings and a backup round trip', async ({ page }) => {
   await page.getByRole('button', { name: 'Week after' }).click()
   await page.getByRole('button', { name: 'Week after' }).click()
   await expect(page.getByRole('region', { name: 'Week 7: Recommended' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Coming cards' }).getByRole('button')).toHaveCount(3)
+  await expect(page.getByRole('region', { name: 'Coming cards' }).getByRole('button')).toHaveCount(4)
   await shot(page, 'year-next')
   await axe(page)
 
@@ -106,9 +106,8 @@ test('year, a card, settings and a backup round trip', async ({ page }) => {
   await page.goBack()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Year', exact: true }).click()
   await page.getByRole('button', { name: 'Settings' }).click()
-  const settings = page.getByRole('dialog', { name: 'Settings' })
+  const settings = page.getByRole('main')
   await shot(page, 'settings')
   await axe(page)
   await fits(page)
@@ -144,6 +143,36 @@ test('year, a card, settings and a backup round trip', async ({ page }) => {
   await settings.getByRole('button', { name: 'Replace with this backup' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(errors).toEqual([])
+})
+
+test('a finger held on a coming week opens its menu, and lifting it taps nothing (D89)', async ({ page }) => {
+  await seed(page)
+  await page.getByRole('button', { name: 'Year', exact: true }).click()
+  const week = page.getByRole('button', { name: /^Week 20: / })
+  await week.scrollIntoViewIfNeeded()
+  const before = await week.getAttribute('aria-label')
+  const box = (await week.boundingBox())!
+  const touch = await page.context().newCDPSession(page)
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+  const menu = page.getByRole('dialog')
+  await expect(menu.getByRole('button', { name: 'Remove it from this week' })).toBeVisible()
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await page.waitForTimeout(400)
+  await expect(menu).toHaveCount(1)
+  await expect(week).toHaveAttribute('aria-label', before!)
+  await shot(page, 'week-menu')
+
+  await menu.getByRole('button', { name: 'Remove it from this week' }).click()
+  await expect(menu).toHaveCount(0)
+  await expect(week).not.toHaveAttribute('aria-label', before!)
+
+  // A finger that moves scrolls, and opens nothing.
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x, y: point.y - 60 }] })
+  await page.waitForTimeout(700)
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(menu).toHaveCount(0)
 })
 
 test('a step of a sheet starts at its top, and the message leaves the answers free', async ({ page }) => {

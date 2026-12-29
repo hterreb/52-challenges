@@ -457,6 +457,13 @@ button.ui-strip-info {
   outline-offset: 1px;
   border-radius: 7px;
 }
+/* A long press is ours: no text selection and no menu of the browser. */
+[data-hold] {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
 .ui-yeardefs {
   position: absolute;
   width: 0;
@@ -877,7 +884,10 @@ button.ui-strip-info {
   bottom: 0;
   z-index: 1;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* As wide as their words need: “Einstellungen” is long. With very large text, that word breaks. */
+  grid-template-columns: repeat(4, auto);
+  overflow-wrap: anywhere;
+  hyphens: auto;
   background: var(--card);
   border-top: 2px solid var(--edge);
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);

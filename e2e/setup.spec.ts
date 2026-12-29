@@ -148,7 +148,6 @@ test.describe('iPhone in Safari', () => {
     await page.getByRole('button', { name: 'Next' }).click()
     await page.getByRole('button', { name: 'Plan my year' }).click()
     await page.getByRole('button', { name: 'Use this plan' }).click()
-    await page.getByRole('button', { name: 'Year', exact: true }).click()
     await page.getByRole('button', { name: 'Settings' }).click()
     await expect(page.getByRole('heading', { name: 'Move to your Home Screen' })).toBeVisible()
     await check(page)

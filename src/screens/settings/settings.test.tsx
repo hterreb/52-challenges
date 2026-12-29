@@ -13,7 +13,6 @@ const user = userEvent.setup()
 const click = async (name: string | RegExp) => user.click(await screen.findByRole('button', { name }))
 const openSettings = async () => {
   render(<App />)
-  await click('Year')
   await click('Settings')
   await screen.findByRole('heading', { name: 'Backup' })
 }
@@ -90,22 +89,26 @@ it('opens the people list and the outings from Settings (D80)', async () => {
   await screen.findByRole('dialog', { name: 'People' })
 })
 
-it('shows the Impressum from the build in the Year view and in Settings, and nothing without one (D66)', async () => {
+it('shows the Impressum from the build in Settings only, and nothing without one (D66, D89)', async () => {
   vi.stubEnv('VITE_IMPRINT', '')
   const { unmount } = render(<App />)
-  await click('Year')
-  await screen.findByRole('button', { name: 'Settings' })
+  await click('Settings')
+  await screen.findByRole('heading', { name: 'About' })
   expect(screen.queryByText('Legal notice (Impressum)')).toBeNull()
   unmount()
 
   vi.stubEnv('VITE_IMPRINT', 'Anna Example\r\nExample Street 1\n12345 Example Town\nhello@example.com\n')
   await openSettings()
-  expect(screen.getAllByText('Legal notice (Impressum)')).toHaveLength(2)
+  expect(screen.getAllByText('Legal notice (Impressum)')).toHaveLength(1)
   for (const address of document.querySelectorAll('.st-imprint address')) {
     expect([...address.children].map((line) => line.textContent)).toEqual([
       'Anna Example', 'Example Street 1', '12345 Example Town', 'hello@example.com',
     ])
     expect(address.querySelector('a')!.getAttribute('href')).toBe('mailto:hello@example.com')
+  }
+  for (const tab of ['Today', 'Cards', 'Year']) {
+    await click(tab)
+    expect(screen.queryByText('Legal notice (Impressum)')).toBeNull()
   }
   vi.unstubAllEnvs()
 })

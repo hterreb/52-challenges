@@ -145,7 +145,6 @@ export const de = {
   'One card is left out because of your topics.': 'Eine Karte fehlt hier wegen deiner Themen.',
   '{n} cards are left out because of your topics.': '{n} Karten fehlen hier wegen deiner Themen.',
   'You can change them in Settings.': 'Du kannst sie in den Einstellungen ändern.',
-  'Open Settings': 'Einstellungen öffnen',
   Tip: 'Tipp',
   Ad: 'Anzeige',
   'We may earn money if you sign up there. It costs you nothing extra.': 'Wenn du dich dort anmeldest, verdienen wir vielleicht etwas. Dich kostet es nichts extra.',
@@ -300,7 +299,6 @@ export const de = {
   'Your first card starts on {date}. There’s nothing to do until then.': 'Deine erste Karte startet am {date}. Bis dahin gibt es nichts zu tun.',
   'Your next card starts on {date}. There’s nothing to do until then.': 'Deine nächste Karte startet am {date}. Bis dahin gibt es nichts zu tun.',
   'Your pause covers next week, so no card starts then. Your plan goes on after it.': 'Deine Pause geht über die nächste Woche, darum startet dann keine Karte. Danach geht dein Plan weiter.',
-  'Look at your year': 'Dein Jahr ansehen',
   'Change the pause': 'Pause ändern',
   'Change this card': 'Diese Karte ändern',
   'Plan a card': 'Eine Karte einplanen',
@@ -1116,6 +1114,17 @@ export const de = {
   'this week': 'diese Woche',
   'Week after': 'Woche danach',
   'Coming cards': 'Kommende Karten',
+  'Show more weeks': 'Mehr Wochen anzeigen',
+  'Press and hold a coming week to keep, change or remove its card.': 'Halte eine kommende Woche gedrückt, um ihre Karte zu behalten, zu ändern oder zu entfernen.',
+
+  // screens/year/WeekMenu.tsx
+  'Week {week} · {dates}': 'Woche {week} · {dates}',
+  'Change it': 'Ändern',
+  'Remove it from this week': 'Aus dieser Woche entfernen',
+  'Another recommended card takes its place.': 'Eine andere empfohlene Karte kommt an ihre Stelle.',
+  '{title} is out of week {week}.': '{title} ist nicht mehr in Woche {week}.',
+
+  // screens/year/index.tsx
   'Saved for later ({n})': 'Für später gemerkt ({n})',
   'Your challenges': 'Deine Challenges',
   'Your cards will show up here.': 'Deine Karten erscheinen hier.',

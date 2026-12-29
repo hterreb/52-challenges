@@ -33,9 +33,6 @@ export function ChooseScreen() {
         <Button variant="outline" onClick={() => open('own')}>
           {t('Write your own')}
         </Button>
-        <Button variant="quiet" onClick={() => open('settings')}>
-          {t('Open Settings')}
-        </Button>
       </div>
     </Screen>
   )
@@ -43,7 +40,7 @@ export function ChooseScreen() {
 
 /** The planned card has not started yet. */
 export function WaitingScreen({ today }: { today: TodayView }) {
-  const { open, setTab } = useNav()
+  const { open } = useNav()
   const first = today.weekIndex === 0
   const { startsOn } = today
   return (
@@ -60,9 +57,6 @@ export function WaitingScreen({ today }: { today: TodayView }) {
       )}
       <div className="ui-grow" />
       <div className="ui-stackv">
-        <Button variant="outline" onClick={() => setTab('year')}>
-          {t('Look at your year')}
-        </Button>
         {!startsOn && (
           <Button variant="quiet" onClick={() => open('boons')}>
             {t('Change the pause')}

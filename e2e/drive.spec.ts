@@ -48,8 +48,7 @@ test('turned on in Settings, it saves by itself, and a new phone carries on from
   const drive: Drive = {}
   const asked = await useGoogle(page, drive)
   await startWith(page, 'Go for a walk')
-  await tab(page, 'Year')
-  await tap(page, 'Settings')
+  await tab(page, 'Settings')
   await page.getByRole('button', { name: 'Google Drive backup Off' }).click()
   await expect(sheet(page).getByText('This stores everything in the cloud')).toBeVisible()
   await shot(page, 'drive-off')

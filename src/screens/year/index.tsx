@@ -3,8 +3,7 @@ import { addDays } from '../../domain/engine/dates'
 import type { BadgeKind, Challenge, LocalDate, PlannedCard, WeekResult, YearCell, YearDetail, YearView } from '../../domain/types'
 import { useNav } from '../../nav'
 import { useYear } from '../../store'
-import { Button, CardIcon, ChipGroup, Notice, Screen, SUIT_NAMES, WeekChip, WeekPips, weekWords, YearGrid } from '../../ui'
-import { Imprint } from '../settings'
+import { Button, CardIcon, ChipGroup, Notice, Screen, SUIT_NAMES, useHold, WeekChip, WeekPips, weekWords, YearGrid } from '../../ui'
 import { amountText, send } from '../cards/text'
 import { Rows } from '../choose/rows'
 import { longDate as weekDate, shortDate, weekRange } from '../choose/text'
@@ -15,8 +14,9 @@ import { dateText, t, tn, tr, type Text } from '../../i18n'
 import './year.css'
 
 const RESULT_WORDS: Record<WeekResult, Text> = { full: 'Full week', covered: 'Week covered', short: 'Not finished', empty: 'Nothing checked in', paused: 'Paused' }
-/** How many coming cards are listed. The others are a tap away in the year. */
+/** How many coming cards are listed at first, and how many more with each tap. */
 const SHOWN = 3
+const MORE = 10
 
 const longDate = (date: LocalDate) => dateText(date, { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -26,6 +26,10 @@ const weeksLeft = ({ weeksLeft: n, year, position }: YearView) =>
 
 /** 'Kept as a habit: Go for a walk' */
 const keptText = ({ kept }: YearCell) => kept?.length && t('Kept as a habit: {titles}', { titles: kept.map((c) => tr(c.title)).join(` ${t('and')} `) })
+
+/** A week whose card can still make room for another one: one to come, or this one until its first check-in. */
+const isChangeable = (monday: LocalDate, plan: Plan) =>
+  monday > plan.thisMonday || (monday === plan.thisMonday && (plan.coming.some((w) => w.week === monday) || plan.today.cards.some((c) => c.canSwap)))
 
 interface WeekProps {
   index: number
@@ -41,7 +45,6 @@ function WeekDetail({ index, cell, detail, planned, plan }: WeekProps) {
   const monday = cell.week
   const now = monday === plan.thisMonday
   const ask = plan.today.askSafety.find((a) => a.startsOn === monday)
-  const changeable = planned !== undefined || monday > plan.thisMonday || (now && plan.today.cards.some((c) => c.canSwap))
 
   const keep = async ({ challenge }: PlannedCard) => {
     const failed = await send({ type: 'keepWeek', week: monday })
@@ -88,7 +91,7 @@ function WeekDetail({ index, cell, detail, planned, plan }: WeekProps) {
       )}
       {problem && <p role="alert">{problem}</p>}
       {planned?.canChange && !planned.chosen && <Button onClick={() => void keep(planned)}>{t('Keep this card')}</Button>}
-      {changeable && (
+      {isChangeable(monday, plan) && (
         <Button variant="outline" onClick={() => open('week', monday)}>
           {t('Change this week')}
         </Button>
@@ -102,9 +105,15 @@ export function YearScreen() {
   const plan = usePlan()
   const [picked, setPicked] = useState<number>()
   const [selected, setSelected] = useState<number>()
+  const [shown, setShown] = useState(SHOWN)
   const chosen = useYear(picked)
   const current = plan?.year
   const view = picked === undefined ? current : chosen
+  const hold = useHold((monday) => {
+    if (!plan || !view) return
+    setSelected(view.cells.findIndex((c) => c.week === monday))
+    if (isChangeable(monday, plan)) open('weekMenu', monday)
+  })
   if (!plan || !current || !view) return null
 
   // Someone who starts next Monday sees that week.
@@ -112,7 +121,7 @@ export function YearScreen() {
   const cell = view.cells[index]!
   const monday = cell.week
   const planned = plan.coming.find((w) => w.week === monday)
-  const coming = plan.coming.filter((w) => w.week > plan.thisMonday).slice(0, SHOWN)
+  const coming = view.coming.filter((w) => w.week > plan.thisMonday)
 
   const earned = new Map(view.badges.map((b) => [b.id, b.earnedOn]))
   const kinds = Object.keys(BADGES) as BadgeKind[]
@@ -146,7 +155,10 @@ export function YearScreen() {
         }}
       />
       <p className="ui-quiet">{weeksLeft(view)}</p>
-      <YearGrid cells={view.cells} cellLabel={cellText} selected={index} onSelect={setSelected} />
+      {view.coming.length > 0 && <p className="ui-quiet">{t('Press and hold a coming week to keep, change or remove its card.')}</p>}
+      <div {...hold}>
+        <YearGrid cells={view.cells} cellLabel={cellText} selected={index} onSelect={setSelected} />
+      </div>
       <div className="yr-nav">
         <button type="button" className="ui-close" aria-label={t('Week before')} disabled={index === 0 || view.cells[index - 1]!.state === 'before'} onClick={() => setSelected(index - 1)}>
           ‹
@@ -163,11 +175,11 @@ export function YearScreen() {
       </div>
       <WeekDetail key={monday} index={index} cell={cell} detail={view.details[index]} planned={planned} plan={plan} />
 
-      {view.year === current.year && coming.length > 0 && (
-        <section className="ui-stackv" aria-labelledby="yr-coming">
+      {coming.length > 0 && (
+        <section className="ui-stackv" aria-labelledby="yr-coming" {...hold}>
           <h2 id="yr-coming">{t('Coming cards')}</h2>
           <Rows
-            rows={coming.map((w) => ({
+            rows={coming.slice(0, shown).map((w) => ({
               id: w.week,
               card: w.challenge,
               title: tr(w.challenge.title),
@@ -175,6 +187,11 @@ export function YearScreen() {
               onClick: () => open('week', w.week),
             }))}
           />
+          {coming.length > shown && (
+            <Button variant="outline" onClick={() => setShown(shown + MORE)}>
+              {t('Show more weeks')}
+            </Button>
+          )}
         </section>
       )}
       {current.saved.length > 0 && (
@@ -182,13 +199,6 @@ export function YearScreen() {
           {t('Saved for later ({n})', { n: current.saved.length })}
         </Button>
       )}
-
-      {/* Above the lists, which grow every week. */}
-      <Button variant="outline" onClick={() => open('settings')}>
-        {t('Settings')}
-      </Button>
-      {/* Two taps from every screen (D66). */}
-      <Imprint />
 
       <section className="ui-stackv" aria-labelledby="yr-cards">
         <h2 id="yr-cards">{t('Your challenges')}</h2>

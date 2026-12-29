@@ -278,7 +278,8 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
       if (run) leaveWeek(run)
       // The person asked for another card, so this one counts as chosen (D74). Not one with a safety check: chance picked it,
       // so it needs an answer or “Keep this card” first (D73).
-      const chosen = !m.safetyKinds(card).length || undefined
+      // Nor one that only fills the place of a card the person took out (D89).
+      const chosen = (!command.remove && !m.safetyKinds(card).length) || undefined
       plan.put(id, { ...card, ...(chosen && { chosen }), joins, skipped: not })
       break
     }

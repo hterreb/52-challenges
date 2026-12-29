@@ -72,14 +72,13 @@ it('saves nothing for someone under 18', async () => {
 })
 
 it.each([['an iPhone', SAFARI, 'Add it to your phone?'], ['any other browser', '', 'Are you 18 or over?']])(
-  'shows the Impressum on the first screen of %s (D66)',
+  'has no Impressum on the first screen of %s: it is only in Settings (D89)',
   async (_, browser, first) => {
     vi.stubEnv('VITE_IMPRINT', 'Anna Example\nExample Street 1')
     agent(browser)
     render(<App />)
     await title(first)
-    expect(screen.getByText('Legal notice (Impressum)')).toBeTruthy()
-    expect(screen.getByText('Anna Example')).toBeTruthy()
+    expect(screen.queryByText('Legal notice (Impressum)')).toBeNull()
     vi.unstubAllEnvs()
   },
 )

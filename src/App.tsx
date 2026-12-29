@@ -9,11 +9,12 @@ import { ChooseScreen, ChooseSheet, OwnSheet, SwapSheet, WaitingScreen, WeekShee
 import { DriveSheet, RemindersSheet, SyncSheet, UsageSheet } from './screens/connect'
 import { OutingsSheet, PeopleSheet } from './screens/people'
 import { GoodWeekSheet, ReviewSheet } from './screens/review'
-import { CrashGuard, PrivacySheet, SettingsSheet, StorageProblemScreen, SupportSheet } from './screens/settings'
+import { CrashGuard, PrivacySheet, SettingsScreen, StorageProblemScreen, SupportSheet } from './screens/settings'
 import { PlanSheet, SetupFlow } from './screens/setup'
 import { DaySheet, KeptChecks, NotTodaySheet, ReviewEntry, RunSheet, SafetyNotice, SafetySheet, TodayScreen } from './screens/today'
 import { YearScreen } from './screens/year'
 import { SavedSheet } from './screens/year/Saved'
+import { WeekMenu } from './screens/year/WeekMenu'
 import { useDevice, useStorageProblem, useToday } from './store'
 import { BottomBar, Button, Notice, sheetHoldsText } from './ui'
 import { languageFor, setLanguage, t } from './i18n'
@@ -55,8 +56,6 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <ChooseSheet challengeId={param} />
     case 'own':
       return <OwnSheet challengeId={param} />
-    case 'settings':
-      return <SettingsSheet />
     case 'support':
       return <SupportSheet />
     case 'privacy':
@@ -85,6 +84,8 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <SafetySheet runId={param!} />
     case 'week':
       return <WeekSheet week={param!} />
+    case 'weekMenu':
+      return <WeekMenu week={param!} />
     case 'plan':
       return <PlanSheet fresh={param === 'new'} />
     case 'saved':
@@ -151,6 +152,7 @@ function Main() {
           {tab === 'today' && <TodayTab today={today} />}
           {tab === 'cards' && <CardsScreen />}
           {tab === 'year' && <YearScreen />}
+          {tab === 'settings' && <SettingsScreen />}
           <BottomBar current={tab} onSelect={setTab} />
         </>
       )}

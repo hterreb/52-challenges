@@ -11,9 +11,8 @@ import {
 phoneOnly()
 
 const settings = async (page: Page) => {
-  await tab(page, 'Year')
-  await tap(page, 'Settings')
-  await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('heading', { name: 'Backup' })).toBeVisible()
+  await tab(page, 'Settings')
+  await expect(page.getByRole('heading', { name: 'Backup' })).toBeVisible()
 }
 
 /** What the person can see of their data: Today, the year and its badges. */
@@ -141,10 +140,10 @@ test('without consent nothing is sent: only the app’s own files are read', asy
   await tap(page, 'Close')
   await settings(page)
   for (const sheet of [/^Support/, /^People/, /^Outings/, /^Reminders/, /^Usage counts/, /^Private sync/, /^Google Drive backup/, /^Privacy/]) {
-    await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: sheet }).click()
+    await page.getByRole('main').getByRole('button', { name: sheet }).click()
     await expect(page.getByRole('dialog').last().getByRole('heading').first()).toBeVisible()
     await page.getByRole('dialog').last().getByRole('button', { name: 'Close' }).click()
-    await expect(page.getByRole('dialog')).toHaveCount(1)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
   }
   await saveBackup(page)
   await visit(page, at(2, 1))
@@ -178,7 +177,7 @@ test('with reminders on, no request names a challenge', async ({ page, context }
   const requests = record(context)
   await startWith(page, 'Meditate')
   await settings(page)
-  await page.getByRole('dialog').getByRole('button', { name: /^Reminders/ }).click()
+  await page.getByRole('main').getByRole('button', { name: /^Reminders/ }).click()
   await tap(page, 'Turn reminders on')
   await expect(page.getByText(/^Reminders are on, at /)).toBeVisible()
   // The name on the lock screen is written by the phone, so turning it on tells the server nothing.
