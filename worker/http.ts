@@ -7,6 +7,8 @@ export interface Env {
   REPORT_LIMIT: RateLimit
   SYNC_ENABLED?: string
   SENTRY_DSN?: string
+  GOOGLE_CLIENT_ID?: string
+  GOOGLE_CLIENT_SECRET?: string
   VAPID_PUBLIC_KEY?: string
   VAPID_PRIVATE_KEY?: string
   VAPID_SUBJECT?: string

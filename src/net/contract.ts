@@ -102,6 +102,33 @@ export interface SyncConflict {
   version: number
 }
 
+/* ---------- Backup to Google Drive (D87) ---------- */
+
+/** The app sees only the files that it made itself. */
+export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
+
+/**
+ * `POST /api/drive/sign-in` turns the code from Google into a permission, `POST /api/drive/refresh` turns the permission
+ * into new access. Our server adds the app’s secret, passes it on to Google and keeps nothing. 403 `forbidden`: Google says
+ * no. 503 `not_set_up`: the server has no Google client.
+ */
+export interface DriveSignInRequest {
+  code: string
+  verifier: string
+}
+
+export interface DriveRefreshRequest {
+  permission: string
+}
+
+export interface DriveAccess {
+  /** For requests to Google Drive, for `seconds` from now. */
+  access: string
+  seconds: number
+  /** Only after `sign-in`. */
+  permission?: string
+}
+
 /* ---------- Usage counts (D13) ---------- */
 
 /**

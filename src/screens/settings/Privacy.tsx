@@ -1,5 +1,6 @@
 import { PRIVATE_SYNC } from '../../config'
 import { useNav } from '../../nav'
+import { canUseDrive } from '../../net/drive'
 import { REMINDER_EXPIRY_MONTHS, SYNC_EXPIRY_MONTHS } from '../../net/contract'
 import { LONGEST_HOLIDAY } from '../../net/reminders'
 import { Notice, Sheet } from '../../ui'
@@ -21,6 +22,24 @@ export function SyncPrivacy() {
       </ul>
       <p>
         {t('You can stop at any time. “Delete from the server” removes the copy at once. A copy that no phone has used for {months} months is deleted by itself. The database keeps a restore history, so a deleted copy stays in it, still locked, for up to 30 days more.', { months: SYNC_EXPIRY_MONTHS })}
+      </p>
+    </>
+  )
+}
+
+/** What the backup to Google Drive does (D87). Shown only where it is offered. */
+function DrivePrivacy() {
+  return (
+    <>
+      <h3>{t('Backup to Google Drive, only if you turn it on')}</h3>
+      <p>
+        {t('Your phone locks a copy of your data with your backup password and sends it straight to your own Google Drive. It holds all your information: your challenges, check-ins, journal, people with their phone numbers, outings, pauses and settings, so it can say something about your health or beliefs. Google stores the file but can’t open it. Google does see your account, your internet address, and the size and time of each backup, and its own privacy policy applies.')}
+      </p>
+      <p>
+        {t('The app can see only the file it makes, nothing else in your Drive. Google’s permission for that is kept on this phone. Our server helps with the sign-in, because Google asks for a secret that must not be in the app. While you use the app, the permission passes through our server about once an hour. The server doesn’t store it, and never gets the file or your Google name.')}
+      </p>
+      <p>
+        {t('Turning the backup off removes the permission from this phone. The file stays in your Drive until you delete it there, also after “Erase everything”, and Google may keep older versions for a time. You can take back the permission in your Google Account.')}
       </p>
     </>
   )
@@ -68,6 +87,8 @@ export function PrivacySheet() {
       </p>
 
       {PRIVATE_SYNC && <SyncPrivacy />}
+
+      {canUseDrive() && <DrivePrivacy />}
 
       <h3>{t('Usage counts, only if you agree')}</h3>
       <p>

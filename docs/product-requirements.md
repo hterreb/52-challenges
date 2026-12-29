@@ -211,6 +211,7 @@ Everything stays on the phone by default, with no account and no trackers. Partn
 | Data | Where it lives |
 | --- | --- |
 | Challenges, check-ins, journal entries, people with their phone numbers, outings | On the phone, and in the encrypted backup files you save **[D84]** |
+| The same encrypted backup file | In your own Google Drive, only if you turn that on and agree. The app shows this only where the Google client is set up **[D87]** |
 | A locked copy of all this | On our server, only if you turn on private sync and agree. Only you have the key **[D80]** |
 | Reminder times, push address, time zone and a “quiet until” date and time | On the reminder server, with no challenge name and no reason for the quiet time **[D41, D44, D58]** |
 | Usage counts | Sent only if you agree, with no names or text |

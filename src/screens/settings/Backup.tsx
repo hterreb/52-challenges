@@ -3,7 +3,7 @@ import { addDays, localDate } from '../../domain/engine/dates'
 import type { AppState, BackupLock, Instant } from '../../domain/types'
 import { useNav } from '../../nav'
 import {
-  createBackup, loadDevice, newLock, readBackup, restoreBackup, saveDevice, useDevice, useNow,
+  createBackup, loadDevice, newLock, now, readBackup, restoreBackup, saveDevice, useDevice, useNow,
   type BackupContents, type BackupProblem,
 } from '../../store'
 import { useInstall } from '../../pwa'
@@ -53,7 +53,7 @@ async function handOver(blob: Blob, filename: string): Promise<boolean> {
 }
 
 /** Makes the lock for the backup files. Asked twice, because nobody can reset it. */
-function ChoosePassword({ onLock, onCancel }: { onLock: (lock: BackupLock) => void; onCancel: () => void }) {
+export function ChoosePassword({ onLock, onCancel }: { onLock: (lock: BackupLock) => void; onCancel: () => void }) {
   const [first, setFirst] = useState('')
   const [again, setAgain] = useState('')
   const [busy, setBusy] = useState(false)
@@ -117,9 +117,10 @@ export function SaveBackup({ variant, canChange }: { variant?: 'outline'; canCha
       const lock = chosen ?? device.backupLock
       if (!lock) return setAsking(true)
       const { blob, filename } = await createBackup(lock)
-      if (await handOver(blob, filename)) return setMessage(t('Your backup file is ready. Keep it somewhere safe.'))
-      // Nothing left the app, so the date of the last backup stays as it was.
-      await saveDevice({ lastBackupAt: device.lastBackupAt }).catch(() => {})
+      if (!(await handOver(blob, filename))) return
+      // A full phone cannot note it, but must still be able to hand out the file.
+      await saveDevice({ lastBackupAt: now().getTime() }).catch(() => {})
+      setMessage(t('Your backup file is ready. Keep it somewhere safe.'))
     } catch {
       setMessage(t('The backup file couldn’t be made. Please try again.'))
     }
@@ -172,7 +173,7 @@ function summary(data: AppState) {
   ]
 }
 
-type Pending = { file: File; contents: Extract<BackupContents, { ok: true }> }
+type Pending = { file: Blob; contents: Extract<BackupContents, { ok: true }> }
 
 /** Whether the phone keeps the data when space runs low (D45). `undefined` while asking. */
 function useProtected(installed: boolean) {
@@ -189,16 +190,20 @@ function useProtected(installed: boolean) {
   return kept
 }
 
-/** Load a file: check it, show what is in it, and replace only after a second tap. */
-export function LoadBackup() {
+/**
+ * Load a file: check it, show what is in it, and replace only after a second tap. The person picks the file, unless `source`
+ * brings it. A text from `source` says why there is none. `loaded` runs once the file is on the phone.
+ */
+export function LoadBackup({ source }: { source?: () => Promise<{ file: Blob; loaded: () => Promise<void> } | string> }) {
   const { goTo, toast } = useNav()
   const input = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<Pending>()
-  const [locked, setLocked] = useState<File>()
+  const [locked, setLocked] = useState<Blob>()
+  const loaded = useRef<() => Promise<void>>(undefined)
   const [password, setPassword] = useState('')
   const [problem, setProblem] = useState<string>()
 
-  async function choose(file: File, typed?: string) {
+  async function choose(file: Blob, typed?: string) {
     setProblem(undefined)
     setPending(undefined)
     try {
@@ -213,6 +218,18 @@ export function LoadBackup() {
     }
   }
 
+  async function fetchFile() {
+    setProblem(undefined)
+    try {
+      const got = await source!()
+      if (typeof got === 'string') return setProblem(got)
+      loaded.current = got.loaded
+      await choose(got.file)
+    } catch {
+      setProblem(t('That did not work. Please try again.'))
+    }
+  }
+
   async function replace() {
     try {
       const result = await restoreBackup(pending!.file, pending!.contents.lock)
@@ -221,6 +238,7 @@ export function LoadBackup() {
         setPending(undefined)
         return
       }
+      await loaded.current?.()
       goTo('today')
       toast(t('Your backup is loaded.'))
     } catch {
@@ -231,8 +249,8 @@ export function LoadBackup() {
   const made = pending?.contents.createdAt && Date.parse(pending.contents.createdAt)
   return (
     <>
-      <Button variant="outline" onClick={() => input.current!.click()}>
-        {t('Load a backup')}
+      <Button variant="outline" onClick={() => (source ? void fetchFile() : input.current!.click())}>
+        {source ? t('Load from Google Drive') : t('Load a backup')}
       </Button>
       <input
         ref={input}
@@ -294,7 +312,8 @@ export function LoadBackup() {
   )
 }
 
-export function Backup({ startOn, children }: { startOn?: string; children: ReactNode }) {
+/** `drive`: the way to the backup in Google Drive, where it is offered. */
+export function Backup({ startOn, drive, children }: { startOn?: string; drive?: ReactNode; children: ReactNode }) {
   const device = useDevice()
   const at = useNow()
   const { state: install } = useInstall()
@@ -310,6 +329,7 @@ export function Backup({ startOn, children }: { startOn?: string; children: Reac
         <h3 id="st-backup">{t('Backup')}</h3>
         <p>{t('A backup file brings everything to a new phone. You can keep it in Google Drive, iCloud or anywhere you like.')}</p>
         <p>{last ? t('Last backup: {date}.', { date: day(last) }) : t('No backup yet.')}</p>
+        {drive}
         {old && <p className="ui-quiet">{t('It’s been more than 30 days. A new one only takes a moment.')}</p>}
         <SaveBackup canChange={!!device?.backupLock} />
         <LoadBackup />

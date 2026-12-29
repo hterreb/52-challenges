@@ -42,8 +42,6 @@ export async function createBackup(lock: BackupLock): Promise<{ filename: string
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cipherKey(lock, 'encrypt'), plain)
   const json = JSON.stringify({ app: APP_ID, format: LOCKED_FORMAT, salt: lock.salt, iv: toBase64(iv), data: toBase64(new Uint8Array(sealed)) })
-  // A full phone must still be able to hand out the file.
-  await saveDevice({ lastBackupAt: at.getTime() }).catch(() => {})
   return {
     filename: `${APP_NAME.toLowerCase().replaceAll(' ', '-')}-backup-${day}.52b`,
     blob: new Blob([json], { type: 'text/plain' }),

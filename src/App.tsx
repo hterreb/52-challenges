@@ -1,12 +1,12 @@
 import { useEffect } from 'react'
 import { THEME_COLOR, THEME_COLOR_DARK } from './config'
 import type { TodayView } from './domain/types'
-import { NavProvider, useNav, type OpenSheet } from './nav'
+import { NavProvider, useNav, type OpenSheet, type SheetName } from './nav'
 import { isTodayOpen, onReminderTap, setIconBadge, useUpdate } from './pwa'
 import { BoonsSheet } from './screens/boons'
 import { CardSheet, CardsScreen } from './screens/cards'
 import { ChooseScreen, ChooseSheet, OwnSheet, SwapSheet, WaitingScreen, WeekSheet } from './screens/choose'
-import { RemindersSheet, SyncSheet, UsageSheet } from './screens/connect'
+import { DriveSheet, RemindersSheet, SyncSheet, UsageSheet } from './screens/connect'
 import { OutingsSheet, PeopleSheet } from './screens/people'
 import { GoodWeekSheet, ReviewSheet } from './screens/review'
 import { CrashGuard, PrivacySheet, SettingsSheet, StorageProblemScreen, SupportSheet } from './screens/settings'
@@ -69,6 +69,8 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <RemindersSheet offer={param === 'offer'} />
     case 'sync':
       return <SyncSheet />
+    case 'drive':
+      return <DriveSheet />
     case 'usage':
       return <UsageSheet />
     case 'run':
@@ -159,10 +161,11 @@ function Main() {
   )
 }
 
-export function App() {
+/** `sheet` is open from the start. */
+export function App({ sheet }: { sheet?: SheetName }) {
   return (
     <CrashGuard>
-      <NavProvider>
+      <NavProvider sheet={sheet}>
         <Main />
       </NavProvider>
     </CrashGuard>

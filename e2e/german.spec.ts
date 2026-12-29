@@ -82,7 +82,7 @@ test('every sheet, in German', async ({ page }) => {
   await tap(page, 'Diesen Plan nehmen')
   const run = 'run:2027-01-04:lib:work-out'
   const sheets = [
-    'boons', 'own', 'support', 'usage', 'reminders', 'saved', 'sync', `safety&param=${run}`, `run&param=${run}`, `swap&param=${run}`,
+    'boons', 'own', 'support', 'usage', 'reminders', 'saved', 'sync', 'drive', `safety&param=${run}`, `run&param=${run}`, `swap&param=${run}`,
     `notToday&param=${run}`, 'card&param=lib:morning-stretch', 'card&param=lib:overnight-fast', 'week&param=2027-03-01',
     'people', 'people&param=new', 'outings', 'outings&param=new', 'goodWeek&param=1:1', 'goodWeek&param=2:0', 'privacy',
   ]

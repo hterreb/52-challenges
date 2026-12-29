@@ -49,23 +49,10 @@ The app is online at `https://52.chaser.page` since 28 December 2026. These step
 1. **Reminder on a real phone:** receive one reminder with the app closed. The push keys are set, but no phone has received a reminder yet.
 2. **Trademark lawyer:** have the name and the logo checked before the public launch (item 4 of the open list in `decisions.md`).
 
-## Plan: backup to Google Drive (D85)
+## Backup to Google Drive (D87)
 
-Not built. Today a person can save the `.52b` file to Google Drive through the share menu. This plan removes the steps in between: one tap in the app writes the file to the person’s own Drive.
+Built on 29 December 2026, but not offered yet: the app shows it only in a build that has a Google client. These steps are open:
 
-How it works:
-
-- The app uploads the same encrypted `.52b` file (D84). Google cannot read it.
-- There is one file. Each backup overwrites it, and Drive keeps older versions for a time.
-- The permission is `drive.file`: the app sees only files that it made itself. The person can see the file in Drive and delete it. The other choice, `drive.appdata`, hides the file from the person.
-- Google gives a web app without its own server access for about one hour. After that, the person has to tap again. So the app can save only while it is open. A backup every night without the app, as in WhatsApp, needs either an app from a store or a server that keeps a long-lived key to the person’s Drive. This plan has neither.
-
-Steps:
-
-1. **Owner:** make a Google Cloud project, turn on the Drive API, and make an OAuth client for `https://52.chaser.page`.
-2. **Owner:** fill in the consent screen with the name, the logo and the address of the privacy text, and let Google verify the brand.
-3. **Decision:** an exception to “no third-party requests at runtime”. The Google script loads only after a tap on “Connect Google Drive”. Allow the Google addresses in the Content-Security-Policy.
-4. **App:** connect and disconnect, save, load, and the date of the last backup in Drive. After a check-in, the app offers a backup if the last one is older than seven days.
-5. **App:** a section in the privacy text, in both languages, and tests with a stand-in for Google.
-6. **Test:** a real Google account on an iPhone and on an Android phone, with the installed app. Sign-in windows in installed apps are the largest risk, so test this first with a small page.
-
+1. **Owner:** make the Google client and set the two values. The steps are in `deploy.md`, “Backup to Google Drive”.
+2. **Test, right after step 1:** turn the backup on with a real Google account, on an iPhone and on an Android phone, in the installed app. The way back from Google into an installed app is the largest risk. If it opens another browser there, the app says “The sign-in didn’t come back to this app”. Then the sign-in needs a window of its own.
+3. **Owner:** let Google verify the brand, so that the consent screen shows the name and the logo. Google checks the privacy text for this, so finish the legal review first.

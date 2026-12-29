@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/cloudflare'
+import { drive } from './drive'
 import { errors } from './errors'
 import { fail, json, network, type Env } from './http'
 import { vapidOf } from './push'
@@ -20,6 +21,7 @@ async function api(request: Request, env: Env): Promise<Response> {
       (area === 'usage' && !id) ||
       (area === 'errors' && !id) ||
       (area === 'reminders' && id !== '') ||
+      (area === 'drive' && (id === 'sign-in' || id === 'refresh')) ||
       (area === 'sync' && !!id))
   if (!known) return fail(404, 'not_found')
 
@@ -38,6 +40,7 @@ async function api(request: Request, env: Env): Promise<Response> {
   if (area === 'usage') return usage(request, env)
   if (area === 'errors') return errors(request, env)
   if (area === 'reminders') return reminders(request, env, id)
+  if (area === 'drive') return drive(request, env, id)
   return sync(request, env, id)
 }
 

@@ -294,6 +294,12 @@ export interface Change {
  */
 export type SyncProblem = 'off' | 'unreachable' | 'stale' | 'deleted' | 'unreadable' | 'tooLarge' | 'full'
 
+/**
+ * ended: Google no longer accepts the permission. full: no space in the person’s Drive. other: the file in Drive is not the
+ * one that this phone wrote last, so it is not replaced without asking.
+ */
+export type DriveProblem = 'ended' | 'unreachable' | 'full' | 'other'
+
 /** Stays on this device: never in a backup, never in sync. */
 /** A key made from the person’s backup password, and the salt it was made with, both base64. The password is kept nowhere. */
 export interface BackupLock {
@@ -334,6 +340,22 @@ export interface DeviceSettings {
   lastBackupAt?: Instant
   /** Locks the backup files of this phone (D84). */
   backupLock?: BackupLock
+  /** The backup in the person’s own Google Drive (D87). */
+  drive?: {
+    consentAt: Instant
+    /** While the person is at Google to sign in. */
+    signIn?: { state: string; verifier: string }
+    /** Google’s lasting permission (refresh token). Missing until the person has signed in. */
+    permission?: string
+    /** The file as this phone last wrote or loaded it. */
+    file?: { id: string; revision: string }
+    /** What was last saved, as a hash. */
+    saved?: string
+    lastSavedAt?: Instant
+    problem?: DriveProblem
+    /** With 'other': when that file was saved. */
+    otherAt?: Instant
+  }
 }
 
 /* ---------- Commands ---------- */

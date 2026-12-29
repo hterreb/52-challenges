@@ -71,15 +71,14 @@ describe('dispatch', () => {
 describe('backup', () => {
   it('restores every table on an empty phone, and no device data', async () => {
     await seed()
-    await saveDevice({ theme: 'dark', sync: { consentAt: 1, code: 'secret-code' } })
+    await saveDevice({ theme: 'dark', sync: { consentAt: 1, code: 'secret-code' }, drive: { consentAt: 1, permission: 'secret-permission' } })
     const before = await loadStored()
     const { filename, blob } = await createBackup(await newLock(PASSWORD))
     expect(filename).toMatch(/^52-chaser-backup-\d{4}-\d\d-\d\d\.52b$/)
     const read = await readBackup(blob, PASSWORD)
     expect(read).toMatchObject({ ok: true, createdAt: expect.any(String) })
-    expect(JSON.stringify(read)).not.toContain('secret-code')
+    expect(JSON.stringify(read)).not.toMatch(/secret-code|secret-permission/)
     expect(Object.keys((read as any).data).sort()).toEqual([...TABLES].sort())
-    expect((await loadDevice()).lastBackupAt).toBeGreaterThan(0)
 
     await eraseEverything()
     expect(await restoreBackup(blob, PASSWORD)).toEqual({ ok: true })

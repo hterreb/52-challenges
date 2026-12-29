@@ -5,7 +5,7 @@ import { Toast, type Tab } from './ui'
 /** Full-screen sheets that any screen can open. */
 export type SheetName =
   | 'boons' | 'choose' | 'own' | 'settings' | 'support' | 'privacy'
-  | 'people' | 'outings' | 'reminders' | 'sync' | 'usage' | 'card' | 'run' | 'review' | 'safety'
+  | 'people' | 'outings' | 'reminders' | 'sync' | 'drive' | 'usage' | 'card' | 'run' | 'review' | 'safety'
   | 'notToday' | 'day' | 'week' | 'plan' | 'saved' | 'swap' | 'goodWeek'
 
 export interface OpenSheet {
@@ -61,7 +61,7 @@ function FrontToast({ message, sheets, onDone }: { message?: string; sheets: Ope
 
 const depthOf = (state: unknown) => (state as { depth?: number } | null)?.depth ?? 0
 
-export function NavProvider({ children }: { children: ReactNode }) {
+export function NavProvider({ sheet, children }: { sheet?: SheetName; children: ReactNode }) {
   const [tab, setTab] = useState<Tab>('today')
   const [sheets, setSheets] = useState<OpenSheet[]>([])
   const [message, setMessage] = useState<string>()
@@ -69,14 +69,14 @@ export function NavProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // After a reload no sheet is open, whatever the history says.
     history.replaceState({ depth: 0 }, '')
-    // `?sheet=people` or `?sheet=card&param=lib:walk` opens a sheet at once. Development and e2e builds only.
-    if (import.meta.env.DEV || import.meta.env.VITE_E2E === '1') {
-      const query = new URLSearchParams(location.search)
-      const name = query.get('sheet') as SheetName | null
-      if (name) {
-        history.pushState({ depth: 1 }, '')
-        setSheets([{ name, param: query.get('param') ?? undefined }])
-      }
+    // `?sheet=people` or `?sheet=card&param=lib:walk` opens a sheet at once. Development and e2e builds only, except for the
+    // privacy text: Google asks for its address (D87).
+    const query = new URLSearchParams(location.search)
+    const asked = query.get('sheet') as SheetName | null
+    const name = asked === 'privacy' || import.meta.env.DEV || import.meta.env.VITE_E2E === '1' ? (asked ?? sheet) : sheet
+    if (name) {
+      history.pushState({ depth: 1 }, '')
+      setSheets([{ name, param: query.get('param') ?? undefined }])
     }
     const onBack = (event: PopStateEvent) => setSheets((all) => all.slice(0, depthOf(event.state)))
     addEventListener('popstate', onBack)

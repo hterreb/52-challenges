@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
@@ -49,6 +49,27 @@ it('changes the language at once, and keeps it (D79)', async () => {
   await user.click(screen.getByRole('radio', { name: 'English' }))
   await screen.findByRole('heading', { name: 'Topics' })
   expect(document.documentElement.lang).toBe('en')
+})
+
+it('offers the backup to Google Drive, off, only in a build that has a Google client (D87)', async () => {
+  await openSettings()
+  expect(screen.queryByRole('button', { name: /Google Drive/ })).toBeNull()
+  cleanup()
+  vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'our-id')
+  await openSettings()
+  const row = screen.getByRole('button', { name: /Google Drive backup/ })
+  expect(row.textContent).toBe('Google Drive backupOff')
+  // “On” would say that all is well.
+  for (const [problem, text] of [['unreachable', 'On'], ['ended', 'Please check'], ['full', 'Please check'], ['other', 'Please check']] as const) {
+    await saveDevice({ drive: { consentAt: 1, permission: 'lasting', problem } })
+    await waitFor(() => expect(row.textContent).toBe(`Google Drive backup${text}`))
+  }
+  await click('Erase everything')
+  await click('Continue')
+  screen.getByText(/The one in your Google Drive stays too/)
+  await click('Privacy')
+  await screen.findByRole('heading', { name: 'Backup to Google Drive, only if you turn it on' })
+  vi.unstubAllEnvs()
 })
 
 it('offers private sync, off, and describes it in the privacy text (D80)', async () => {

@@ -4,6 +4,7 @@ import { countries } from '../../domain/safety'
 import type { AppState, DeviceSettings, Topic } from '../../domain/types'
 import { canReportErrors, setErrorReports } from '../../monitoring'
 import { useNav, type SheetName } from '../../nav'
+import { canUseDrive } from '../../net/drive'
 import { saveDevice, useAppState, useDevice } from '../../store'
 import { CheckRow, ChipGroup, Field, Sheet, ToggleRow } from '../../ui'
 import { HiddenCards } from '../cards/HiddenCards'
@@ -153,9 +154,22 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
         <ErrorReports on={device.errorReports} onProblem={setProblem} />
       </section>
 
-      <Backup startOn={startOn}>
+      <Backup
+        startOn={startOn}
+        drive={
+          canUseDrive() && (
+            <Row
+              name="drive"
+              label={t('Google Drive backup')}
+              // Only 'unreachable' ends by itself. The others wait for the person, and nothing is saved until then.
+              state={!device.drive?.permission ? t('Off') : (device.drive.problem ?? 'unreachable') === 'unreachable' ? t('On') : t('Please check')}
+            />
+          )
+        }
+      >
         <Erase
           synced={!!device.sync}
+          inDrive={!!device.drive?.permission}
           onErased={(removed) => {
             goTo('today')
             if (!removed) toast(t(ENTRY_LEFT))

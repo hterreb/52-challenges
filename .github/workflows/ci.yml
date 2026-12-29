@@ -101,6 +101,7 @@ jobs:
         env:
           VITE_IMPRINT: ${{ secrets.VITE_IMPRINT }}
           VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       # The upload plugin deletes them. This also covers a plugin that did not.
       - name: Remove source maps
@@ -169,10 +170,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy the build
         if: steps.newest.outputs.current == 'true'
-        # The server gets the same Sentry address as the app. Only here, so that tests report nothing.
-        run: npx --no-install wrangler deploy --config dist/52_challenges/wrangler.json --var "SENTRY_DSN:$SENTRY_DSN"
+        # The server gets the same Sentry address and Google client as the app. Only here, so that tests report nothing.
+        run: npx --no-install wrangler deploy --config dist/52_challenges/wrangler.json --var "SENTRY_DSN:$SENTRY_DSN" --var "GOOGLE_CLIENT_ID:$GOOGLE_CLIENT_ID"
         env:
           SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+          GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       # The health answer holds no version, so only the status is checked.

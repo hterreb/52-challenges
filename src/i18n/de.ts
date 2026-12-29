@@ -377,6 +377,7 @@ export const de = {
   'Not in a check-in yet.': 'Noch nie eingetragen.',
   'Today you could get in touch with {name}': 'Heute könntest du dich bei {name} melden',
   'Add the people you’d like to keep in touch with. They stay on this phone, unless you turn on private sync.': 'Trag die Menschen ein, mit denen du in Kontakt bleiben möchtest. Sie bleiben auf diesem Handy, außer du schaltest die private Synchronisierung ein.',
+  'Add the people you’d like to keep in touch with. They stay on this phone, unless you turn on private sync or the backup to Google Drive.': 'Trag die Menschen ein, mit denen du in Kontakt bleiben möchtest. Sie bleiben auf diesem Handy, außer du schaltest die private Synchronisierung oder das Google-Drive-Backup ein.',
   'This number can’t be used to call or text. Choose Edit to check it.': 'Mit dieser Nummer geht kein Anruf und keine Nachricht. Tippe auf »Bearbeiten«, um sie zu prüfen.',
   'To call or text from here, choose Edit and add a phone number.': 'Um von hier anzurufen oder zu schreiben, tippe auf »Bearbeiten« und trag eine Telefonnummer ein.',
   'Edit {name}': '{name} bearbeiten',
@@ -422,6 +423,36 @@ export const de = {
   'This can’t be undone.': 'Das lässt sich nicht rückgängig machen.',
   'Yes, delete': 'Ja, löschen',
   Keep: 'Behalten',
+
+  // screens/connect/DriveSheet.tsx
+  'Google no longer gives this app access, so nothing new is saved. Connect again to carry on.': 'Google gibt dieser App keinen Zugriff mehr, darum wird nichts Neues gespeichert. Verbinde dich noch einmal, dann geht es weiter.',
+  'Google Drive can’t be reached. Everything stays safe on this phone, and the app tries again by itself.': 'Google Drive ist nicht erreichbar. Auf diesem Handy bleibt alles sicher, und die App versucht es von selbst noch einmal.',
+  'Your Google Drive has no space left, so nothing new is saved. Make some room, then tap “Save now”.': 'In deinem Google Drive ist kein Platz mehr, darum wird nichts Neues gespeichert. Schaff etwas Platz und tippe dann auf »Jetzt speichern«.',
+  'Google Drive isn’t connected. You can try again at any time.': 'Google Drive ist nicht verbunden. Du kannst es jederzeit noch einmal versuchen.',
+  'The sign-in at Google didn’t work. Please try again.': 'Die Anmeldung bei Google hat nicht geklappt. Bitte versuch es noch einmal.',
+  'The sign-in didn’t come back to this app. Please try again here.': 'Die Anmeldung ist nicht in dieser App angekommen. Bitte versuch es hier noch einmal.',
+  'There’s no backup in this Google Drive yet.': 'In diesem Google Drive gibt es noch kein Backup.',
+  'There’s a backup from {date} in your Drive.': 'In deinem Drive gibt es ein Backup vom {date}.',
+  'The app keeps one backup in your own Google Drive and renews it while you use the app. On a new phone, you load it from there.': 'Die App speichert ein Backup in deinem eigenen Google Drive und erneuert es, während du sie benutzt. Auf einem neuen Handy lädst du es von dort.',
+  'This stores everything in the cloud': 'Damit liegt alles in der Cloud',
+  'All your information goes to Google’s servers: your challenges, your journal, and the names and phone numbers of your people. It can reveal your religious faith and your health.': 'Alle deine Angaben gehen auf die Server von Google: deine Challenges, dein Tagebuch und die Namen und Telefonnummern deiner Kontakte. Sie können deinen Glauben und deine Gesundheit verraten.',
+  'The app locks the file with your backup password first, so Google can’t read it. If you forget the password, nobody can open it.': 'Die App verschlüsselt die Datei vorher mit deinem Backup-Passwort, Google kann sie also nicht lesen. Wenn du das Passwort vergisst, kann niemand sie öffnen.',
+  'I agree to store all my information in my Google Drive': 'Ich stimme zu, dass alle meine Angaben in meinem Google Drive gespeichert werden',
+  'Connect Google Drive': 'Google Drive verbinden',
+  'You sign in at Google and then come back here. The app sees only the file it makes, nothing else in your Drive.': 'Du meldest dich bei Google an und kommst dann hierher zurück. Die App sieht nur die Datei, die sie selbst anlegt, sonst nichts in deinem Drive.',
+  'There’s already a backup in your Drive': 'In deinem Drive gibt es schon ein Backup',
+  'Replace it with what’s on this phone': 'Durch den Stand auf diesem Handy ersetzen',
+  'It’s from {date} and wasn’t saved by this phone. Until you choose, nothing is saved there.': 'Es ist vom {date} und wurde nicht von diesem Handy gespeichert. Bis du dich entscheidest, wird dort nichts gespeichert.',
+  'Google Drive backup is on.': 'Das Google-Drive-Backup ist an.',
+  'Google Drive backup is off.': 'Das Google-Drive-Backup ist aus.',
+  'Last saved {date}.': 'Zuletzt gespeichert: {date}.',
+  'Nothing has been saved yet.': 'Es wurde noch nichts gespeichert.',
+  'Connect again': 'Noch einmal verbinden',
+  'Save now': 'Jetzt speichern',
+  'Google Drive backup': 'Google-Drive-Backup',
+  'Turn off': 'Ausschalten',
+  'The file stays in your Drive until you delete it there. To take back the permission as well, remove this app in your Google Account, under the connections to other apps.': 'Die Datei bleibt in deinem Drive, bis du sie dort löschst. Wenn du auch die Erlaubnis zurücknehmen willst, entferne diese App in deinem Google-Konto bei den Verbindungen zu anderen Apps.',
+  'One moment …': 'Einen Moment …',
 
   // screens/connect/SyncSheet.tsx
   'The server has sync switched off. Everything stays safe on this phone.': 'Auf dem Server ist die Synchronisierung ausgeschaltet. Auf diesem Handy bleibt alles sicher.',
@@ -619,6 +650,7 @@ export const de = {
   '{n} outings': '{n} Unternehmungen',
   'Your backup is loaded.': 'Dein Backup ist geladen.',
   'The backup couldn’t be saved on this phone.': 'Das Backup ließ sich auf diesem Handy nicht speichern.',
+  'Load from Google Drive': 'Aus Google Drive laden',
   'Load a backup': 'Backup laden',
   'Backup file': 'Backup-Datei',
   'Replace what’s on this phone?': 'Die Daten auf diesem Handy ersetzen?',
@@ -649,6 +681,7 @@ export const de = {
   'Open the file': 'Datei öffnen',
   Backup: 'Backup',
   'A backup file brings everything to a new phone. You can keep it in Google Drive, iCloud or anywhere you like.': 'Mit einer Backup-Datei nimmst du alles auf ein neues Handy mit. Du kannst sie in Google Drive, iCloud oder sonst wo aufbewahren.',
+  'Please check': 'Bitte prüfen',
   'Last backup: {date}.': 'Letztes Backup: {date}.',
   'No backup yet.': 'Noch kein Backup.',
   'It’s been more than 30 days. A new one only takes a moment.': 'Es ist mehr als 30 Tage her. Ein neues dauert nur einen Moment.',
@@ -670,6 +703,7 @@ export const de = {
   'This can’t be undone': 'Das lässt sich nicht rückgängig machen',
   'Erase for good': 'Endgültig löschen',
   'Backup files you saved are not touched.': 'Gespeicherte Backup-Dateien bleiben, wie sie sind.',
+  'The one in your Google Drive stays too. You can delete it there.': 'Auch die in deinem Google Drive bleibt. Du kannst sie dort löschen.',
 
   // screens/settings/Imprint.tsx
   'Legal notice (Impressum)': 'Impressum',
@@ -706,6 +740,13 @@ export const de = {
   'a version number, and when the copy was last used': 'eine Versionsnummer und wann die Kopie zuletzt benutzt wurde',
   'You can stop at any time. “Delete from the server” removes the copy at once. A copy that no phone has used for {months} months is deleted by itself. The database keeps a restore history, so a deleted copy stays in it, still locked, for up to 30 days more.':
     'Du kannst jederzeit aufhören. »Vom Server löschen« entfernt die Kopie sofort. Eine Kopie, die {months} Monate lang kein Handy benutzt hat, wird von selbst gelöscht. Die Datenbank führt einen Verlauf für die Wiederherstellung, darum bleibt eine gelöschte Kopie dort, weiter verschlüsselt, noch bis zu 30 Tage.',
+  'Backup to Google Drive, only if you turn it on': 'Backup in Google Drive, nur wenn du es einschaltest',
+  'Your phone locks a copy of your data with your backup password and sends it straight to your own Google Drive. It holds all your information: your challenges, check-ins, journal, people with their phone numbers, outings, pauses and settings, so it can say something about your health or beliefs. Google stores the file but can’t open it. Google does see your account, your internet address, and the size and time of each backup, and its own privacy policy applies.':
+    'Dein Handy verschlüsselt eine Kopie deiner Daten mit deinem Backup-Passwort und sendet sie direkt an dein eigenes Google Drive. Sie enthält alle deine Angaben: deine Challenges, Einträge, dein Tagebuch, Kontakte mit Telefonnummern, Unternehmungen, Pausen und Einstellungen und kann darum etwas über deine Gesundheit oder deinen Glauben sagen. Google speichert die Datei, kann sie aber nicht öffnen. Google sieht dein Konto, deine Internet-Adresse und Größe und Zeitpunkt jedes Backups. Dafür gilt die Datenschutzerklärung von Google.',
+  'The app can see only the file it makes, nothing else in your Drive. Google’s permission for that is kept on this phone. Our server helps with the sign-in, because Google asks for a secret that must not be in the app. While you use the app, the permission passes through our server about once an hour. The server doesn’t store it, and never gets the file or your Google name.':
+    'Die App sieht nur die Datei, die sie selbst anlegt, sonst nichts in deinem Drive. Die Erlaubnis von Google dafür liegt auf diesem Handy. Unser Server hilft bei der Anmeldung, weil Google ein Geheimnis verlangt, das nicht in der App stehen darf. Während du die App benutzt, geht die Erlaubnis etwa einmal pro Stunde über unseren Server. Er speichert sie nicht und bekommt nie die Datei oder deinen Namen bei Google.',
+  'Turning the backup off removes the permission from this phone. The file stays in your Drive until you delete it there, also after “Erase everything”, and Google may keep older versions for a time. You can take back the permission in your Google Account.':
+    'Wenn du das Backup ausschaltest, wird die Erlaubnis von diesem Handy entfernt. Die Datei bleibt in deinem Drive, bis du sie dort löschst, auch nach »Alles löschen«, und Google behält ältere Versionen vielleicht noch eine Zeit lang. Die Erlaubnis kannst du in deinem Google-Konto zurücknehmen.',
   'Usage counts, only if you agree': 'Nutzungszahlen, nur wenn du zustimmst',
   'Plain daily totals, such as how often a card is swapped. The server stores the day, the name of the count and the number. No ID, no names and nothing you wrote. A card of your own is counted only as “own”. A card with a safety check about alcohol or fasting is never counted as hidden or swapped. The totals are kept, because nothing in them points to you.': 'Einfache Tagessummen, zum Beispiel wie oft eine Karte getauscht wird. Der Server speichert den Tag, den Namen der Zählung und die Zahl. Keine Kennung, keine Namen und nichts, was du geschrieben hast. Eine eigene Karte zählt nur als »eigene«. Eine Karte mit einer Sicherheitsfrage zu Alkohol oder Fasten wird nie als ausgeblendet oder getauscht gezählt. Die Summen bleiben gespeichert, weil nichts darin auf dich hinweist.',
   'Error reports': 'Fehlerberichte',

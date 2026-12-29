@@ -3,6 +3,7 @@ import { dialable, suggestPerson } from '../../domain/engine/people'
 import { localDate } from '../../domain/engine/dates'
 import type { AppState, LocalDate, Person } from '../../domain/types'
 import { useNav } from '../../nav'
+import { canUseDrive } from '../../net/drive'
 import { useAppState, useNow } from '../../store'
 import { Button, ChipGroup, Field, Notice, Sheet } from '../../ui'
 import { CallText, DeleteButton, ErrorText, dayText, useSave } from './shared'
@@ -51,7 +52,13 @@ function List({ state }: { state: AppState }) {
           {lastText(suggestion.last, today)}
         </Notice>
       )}
-      {!people.length && <p>{t('Add the people you’d like to keep in touch with. They stay on this phone, unless you turn on private sync.')}</p>}
+      {!people.length && (
+        <p>
+          {canUseDrive()
+            ? t('Add the people you’d like to keep in touch with. They stay on this phone, unless you turn on private sync or the backup to Google Drive.')
+            : t('Add the people you’d like to keep in touch with. They stay on this phone, unless you turn on private sync.')}
+        </p>
+      )}
       <ul className="pp-list">
         {people.map((p) => (
           <li key={p.id} className="pp-item">

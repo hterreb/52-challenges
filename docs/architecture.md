@@ -36,7 +36,7 @@ screen <- view model        <- engine.todayView(state, now) ...   <- state   <- 
 | `src/store/` | Dexie, `dispatch`, hooks, backup, merge | Exports from `src/store/index.ts` |
 | `src/ui/` | Tokens, fonts, card, buttons and other shared components | No data access |
 | `src/screens/<name>/` | One folder per screen group | Uses `src/ui` and `src/store` |
-| `src/net/` | Clients for reminders, sync and usage counts | Works with the server missing |
+| `src/net/` | Clients for reminders, sync, the backup to Google Drive and usage counts | Works with the server missing |
 | `src/pwa/` | Service worker, install state, icon badge | |
 | `src/monitoring/` | Error reports of the app, see below | The SDK is only in `sentry.ts`, loaded with `import()` |
 | `worker/` | The Cloudflare Worker and D1 migrations | Shares only `src/net/contract.ts` (which reads the library and safety data), the date helpers and `src/monitoring/scrub.ts` |

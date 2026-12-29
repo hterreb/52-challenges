@@ -20,7 +20,7 @@ If two of them disagree and `decisions.md` does not settle it, say so. Do not pi
 - Never write “streak”, “failed”, “broken”, “lost”, “cheat day”, “guilty” or “don’t give up” in the interface. Wording follows the design guide.
 - No calories, weight, body measurements or before-and-after photos anywhere.
 - Lock-screen text never names a challenge unless the person turned that on.
-- Nothing leaves the device without consent. No trackers, no third-party requests at runtime.
+- Nothing leaves the device without consent. No trackers. No third-party requests at runtime, except to Google Drive for a person who turned on that backup (D87).
 - This repository is public. Never commit keys, tokens, personal data or local paths.
 - Code, docs and commits are in English, with British spelling and curly apostrophes in interface text. The interface is in English and German (D79): write the English text with `t()` and add the German one to `src/i18n/de.ts`. Without it, the code does not compile. The German wording rules are at the top of that file.
 

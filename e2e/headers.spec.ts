@@ -13,6 +13,8 @@ test('pages carry the security headers and the app runs under them', async ({ pa
   const headers = response!.headers()
   expect(headers['content-security-policy']).toContain("default-src 'self'")
   expect(headers['content-security-policy']).toContain("frame-ancestors 'none'")
+  // Google Drive is the only other server, and only for the backup that a person turned on (D87). No script comes from there.
+  expect(headers['content-security-policy'].match(/https?:[^ ;]+/g)).toEqual(['https://www.googleapis.com'])
   expect(headers['strict-transport-security']).toContain('max-age=')
   expect(headers['referrer-policy']).toBe('no-referrer')
   expect(headers['permissions-policy']).toContain('camera=()')

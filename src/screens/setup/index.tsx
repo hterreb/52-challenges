@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { APP_NAME } from '../../config'
 import { guessCountry } from '../../domain/safety'
 import type { Topic } from '../../domain/types'
+import { canUseDrive } from '../../net/drive'
 import { takeOffer, turnRemindersOff, turnRemindersOn } from '../../net/reminders'
 import { pushSupport, useInstall } from '../../pwa'
 import { dispatch, saveDevice, useDevice } from '../../store'
@@ -98,6 +99,11 @@ export function SetupFlow() {
       <h2 id="su-backup">{t('Used the app before?')}</h2>
       <p>{t('Load your backup file and carry on where you were.')}</p>
       <LoadBackup />
+      {canUseDrive() && (
+        <Button variant="outline" onClick={() => open('drive')}>
+          {t('Load from Google Drive')}
+        </Button>
+      )}
     </section>
   )
 

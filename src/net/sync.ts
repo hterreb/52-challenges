@@ -20,7 +20,7 @@ function canonical(state: AppState): string {
   )
 }
 
-const hashOf = async (state: AppState) =>
+export const hashOf = async (state: AppState) =>
   toBase64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(state)))))
 
 async function update(patch: Partial<Sync>) {

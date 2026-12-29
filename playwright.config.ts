@@ -26,7 +26,7 @@ export default defineConfig({
   webServer: {
     // The local database needs its tables for private sync.
     command: `npx wrangler d1 migrations apply 52-challenges --local && npm run build && npm run preview -- --port ${PORT} --strictPort --bypass-lock`,
-    env: { VITE_E2E: '1', VITE_IMPRINT: 'Anna Example\nExample Street 1\n12345 Example Town\nhello@example.com' },
+    env: { VITE_E2E: '1', VITE_GOOGLE_CLIENT_ID: 'e2e.apps.example', VITE_IMPRINT: 'Anna Example\nExample Street 1\n12345 Example Town\nhello@example.com' },
     url: `http://localhost:${PORT}`,
     // Never reuse: a server on this port may serve another worktree's build.
     reuseExistingServer: false,

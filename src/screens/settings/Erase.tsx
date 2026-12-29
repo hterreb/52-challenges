@@ -7,8 +7,11 @@ import { t, type Text } from '../../i18n'
 
 export const ENTRY_LEFT: Text = 'Erased. We couldn’t reach the reminder server: your entry there is deleted by itself.'
 
-/** Asks twice. `removed`: the entry on the reminder server is gone too. `synced`: there is a copy on the server (D78). */
-export function Erase({ synced, onErased }: { synced?: boolean; onErased: (removed: boolean) => void }) {
+/**
+ * Asks twice. `removed`: the entry on the reminder server is gone too. `synced`: there is a copy on the server (D78).
+ * `inDrive`: there is a backup in Google Drive (D87).
+ */
+export function Erase({ synced, inDrive, onErased }: { synced?: boolean; inDrive?: boolean; onErased: (removed: boolean) => void }) {
   const [step, setStep] = useState<0 | 1 | 2>(0)
   const [problem, setProblem] = useState<string>()
 
@@ -64,6 +67,7 @@ export function Erase({ synced, onErased }: { synced?: boolean; onErased: (remov
           ]}
         >
           {t('Backup files you saved are not touched.')}
+          {inDrive && ' ' + t('The one in your Google Drive stays too. You can delete it there.')}
         </Notice>
       )}
       {problem && <p role="alert">{problem}</p>}

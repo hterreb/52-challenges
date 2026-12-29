@@ -1,5 +1,8 @@
 # Copy to .dev.vars (ignored by git). Create the keys with: node scripts/vapid-keys.mjs
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
+# The backup to Google Drive (docs/deploy.md). The app itself needs VITE_GOOGLE_CLIENT_ID, with the same value as the ID.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
 # A contact for the push services: mailto: address or https URL.
 VAPID_SUBJECT=

@@ -26,6 +26,7 @@ The GitHub environment `production` holds these values. Limit the environment to
 | `CLOUDFLARE_ACCOUNT_ID` | Secret | The ID of the Cloudflare account |
 | `SENTRY_AUTH_TOKEN` | Secret | A Sentry organisation token, for the source maps. Optional |
 | `VITE_SENTRY_DSN` | Variable | The Sentry address (DSN) for the app and the server. It is not secret. Optional |
+| `VITE_GOOGLE_CLIENT_ID` | Variable | The Google client for the app and the server, see “Backup to Google Drive”. It is not secret. Without it, the app does not offer that backup |
 | `VITE_IMPRINT` | Secret | The Impressum: name, street, town and email, each on its own line. The app shows it to everyone. It is a secret only to keep it out of this public repository and its logs. Without it, the app shows no Impressum, and a build with an “Ad” link stops |
 
 The Cloudflare token needs these permissions and no more. Do not use the template “Edit Cloudflare Workers”, which gives more.
@@ -36,7 +37,7 @@ The Cloudflare token needs these permissions and no more. Do not use the templat
 | Account, D1, Edit | The one account | Apply migrations |
 | Zone, Workers Routes, Edit | The zone `chaser.page` only | `routes` in `wrangler.jsonc` |
 
-The Worker’s own secrets (the push keys) stay in Cloudflare. A deploy does not change them.
+The Worker’s own secrets (the push keys and `GOOGLE_CLIENT_SECRET`) stay in Cloudflare. A deploy does not change them.
 
 ## First set-up
 
@@ -81,6 +82,29 @@ Sync is on since 29 December 2026 (D80). Two switches belong together:
 To turn sync off, set both to `false` and change the tests that name D80. People can still delete their copy.
 
 Each person has one copy, and a new version replaces the old one. The free plan has 500 MB for the whole database, so the server refuses a new copy above 400 MB and a change above 450 MB (`SYNC_ROOM` in `src/net/contract.ts`, D81). With a paid plan, raise the numbers. If somebody fills the database with made-up copies, delete the ones that were never updated: `DELETE FROM sync WHERE version = 1`. A real phone then makes a new copy after sync is turned off and on again.
+
+## Backup to Google Drive
+
+The app offers this backup (D87) only when both values below are set. The phone sends the file straight to Google. The server only completes the sign-in and stores nothing.
+
+In the [Google Cloud console](https://console.cloud.google.com):
+
+1. Make a project, for example “52 Chaser”. In the API library, turn on “Google Drive API”.
+2. Open “Google Auth Platform” and set it up: name `52 Chaser`, a support email, audience “External”.
+3. In “Branding”, enter the home page `https://52.chaser.page`, the privacy text `https://52.chaser.page/?sheet=privacy` and the authorised domain `chaser.page`.
+4. In “Data access”, add the scope `https://www.googleapis.com/auth/drive.file` and no other. It is not a sensitive scope, so Google does not have to verify the app.
+5. In “Audience”, publish the app. While its status is “Testing”, only listed people can sign in, and each permission ends after seven days.
+6. In “Clients”, make a client of the type “Web application” with the redirect address `https://52.chaser.page/`. The slash at the end is needed.
+
+Then set the two values and deploy again:
+
+1. The secret goes to Cloudflare: `npx wrangler secret put GOOGLE_CLIENT_SECRET`. The command asks for the value. Never put it in the repository.
+2. The ID goes to GitHub: `gh variable set VITE_GOOGLE_CLIENT_ID --env production`. The deploy job gives it to the server as `GOOGLE_CLIENT_ID`.
+3. Push a commit, or use “Re-run all jobs” on the newest run.
+
+To stop offering the backup, delete the variable and deploy again. The files stay in people’s Drives, and they can load them as normal backup files.
+
+To test it on the computer, add `http://localhost:4173/` as a second redirect address, fill in `.dev.vars`, and run `VITE_GOOGLE_CLIENT_ID=… npm run build`, then `npm run preview`.
 
 ## What the server stores
 
