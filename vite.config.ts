@@ -1,4 +1,6 @@
 import { execSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { cloudflare } from '@cloudflare/vite-plugin'
@@ -45,6 +47,16 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2,webmanifest}'],
         // The error report code is fetched only after the person agrees (D56), so the service worker does not fetch it ahead.
         globIgnores: ['assets/sentry-*.js'],
+        // While a deploy spreads, a server can still answer with an old file, or with the start page for a file it does not
+        // have. The browser compares each file with its fingerprint, and keeps the old version if one is wrong (D89).
+        manifestTransforms: [
+          (entries) => ({
+            manifest: entries.map((entry) => {
+              const file = readFileSync(`${import.meta.dirname}/dist/client/${entry.url}`)
+              return { ...entry, integrity: `sha384-${createHash('sha384').update(file).digest('base64')}` }
+            }),
+          }),
+        ],
       },
       manifest: {
         id: '/',
