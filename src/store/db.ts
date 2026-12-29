@@ -30,7 +30,7 @@ db.version(4).upgrade(async (tx) => {
   // The only table where the card is the ID.
   await tx.table('saved').delete('lib:go-on-outing')
 })
-// The people list, the outing list and private sync are gone, and with them what they kept (D90).
+// The people list, the outing list and private sync are gone, and with them what they kept (D91).
 db.version(5)
   .stores({ people: null, outings: null })
   .upgrade((tx) => tx.table('device').toCollection().modify((device) => void delete device.sync))

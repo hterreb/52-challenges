@@ -72,7 +72,7 @@ it('saves nothing for someone under 18', async () => {
 })
 
 it.each([['an iPhone', SAFARI, 'Add it to your phone?'], ['any other browser', '', 'Are you 18 or over?']])(
-  'shows the Impressum on the first screen of %s, before there is a menu (D66, D90)',
+  'shows the Impressum on the first screen of %s, before there is a menu (D66, D91)',
   async (_, browser, first) => {
     vi.stubEnv('VITE_IMPRINT', 'Anna Example\nExample Street 1')
     agent(browser)

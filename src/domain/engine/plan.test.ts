@@ -219,7 +219,7 @@ describe('changing the plan (D23)', () => {
     expect(sim.year().coming).toHaveLength(51)
   })
 
-  it('puts a recommendation in the place of a card that the person takes out of a week (D89)', () => {
+  it('puts a recommendation in the place of a card that the person takes out of a week (D90)', () => {
     const { sim } = started()
     sim.ok({ type: 'keepWeek', week: week(5) })
     const before = cardOf(sim, 5)

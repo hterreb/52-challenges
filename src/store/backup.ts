@@ -14,7 +14,7 @@ const FORMAT = 5
 const LOCKED_FORMAT = 4
 /** PBKDF2 rounds, as OWASP advises for SHA-256. Another number needs another format. */
 const ROUNDS = 600_000
-/** From before D90, with people and outings. They are left out. */
+/** From before D91, with people and outings. They are left out. */
 const LISTS_FORMAT = 3
 /** From before D58: the evening started at 18:00. */
 const EARLY_EVENING_FORMAT = 2

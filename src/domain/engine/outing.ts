@@ -1,4 +1,4 @@
-/** “Plan an outing”: one small step a day, and what the steps have found so far (D61, D90). */
+/** “Plan an outing”: one small step a day, and what the steps have found so far (D61, D91). */
 import type { CheckIn, LocalDate, LocalTime, OutingPlan } from '../types'
 import { addDays, isDate, mondayOf } from './dates'
 

@@ -97,7 +97,7 @@ To test it on the computer, add `http://localhost:4173/` as a second redirect ad
 
 ## What the server stores
 
-No name, no challenge and no copy of anyone’s data is stored here (D90).
+No name, no challenge and no copy of anyone’s data is stored here (D91).
 
 | Data | Content | Deleted |
 | --- | --- | --- |

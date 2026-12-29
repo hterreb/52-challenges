@@ -39,7 +39,7 @@ it('gives every week a text, and shows the one you tap', async () => {
   screen.getByRole('region', { name: 'Week 1: This week' })
 })
 
-it('lists the challenges, and leaves the badges to the boons (D90)', async () => {
+it('lists the challenges, and leaves the badges to the boons (D91)', async () => {
   render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Year' }))
   await screen.findByText('0 good weeks')
@@ -62,7 +62,7 @@ it('says what is open, empty and waiting for its review', async () => {
   expect(screen.getByRole('region', { name: 'Week 2: Not finished' }).textContent).toContain('0 of 7 days')
 })
 
-it('lists the next coming cards, more with each tap until the year is complete, and a week is changed from there (D89)', async () => {
+it('lists the next coming cards, more with each tap until the year is complete, and a week is changed from there (D90)', async () => {
   render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Year' }))
   const list = await screen.findByRole('region', { name: 'Coming cards' })
@@ -90,7 +90,7 @@ const hold = async (element: HTMLElement) => {
   await user.pointer({ keys: '[/TouchA]', target: element })
 }
 
-it('keeps, changes or removes a coming card with a long press (D89)', async () => {
+it('keeps, changes or removes a coming card with a long press (D90)', async () => {
   render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Year' }))
   const week = (n: number) => screen.findByRole('button', { name: new RegExp(`^Week ${n}: `) })
@@ -117,7 +117,7 @@ it('keeps, changes or removes a coming card with a long press (D89)', async () =
   await screen.findByRole('dialog', { name: 'Week 2' })
 })
 
-it('only shows a week that cannot change any more after a long press (D89)', async () => {
+it('only shows a week that cannot change any more after a long press (D90)', async () => {
   setClock('2027-01-19')
   render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Year' }))

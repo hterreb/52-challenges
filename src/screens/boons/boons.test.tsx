@@ -20,7 +20,7 @@ const set = (label: string, value: string) => fireEvent.change(screen.getByLabel
 const balance = async () => (await loadState()).boons.reduce((sum, b) => sum + b.amount, 0)
 const pauses = async () => (await loadState()).pauses.filter((p) => !p.deleted)
 
-it('shows the badges, and how to earn the others (D90)', async () => {
+it('shows the badges, and how to earn the others (D91)', async () => {
   const walk = await begin()
   render(<App />)
   await press(/boons?\. Open boons and badges/)

@@ -242,7 +242,7 @@ describe('what Today and the card details need', () => {
     expect(s.card(id)).toMatchObject({ level: 'light', nextLevel: 'standard', nextAmount: { text: '20 minutes' } })
   })
 
-  it('keeps the words of a run, newest first, and a name from before D90', () => {
+  it('keeps the words of a run, newest first, and a name from before D91', () => {
     const s = new Sim()
     const id = s.take('walk')
     s.ok({ type: 'checkIn', runId: id, date: day(1), text: 'first' })

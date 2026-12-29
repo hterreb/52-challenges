@@ -8,7 +8,7 @@ import { DayFields } from './OutingSheet'
 import { Timer } from './Timer'
 import { t, tr } from '../../i18n'
 
-/** Opens the phone or the messages app, where the person chooses someone. The app asks for no name and no number (D90). */
+/** Opens the phone or the messages app, where the person chooses someone. The app asks for no name and no number (D91). */
 function CallText() {
   return (
     <div className="td-row">
@@ -22,7 +22,7 @@ function CallText() {
   )
 }
 
-/** Today’s step of “Plan an outing” (D90). What and when are the note of their day, and the last step hands them to the calendar. */
+/** Today’s step of “Plan an outing” (D91). What and when are the note of their day, and the last step hands them to the calendar. */
 function OutingStep({ card, button }: { card: CardView; button: (entry: Entry) => ReactNode }) {
   const { open } = useNav()
   const { step } = card.outing!

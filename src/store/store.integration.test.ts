@@ -156,7 +156,7 @@ describe('backup', () => {
     expect(await loadStored()).toEqual(fullState())
   })
 
-  it('takes a file from before D90, and leaves its people and outings out', async () => {
+  it('takes a file from before D91, and leaves its people and outings out', async () => {
     const backup = await backupOf((json) => {
       json.format = 3
       const { data } = json

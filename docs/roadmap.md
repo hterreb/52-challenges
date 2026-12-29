@@ -12,13 +12,13 @@
 | 2 | Library and safety data | 52 challenges, safety checks, support contacts | 2, 12 |
 | 2 | Design system | Tokens, fonts, card, components, corrected design guide | – |
 | 2 | Storage and backup | Dexie, dispatch, hooks, backup | 13 |
-| 2 | Worker APIs | Reminders, usage counts. The sync store is gone since D90 | 10 |
+| 2 | Worker APIs | Reminders, usage counts. The sync store is gone since D91 | 10 |
 | 2 | Install and offline | Service worker, manifest, icons, push client | 10, 14 |
 | 3 | Setup and choosing screens | Install steps, set-up, choose, safety, write your own | 1, 2, 3, 4, 9, 12, 14 |
 | 3 | Today and check-in screens | Card, six check-in types, stack, day after a miss | 3, 5, 8 |
 | 3 | Review and boon screens | Weekly review, habit question, boons, pauses | 6, 7, 8 |
 | 3 | Year, cards and settings screens | Year, badges, library, settings, backup, privacy | 2, 11, 13 |
-| 3 | People and outings | “Call” and “Text”, outing steps and calendar file. They replace the lists since D90 | 16, 17 |
+| 3 | People and outings | “Call” and “Text”, outing steps and calendar file. They replace the lists since D91 | 16, 17 |
 | 3 | Reminders client | Reminder settings, usage consent | 10 |
 | 3b | Monday weeks | Engine: fixed weeks, open days, late review, rewards at the review, pauses, stopping, year cells (D22, D27 to D29, D47, D48) | 6, 7, 8, 11 |
 | 3b | Seven check-ins | Engine, types and library: rest days and days off on every card, active days, boon cover (D50) | 5, 6, 7, 9 |
@@ -39,7 +39,7 @@ A wave starts when the one before it is merged and its tests pass. In wave 3b, �
 
 The human steps are listed at the end of `decisions.md`.
 
-The security review of 28 December 2026 found three points, all in private sync. Private sync is gone since 29 December 2026 (D90).
+The security review of 28 December 2026 found three points, all in private sync. Private sync is gone since 29 December 2026 (D91).
 
 ## Open
 

@@ -106,7 +106,7 @@ it('keeps everything from version 3, with the new card and the new evening time 
   expect(card).toMatchObject({ runId: old.runs[0].id, count: 1, challenge: { title: 'Plan an outing' } })
 })
 
-it('removes the people, the outings and the sync code of version 4, and keeps the rest (D90)', async () => {
+it('removes the people, the outings and the sync code of version 4, and keeps the rest (D91)', async () => {
   setClock('2027-01-05')
   expect(await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })).toMatchObject({ ok: true })
   const kept = await loadStored()

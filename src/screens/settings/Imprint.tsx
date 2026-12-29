@@ -1,6 +1,6 @@
 import { currentLanguage, t } from '../../i18n'
 /**
- * The Impressum, the legal notice that German law asks for (D66). In Settings, and on the first screen, before there is a menu (D90).
+ * The Impressum, the legal notice that German law asks for (D66). In Settings, and on the first screen, before there is a menu (D91).
  * The text comes from the build, one line for each part, because this repository is public.
  */
 export function Imprint() {

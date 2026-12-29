@@ -1,4 +1,4 @@
-/** What a long press on a week opens: keep, change or remove its card (D89). */
+/** What a long press on a week opens: keep, change or remove its card (D90). */
 import { useState } from 'react'
 import type { Command, LocalDate } from '../../domain/types'
 import { useNav } from '../../nav'

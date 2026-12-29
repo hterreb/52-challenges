@@ -194,14 +194,14 @@ export interface CheckIn extends Synced {
   value?: number
   /** Journal text. Never leaves the device unencrypted. */
   text?: string
-  /** A name that was typed in before D90. The app asks for none any more. */
+  /** A name that was typed in before D91. The app asks for none any more. */
   person?: string
 }
 
 /** The balance is the sum of `amount`. IDs come from the cause, such as `earned:${runWeekId}`. */
 export interface BoonEntry extends Synced {
   /**
-   * 'adjust' was written by private sync, which is gone (D90). 'start' is on phones that were set up
+   * 'adjust' was written by private sync, which is gone (D91). 'start' is on phones that were set up
    * before D62.
    */
   kind: 'start' | 'earned' | 'cover' | 'pause' | 'swap' | 'adjust'
@@ -341,7 +341,7 @@ export type Command =
   | ({ type: 'planCard'; week: LocalDate; level?: Level } & Omit<CardSetup, 'level'>)
   /**
    * Another random card for a week to come, or for this week until its card has a check-in. It counts as chosen, unless it has a safety check (D73, D74).
-   * With `remove`, the person only took the old card out, so the new one is a recommendation (D89).
+   * With `remove`, the person only took the old card out, so the new one is a recommendation (D90).
    */
   | { type: 'swapWeek'; week: LocalDate; remove?: true }
   /** The person confirms the recommended card of a week to come, so it counts as chosen (D74). */
@@ -456,7 +456,7 @@ export type Pip = 'done' | 'rest' | 'covered' | 'paused' | 'missed' | 'today' | 
 export type DayAction = 'checkIn' | 'rest' | 'cover' | 'undo'
 export type Stage = 'new' | 'tried' | 'steady' | 'kept'
 
-/** What “Plan an outing” has found so far this week, from the notes of its steps (D90). */
+/** What “Plan an outing” has found so far this week, from the notes of its steps (D91). */
 export interface OutingPlan {
   /** Today's step, 0 to 6: its place in the tip of the card. The last one is the calendar. */
   step: number

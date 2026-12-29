@@ -145,7 +145,7 @@ test('year, a card, settings and a backup round trip', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('a finger held on a coming week opens its menu, and lifting it taps nothing (D89)', async ({ page }) => {
+test('a finger held on a coming week opens its menu, and lifting it taps nothing (D90)', async ({ page }) => {
   await seed(page)
   await page.getByRole('button', { name: 'Year', exact: true }).click()
   const week = page.getByRole('button', { name: /^Week 20: / })

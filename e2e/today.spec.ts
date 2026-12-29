@@ -220,7 +220,7 @@ const doneBefore = (day: number, ...notes: string[]) => (state: AppState) => {
   }
 }
 
-test('an outing ends as a calendar file (D90)', async ({ page }) => {
+test('an outing ends as a calendar file (D91)', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
   await open(page, ['lib:book-outing'], at(7), doneBefore(7, 'Walk along the river, then tea', '2027-01-16 10:30'))
   await page.getByRole('button', { name: 'Add to calendar' }).click()
@@ -246,7 +246,7 @@ for (const locale of ['en-GB', 'de-DE']) {
       ['a plain card', 'lib:walk', 1], ['someone to call', 'lib:friend', 1], ['what to do on an outing', 'lib:book-outing', 1],
       ['when to go', 'lib:book-outing', 2], ['asking someone along', 'lib:book-outing', 4], ['the calendar', 'lib:book-outing', 7],
     ] as const) {
-      test(`Today does not scroll with ${name} (D59, D90)`, async ({ page }) => {
+      test(`Today does not scroll with ${name} (D59, D91)`, async ({ page }) => {
         await open(page, [card], at(day), doneBefore(day))
         await expect(page.getByRole('navigation')).toBeVisible()
         await page.evaluate(() => document.fonts.ready)

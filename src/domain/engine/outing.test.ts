@@ -7,7 +7,7 @@ const day = (n: number) => `2027-01-${String(n + 3).padStart(2, '0')}`
 const entry = (n: number, more: Partial<CheckIn> = {}): CheckIn => ({ id: `r:${day(n)}`, updatedAt: 1, runId: 'r', date: day(n), ...more })
 const done = (...days: number[]) => days.map((n) => entry(n))
 
-describe('the steps of an outing (D90)', () => {
+describe('the steps of an outing (D91)', () => {
   it('go on by one with each day that is done, and stay for the rest of that day', () => {
     expect(outingPlan([], 7, day(1)).step).toBe(0)
     expect(outingPlan(done(1), 7, day(1)).step).toBe(0)

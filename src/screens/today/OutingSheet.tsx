@@ -17,7 +17,7 @@ export function DayFields({ date, time, onDate, onTime }: { date: string; time: 
   )
 }
 
-/** Hands the outing over to the calendar of the phone (D90). Nothing typed here is kept. */
+/** Hands the outing over to the calendar of the phone (D91). Nothing typed here is kept. */
 export function OutingSheet({ runId }: { runId: string }) {
   const { close } = useNav()
   const plan = useToday()?.cards.find((c) => c.runId === runId)?.outing

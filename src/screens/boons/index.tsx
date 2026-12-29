@@ -219,7 +219,7 @@ function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; a
   )
 }
 
-/** The badges earned, and how to earn the others. They live here since D90. */
+/** The badges earned, and how to earn the others. They live here since D91. */
 function Badges({ earned }: { earned: YearView['badges'] }) {
   const toCome = (Object.keys(BADGES) as BadgeKind[]).filter((kind) => !earned.some((b) => b.id === kind))
   return (

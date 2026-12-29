@@ -114,7 +114,7 @@ describe('every API', () => {
       ['POST', '/api/push-key'],
       ['POST', '/api/reminders/'],
       ['GET', '/api/reminders/some-id/more'],
-      // An app from before D90 still asks for its copy.
+      // An app from before D91 still asks for its copy.
       ['GET', `/api/sync/${'i'.repeat(32)}`],
       ['PUT', `/api/sync/${'i'.repeat(32)}`],
       ['OPTIONS', '/api/usage'],

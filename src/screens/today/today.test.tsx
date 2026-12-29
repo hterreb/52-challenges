@@ -253,7 +253,7 @@ describe('check-in types', () => {
     expect((await checkIns())[0]!.person).toBeUndefined()
   })
 
-  it('person: opens the phone and the messages, and asks for no name (D90)', async () => {
+  it('person: opens the phone and the messages, and asks for no name (D91)', async () => {
     await take('lib:friend')
     render(<App />)
     const href = async (name: string) => (await screen.findByRole('link', { name })).getAttribute('href')
@@ -265,7 +265,7 @@ describe('check-in types', () => {
   })
 })
 
-describe('“Plan an outing” (D90)', () => {
+describe('“Plan an outing” (D91)', () => {
   const type = async (label: string, value: string) => fireEvent.change(await screen.findByLabelText(label), { target: { value } })
   const stepOn = async (day: number) => {
     cleanup()

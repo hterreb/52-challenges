@@ -1,4 +1,4 @@
-/** Records that no command writes. Private sync could leave them until it went (D90), so a phone or a backup file may hold them. */
+/** Records that no command writes. Private sync could leave them until it went (D91), so a phone or a backup file may hold them. */
 import { describe, expect, it } from 'vitest'
 import type { AppState, Run } from '../types'
 import { day, engine, Sim } from './fixtures'

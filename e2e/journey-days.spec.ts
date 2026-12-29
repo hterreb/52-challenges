@@ -45,7 +45,7 @@ async function closeWeek(page: Page) {
   return (await answerReview(page)).join('\n')
 }
 
-/** In the boons window since D90. */
+/** In the boons window since D91. */
 async function badges(page: Page) {
   await page.getByRole('button', { name: /Open boons and badges$/ }).click()
   const said = await page.getByRole('dialog', { name: 'Boons and badges' }).getByRole('heading', { name: /^\d+ badges?$/ }).innerText()

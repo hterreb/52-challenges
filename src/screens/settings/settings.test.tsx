@@ -71,7 +71,7 @@ it('offers the backup to Google Drive, off, only in a build that has a Google cl
   vi.unstubAllEnvs()
 })
 
-it('shows the Impressum from the build in Settings, not beside the menu, and nothing without one (D66, D90)', async () => {
+it('shows the Impressum from the build in Settings, not beside the menu, and nothing without one (D66, D91)', async () => {
   vi.stubEnv('VITE_IMPRINT', '')
   const { unmount } = render(<App />)
   await click('Settings')
@@ -385,7 +385,7 @@ it('has a clear screen for full and for blocked storage', () => {
   screen.getByRole('button', { name: 'Try again' })
 })
 
-it('keeps no people, no outings and no copy on a server: Settings offers none, and the privacy text says why (D90)', async () => {
+it('keeps no people, no outings and no copy on a server: Settings offers none, and the privacy text says why (D91)', async () => {
   await openSettings()
   for (const name of [/^Reminders/, /^Usage counts/, /^Support/]) screen.getByRole('button', { name })
   for (const name of [/^People/, /^Outings/, /sync/i]) expect(screen.queryByRole('button', { name })).toBeNull()

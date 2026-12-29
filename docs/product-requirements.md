@@ -107,7 +107,7 @@ After a pause, safety checks are asked again before the card continues **[D32]**
 ### The year
 
 - The Year view shows a calendar year with 52 or 53 weeks, and how many are left. A switch shows next year, which you can plan at any time. Every week has one place, including repeats and pauses, so extending never puts you “behind”. **[D22, D63]**
-- The year is planned in set-up. Weeks you leave open get a recommended card, picked at random. The Year view shows every coming card: a filled icon if you chose, swapped or kept it, an outline if it is recommended. You can keep, swap or move it before it starts. A long press on its week does it too, or removes the card, and then another one is recommended. In its own week you can swap it, or choose another one, until the first check-in, and after that with a boon. **[D23, D62, D63, D89]**
+- The year is planned in set-up. Weeks you leave open get a recommended card, picked at random. The Year view shows every coming card: a filled icon if you chose, swapped or kept it, an outline if it is recommended. You can keep, swap or move it before it starts. A long press on its week does it too, or removes the card, and then another one is recommended. In its own week you can swap it, or choose another one, until the first check-in, and after that with a boon. **[D23, D62, D63, D90]**
 - A past week shows its icon and how it ended: full, covered, light, not finished or paused. A finished week has a tick. A strip stands for each older card that ran in the same week, and a ribbon with a K marks the week a card became a habit. **[D64, D70]**
 - A random card never has a hidden topic, or a food or fasting clash. The suits stay even, saved cards come first, and no card comes twice while others are left. **[D24]**
 - If a planned card has a safety check, the app asks the check before its Monday and names the risk. **[D24, D73]** A random one starts only after a yes. Without an answer, another card takes the week, and the random one is saved for later. **[D73]** One you planned yourself is asked about once more. Without an answer for two weeks, the card is saved for later and the app stops asking. **[D55]**
@@ -118,7 +118,7 @@ After a pause, safety checks are asked again before the card continues **[D32]**
 
 First full week, a full week in all four suits, steady, kept, comeback (checking in the day after a miss), first card you wrote yourself, and 13, 26 and 52 weeks.
 
-The badges are in the window of the boons, “Boons and badges”, with how to earn the others. **[D90]**
+The badges are in the window of the boons, “Boons and badges”, with how to earn the others. **[D91]**
 
 There are no badges for long unbroken streaks, for never using a boon, or for doing more than the goal. Those would push people to overdo it.
 
@@ -166,11 +166,11 @@ Check-in types:
 | Stay under a number | Money spent, minutes of social media |
 | Timer | Meditation, stretching, reading |
 | Write | Gratitude, journal |
-| Person | “Call” and “Text” open the apps of the phone. No name is asked for **[D90]** |
+| Person | “Call” and “Text” open the apps of the phone. No name is asked for **[D91]** |
 
 ### Second release
 
-Released on 29 December 2026, in English and in German. **[D80, D90]**
+Released on 29 December 2026, in English and in German. **[D80, D91]**
 
 | # | Feature | It works when |
 | --- | --- | --- |
@@ -220,7 +220,7 @@ Everything stays on the phone by default, with no account and no trackers. Partn
 
 An error report holds the kind of error, the place in the code, the app version and the browser. It never holds the error message, an address with an ID, a card, a text, a name or an IP address. The Sentry code is not loaded before you agree, and your phone never contacts Sentry. **[D56]**
 
-This matters because of what the challenges reveal. Praying points to religious belief, and alcohol, smoking, fasting and sleep are health information. The UK regulator treats both as [special category data](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/a-guide-to-lawful-basis/special-category-data), including when they are only inferred. The EU has the same categories. So our server never gets a copy, not even an encrypted one **[D90]**.
+This matters because of what the challenges reveal. Praying points to religious belief, and alcohol, smoking, fasting and sleep are health information. The UK regulator treats both as [special category data](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/a-guide-to-lawful-basis/special-category-data), including when they are only inferred. The EU has the same categories. So our server never gets a copy, not even an encrypted one **[D91]**.
 
 ## Web app limits
 

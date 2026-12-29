@@ -7,7 +7,7 @@
 
 - Vite, React and TypeScript (strict), npm, Node 24. No router and no state library.
 - Dexie (IndexedDB) for all data on the device. `vite-plugin-pwa` with `injectManifest`, because the service worker handles push.
-- One Cloudflare Worker (`worker/`) with D1 and a cron trigger. It serves the static files and four small APIs: reminders, usage counts, error reports and the sign-in for the Google Drive backup. It stores no copy of anyone’s data (D90).
+- One Cloudflare Worker (`worker/`) with D1 and a cron trigger. It serves the static files and four small APIs: reminders, usage counts, error reports and the sign-in for the Google Drive backup. It stores no copy of anyone’s data (D91).
 - Plain CSS with custom properties. Fonts are self-hosted.
 - Vitest for logic, Playwright with axe for the app.
 
@@ -21,7 +21,7 @@ screen <- view model        <- engine.todayView(state, now) ...   <- state   <- 
 - The engine is pure. It never reads the clock, storage or the network. `now` is always passed in.
 - Only `src/store/` touches Dexie. Only `src/net/` calls `fetch`.
 - Screens hold no rules. If a screen needs to know something, the engine puts it in a view model. One exception is left: `browsable()` in `src/screens/cards/` decides which cards can be browsed (D17).
-- Records are never edited in place by a screen. Every record has `updatedAt`, and a delete leaves a tombstone without content. Both date from private sync, which is gone (D90).
+- Records are never edited in place by a screen. Every record has `updatedAt`, and a delete leaves a tombstone without content. Both date from private sync, which is gone (D91).
 - The boon balance is always the sum of the ledger. Ledger IDs are built from what caused them, so nothing can count a boon twice.
 
 ## Folders and owners
