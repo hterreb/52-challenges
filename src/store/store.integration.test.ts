@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { applySync, createBackup, dispatch, eraseEverything, exportForSync, loadDevice, loadState, newLock, readBackup, restoreBackup, saveDevice } from '.'
+import { createBackup, dispatch, eraseEverything, loadDevice, loadState, newLock, readBackup, restoreBackup, saveDevice } from '.'
 import { db, loadStored, replaceStored, TABLES } from './db'
-import { emptyState, fullState } from './testData'
+import { fullState } from './testData'
 
 vi.mock('../domain/engine', async () => ({ engine: (await import('./testData')).fakeEngine }))
 
@@ -10,10 +10,11 @@ const file = (content: unknown) => new Blob([typeof content === 'string' ? conte
 const PASSWORD = 'four small words'
 /** A file from before D84, which is also what lies inside a locked one. */
 const backupOf = async (edit: (json: any) => void = () => {}) => {
-  const json = JSON.parse(JSON.stringify({ app: 'fifty-two', format: 3, createdAt: new Date().toISOString(), data: await loadStored() }))
+  const json = JSON.parse(JSON.stringify({ app: 'fifty-two', format: 5, createdAt: new Date().toISOString(), data: await loadStored() }))
   edit(json)
   return file(json)
 }
+const card = (name: string) => ({ ...fullState().own[0]!, name })
 const setUp = () => dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
 
 beforeEach(async () => {
@@ -44,23 +45,23 @@ describe('dispatch', () => {
   })
 
   it('keeps no content of a deleted record, and hides it from the app', async () => {
-    await dispatch({ type: 'savePerson', person: { name: 'Sam', kind: 'friend', phone: '000' } })
-    await dispatch({ type: 'deletePerson', id: 'h1' })
-    expect((await loadState()).people).toEqual([])
-    expect((await loadStored()).people).toEqual([{ id: 'h1', deleted: true, updatedAt: expect.any(Number) }])
+    await dispatch({ type: 'saveOwn', challenge: card('Sam') })
+    await dispatch({ type: 'deleteOwn', id: 'own:1' })
+    expect((await loadState()).own).toEqual([])
+    expect((await loadStored()).own).toEqual([{ id: 'own:1', deleted: true, updatedAt: expect.any(Number) }])
   })
 
   it('gives a newer write a later time even if the clock went back', async () => {
     await seed()
-    await db.table('people').update('h1', { updatedAt: 8e14 })
-    await dispatch({ type: 'savePerson', id: 'h1', person: { name: 'Ana', kind: 'friend' } })
-    expect((await loadStored()).people[0]).toMatchObject({ name: 'Ana', updatedAt: 8e14 + 1 })
+    await db.table('own').update('own:1', { updatedAt: 8e14 })
+    await dispatch({ type: 'saveOwn', id: 'own:1', challenge: card('Ana') })
+    expect((await loadStored()).own[0]).toMatchObject({ name: 'Ana', updatedAt: 8e14 + 1 })
   })
 
   it('asks for persistent storage after set-up only', async () => {
     const persist = vi.fn().mockResolvedValue(true)
     vi.stubGlobal('navigator', { storage: { persist } })
-    await dispatch({ type: 'savePerson', person: { name: 'Sam', kind: 'friend' } })
+    await dispatch({ type: 'saveOwn', challenge: card('Sam') })
     expect(persist).not.toHaveBeenCalled()
     await setUp()
     expect(persist).toHaveBeenCalledOnce()
@@ -71,13 +72,13 @@ describe('dispatch', () => {
 describe('backup', () => {
   it('restores every table on an empty phone, and no device data', async () => {
     await seed()
-    await saveDevice({ theme: 'dark', sync: { consentAt: 1, code: 'secret-code' }, drive: { consentAt: 1, permission: 'secret-permission' } })
+    await saveDevice({ theme: 'dark', drive: { consentAt: 1, permission: 'secret-permission' } })
     const before = await loadStored()
     const { filename, blob } = await createBackup(await newLock(PASSWORD))
     expect(filename).toMatch(/^52-chaser-backup-\d{4}-\d\d-\d\d\.52b$/)
     const read = await readBackup(blob, PASSWORD)
     expect(read).toMatchObject({ ok: true, createdAt: expect.any(String) })
-    expect(JSON.stringify(read)).not.toMatch(/secret-code|secret-permission/)
+    expect(JSON.stringify(read)).not.toContain('secret-permission')
     expect(Object.keys((read as any).data).sort()).toEqual([...TABLES].sort())
 
     await eraseEverything()
@@ -133,10 +134,10 @@ describe('backup', () => {
   it('replaces what is there and keeps the settings of this device', async () => {
     await seed()
     const backup = await backupOf()
-    await dispatch({ type: 'savePerson', id: 'later', person: { name: 'Later', kind: 'other' } })
+    await dispatch({ type: 'saveOwn', id: 'own:later', challenge: card('Later') })
     await saveDevice({ theme: 'dark' })
     await restoreBackup(backup)
-    expect((await loadState()).people.map((p) => p.id)).toEqual(['h1'])
+    expect((await loadState()).own.map((c) => c.id)).toEqual(['own:1'])
     expect((await loadDevice()).theme).toBe('dark')
   })
 
@@ -148,11 +149,22 @@ describe('backup', () => {
       json.data.settings.extra = 1
       json.data.runs[0].extra = 1
       json.data.runs[0].cue.extra = 1
-      json.data.people[1].name = 'left over'
-      json.data.people[0]['__proto__x'] = 1
+      json.data.checkIns[1].text = 'left over'
+      json.data.own[0]['__proto__x'] = 1
     })
     expect(await restoreBackup(backup)).toEqual({ ok: true })
     expect(await loadStored()).toEqual(fullState())
+  })
+
+  it('takes a file from before D90, and leaves its people and outings out', async () => {
+    const backup = await backupOf((json) => {
+      json.format = 3
+      const { data } = json
+      data.people = [{ id: 'h1', updatedAt: 5, name: 'Sam', kind: 'friend', phone: '000' }]
+      data.outings = [{ id: 'o1', updatedAt: 5, what: 'Walk', date: '2027-01-09', withWhom: 'Sam' }]
+    })
+    expect(await restoreBackup(backup)).toEqual({ ok: true })
+    expect(Object.keys(await loadStored()).sort()).toEqual([...TABLES].sort())
   })
 
   const damage: [string, (data: any) => void][] = [
@@ -171,9 +183,9 @@ describe('backup', () => {
     ['a date that does not exist', (d) => (d.weeks[0].reviewedOn = '2027-02-30')],
     ['a date with a time', (d) => (d.weeks[0].reviewedOn = '2027-01-04T00:00:00Z')],
     ['a wrong time of day', (d) => (d.settings.eveningTime = '24:00')],
-    ['an empty ID', (d) => (d.people[0].id = '')],
-    ['a repeated ID', (d) => d.people.push(d.people[0])],
-    ['a wrong tombstone mark', (d) => (d.people[1].deleted = false)],
+    ['an empty ID', (d) => (d.badges[0].id = '')],
+    ['a repeated ID', (d) => d.weeks.push(d.weeks[0])],
+    ['a wrong tombstone mark', (d) => (d.checkIns[1].deleted = false)],
     ['an unknown badge', (d) => (d.badges[0].id = 'streak')],
     ['a run of a missing own challenge', (d) => (d.runs[0].challengeId = 'own:none')],
     ['a check-in of a missing run', (d) => Object.assign(d.checkIns[0], { runId: 'no', id: 'no:2027-01-04' })],
@@ -192,7 +204,7 @@ describe('backup', () => {
     ['a week record of a missing run', (d) => Object.assign(d.runWeeks[0], { runId: 'no', id: '2027-01-04:no' })],
     ['a kept check filed under another week', (d) => (d.keptChecks[0].id = 'r1:2027-01-04')],
     ['a boon of a missing pause', (d) => (d.boons[1].pauseId = 'no')],
-    ['a huge text', (d) => (d.people[0].name = 'x'.repeat(10_001))],
+    ['a huge text', (d) => (d.own[0].name = 'x'.repeat(10_001))],
   ]
   it.each(damage)('refuses %s and changes nothing', async (_, edit) => {
     await seed()
@@ -217,7 +229,7 @@ describe('backup', () => {
     ['notABackup', '[]'],
     ['notABackup', '{"app":"other","format":1}'],
     ['preview', '{"app":"fifty-two","format":1,"data":{"settings":{}}}'],
-    ['newerFormat', '{"app":"fifty-two","format":5}'],
+    ['newerFormat', '{"app":"fifty-two","format":6}'],
     ['damaged', '{"app":"fifty-two","format":4}'],
     ['damaged', '{"app":"fifty-two","format":0.5}'],
   ])('refuses as %s: %s', async (reason, content) => {
@@ -234,16 +246,16 @@ describe('backup', () => {
 
   it('changes nothing if writing fails half way', async () => {
     await seed()
-    const backup = await backupOf((json) => (json.data.people[0].name = 'New'))
-    await db.table('people').update('h1', { name: 'Old' })
+    const backup = await backupOf((json) => (json.data.own[0].name = 'New'))
+    await db.table('own').update('own:1', { name: 'Old' })
     const before = await loadStored()
-    // `outings` is written last: all other tables are already replaced by then.
+    // `clearances` is written last: all other tables are already replaced by then.
     const fail = () => {
       throw new DOMException('full', 'QuotaExceededError')
     }
-    db.table('outings').hook('creating', fail)
+    db.table('clearances').hook('creating', fail)
     await expect(restoreBackup(backup)).rejects.toThrow()
-    db.table('outings').hook('creating').unsubscribe(fail)
+    db.table('clearances').hook('creating').unsubscribe(fail)
     expect(await loadStored()).toEqual(before)
   })
 
@@ -251,30 +263,6 @@ describe('backup', () => {
     await seed()
     vi.spyOn(db.Table.prototype, 'put').mockRejectedValue(new DOMException('full', 'QuotaExceededError'))
     expect((await createBackup(await newLock(PASSWORD))).blob.size).toBeGreaterThan(100)
-  })
-})
-
-describe('sync', () => {
-  it('merges the other phone in, tombstones included', async () => {
-    await seed()
-    const remote = await exportForSync()
-    remote.people = [{ id: 'h1', updatedAt: 100, deleted: true } as never]
-    remote.outings.push({ id: 'o2', updatedAt: 100, what: 'Film', date: '2027-01-10' })
-    expect(await applySync(remote, undefined)).toBe('applied')
-    const state = await loadState()
-    expect(state.people).toEqual([])
-    expect(state.outings.map((o) => o.id)).toEqual(['o1', 'o2'])
-  })
-
-  it('takes the other phone’s settings on a phone that is not set up', async () => {
-    expect(await applySync(fullState(), undefined)).toBe('applied')
-    expect((await loadState()).settings.country).toBe('GB')
-  })
-
-  it('refuses data that is not valid', async () => {
-    await seed()
-    expect(await applySync({ ...emptyState(), runs: [{ id: 'x' }] }, undefined)).toBe('invalid')
-    expect(await loadStored()).toEqual(fullState())
   })
 })
 

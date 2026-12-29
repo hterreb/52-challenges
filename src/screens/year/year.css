@@ -20,18 +20,6 @@
   flex: 1 1 8rem;
   min-width: 0;
 }
-.yr-badge {
-  display: grid;
-  background: var(--card);
-  border: 2px solid var(--ink);
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-3);
-  line-height: 1.3;
-}
-.yr-badge--open {
-  background: none;
-  border: 2px dashed var(--waiting);
-}
 .yr-sub {
   flex-basis: 100%;
   min-width: 0;

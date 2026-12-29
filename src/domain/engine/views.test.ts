@@ -200,28 +200,7 @@ describe('card labels for screen readers', () => {
   })
 })
 
-describe('people and outings', () => {
-  it('saves, edits and deletes with a tombstone', () => {
-    const sim = new Sim()
-    sim.ok({ type: 'savePerson', person: { name: ' Sam ', kind: 'friend' } })
-    const id = sim.state.people[0].id
-    sim.ok({ type: 'savePerson', id, person: { name: 'Sam B', kind: 'relative', phone: '0' } })
-    expect(sim.state.people).toMatchObject([{ id, name: 'Sam B', kind: 'relative' }])
-    sim.ok({ type: 'deletePerson', id })
-    expect(sim.state.people).toMatchObject([{ id, deleted: true }])
-    sim.no({ type: 'deletePerson', id }, 'invalidInput')
-    sim.no({ type: 'savePerson', id, person: { name: 'Sam', kind: 'friend' } }, 'invalidInput')
-    sim.no({ type: 'savePerson', person: { name: '  ', kind: 'friend' } }, 'invalidInput')
-
-    sim.ok({ type: 'saveOuting', outing: { what: 'Cinema', date: day(3), time: '19:00' } })
-    const outing = sim.state.outings[0].id
-    sim.ok({ type: 'deleteOuting', id: outing })
-    expect(sim.state.outings[0].deleted).toBe(true)
-    sim.no({ type: 'saveOuting', outing: { what: '', date: day(3) } }, 'invalidInput')
-    sim.no({ type: 'saveOuting', outing: { what: 'x', date: 'soon' } }, 'invalidDates')
-    sim.no({ type: 'saveOuting', outing: { what: 'x', date: day(3), time: 'noon' } }, 'invalidInput')
-  })
-
+describe('settings', () => {
   it('refuses bad settings', () => {
     const sim = new Sim()
     sim.no({ type: 'updateSettings', patch: { eveningTime: '6pm' } }, 'invalidInput')
@@ -263,11 +242,12 @@ describe('what Today and the card details need', () => {
     expect(s.card(id)).toMatchObject({ level: 'light', nextLevel: 'standard', nextAmount: { text: '20 minutes' } })
   })
 
-  it('keeps the words and names of a run, newest first', () => {
+  it('keeps the words of a run, newest first, and a name from before D90', () => {
     const s = new Sim()
     const id = s.take('walk')
     s.ok({ type: 'checkIn', runId: id, date: day(1), text: 'first' })
-    s.day(2).ok({ type: 'checkIn', runId: id, date: day(2), person: 'Sam' })
+    s.day(2).ok({ type: 'checkIn', runId: id, date: day(2) })
+    s.state = { ...s.state, checkIns: s.state.checkIns.map((c) => (c.date === day(2) ? { ...c, person: 'Sam' } : c)) }
     s.day(3).ok({ type: 'checkIn', runId: id, date: day(3) })
     expect(s.card(id).journal).toEqual([
       { date: day(2), person: 'Sam', text: undefined },

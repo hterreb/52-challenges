@@ -99,7 +99,7 @@ test('the running week, the other tabs and settings are readable for everyone', 
   await tap(page, 'Not today')
   await fine(page, 'not today')
   await close(page)
-  await page.getByRole('button', { name: /Open boons$/ }).click()
+  await page.getByRole('button', { name: /Open boons and badges$/ }).click()
   await fine(page, 'boons')
   await front(page).getByRole('radio', { name: 'Health pause' }).check()
   await inFront(page, 'Pause for free')

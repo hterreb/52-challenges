@@ -31,7 +31,7 @@ export interface Progress {
 /** The card is in the stack on this day, or waits for its first week. */
 export const inStack = (run: Run, date: LocalDate) => run.state === 'active' || (run.endedOn ?? '') > date
 
-/** Sync merges record by record and arrays arrive in any order, so everything read here is sorted or looked up. */
+/** Arrays arrive in any order, so everything read here is sorted or looked up. */
 export type Model = ReturnType<typeof read>
 
 export function read(state: AppState, library: Challenge[], screen: typeof screenOwn, now: Date) {
@@ -361,7 +361,7 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
     inStack(run, today) && !closed.has(thisWeek) && rowOn(run.id, today) !== undefined && !pauseOn(today) && !canSwap(run) &&
     !boons.some((b) => b.id === `swap:${thisWeek}`) && weekDays(thisWeek).some((date) => date >= today && !fillOf(run.id, date))
 
-  /** The first Monday (D22). A sync can bring in weeks from before this phone was set up. */
+  /** The first Monday (D22). A backup file can hold weeks from before it. */
   const startOn = settings.startOn ?? thisWeek
   const firstWeek = rows.length && rows[0].weekId < startOn ? rows[0].weekId : startOn
   /** The next Monday a card can start on. */

@@ -7,10 +7,9 @@ import { countSwap } from '../../net'
 import { useToday } from '../../store'
 import { Button, Card, ChoiceGroup, ChoiceRow, Field, Notice, NumberStepper, Sheet } from '../../ui'
 import { detailKind } from '../cards/text'
-import { OutingHint, PersonSuggestion } from '../people'
 import { useActions } from './actions'
 import { DetailForm } from './DetailForm'
-import { longDate } from './format'
+import { longDate, noteText } from './format'
 import { saveTimer } from './local'
 import { cueText, t, tn, tr, type Text } from '../../i18n'
 import './today.css'
@@ -108,7 +107,7 @@ function Journal({ card, today }: { card: CardView; today: LocalDate }) {
           <li key={entry.date}>
             <b>{entry.date === today ? t('Today') : longDate(entry.date)}</b>
             {entry.person && <span>{t('With {person}', { person: entry.person })}</span>}
-            {entry.text && <span className="td-written">{entry.text}</span>}
+            {entry.text && <span className="td-written">{noteText(entry.text)}</span>}
           </li>
         ))}
       </ul>
@@ -118,7 +117,7 @@ function Journal({ card, today }: { card: CardView; today: LocalDate }) {
 
 /** Everything about one running card. */
 export function RunSheet({ runId }: { runId?: string }) {
-  const { close, replace, toast } = useNav()
+  const { close, open, replace, toast } = useNav()
   const { run } = useActions()
   const today = useToday()
   const [stopping, setStopping] = useState(false)
@@ -144,8 +143,11 @@ export function RunSheet({ runId }: { runId?: string }) {
         <>
           <Card card={card} />
           {card.leaving && <p>{t('This is its last week.')}</p>}
-          <PersonSuggestion challengeId={card.challenge.id} />
-          <OutingHint challengeId={card.challenge.id} />
+          {card.outing && (
+            <Button variant="outline" onClick={() => open('outing', card.runId)}>
+              {t('Add to calendar')}
+            </Button>
+          )}
           {card.canSwap && (
             <Button variant="outline" onClick={swap}>
               {t('Swap for another card')}

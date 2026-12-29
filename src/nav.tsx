@@ -5,7 +5,7 @@ import { Toast, type Tab } from './ui'
 /** Full-screen sheets that any screen can open. */
 export type SheetName =
   | 'boons' | 'choose' | 'own' | 'support' | 'privacy'
-  | 'people' | 'outings' | 'reminders' | 'sync' | 'drive' | 'usage' | 'card' | 'run' | 'review' | 'safety'
+  | 'outing' | 'reminders' | 'drive' | 'usage' | 'card' | 'run' | 'review' | 'safety'
   | 'notToday' | 'day' | 'week' | 'weekMenu' | 'plan' | 'saved' | 'swap' | 'goodWeek'
 
 export interface OpenSheet {

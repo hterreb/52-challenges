@@ -1,31 +1,9 @@
-import { PRIVATE_SYNC } from '../../config'
 import { useNav } from '../../nav'
 import { canUseDrive } from '../../net/drive'
-import { REMINDER_EXPIRY_MONTHS, SYNC_EXPIRY_MONTHS } from '../../net/contract'
+import { REMINDER_EXPIRY_MONTHS } from '../../net/contract'
 import { LONGEST_HOLIDAY } from '../../net/reminders'
 import { Notice, Sheet } from '../../ui'
 import { t } from '../../i18n'
-
-/** What private sync does (D78). Shown only where sync is offered. */
-export function SyncPrivacy() {
-  return (
-    <>
-      <h3>{t('Private sync, only if you agree')}</h3>
-      <p>
-        {t('Your phone locks a copy of your data with a code that only you have, and sends the locked copy to our server. We can’t open it. It holds your challenges, check-ins, journal, people with their phone numbers, outings, pauses and settings, so it can say something about your health or beliefs. The settings that belong to this phone only are not in it.')}
-      </p>
-      <p>{t('The server stores these things:')}</p>
-      <ul>
-        <li>{t('the locked copy')}</li>
-        <li>{t('a random-looking number for it, and a fingerprint of the key that lets your phones change it')}</li>
-        <li>{t('a version number, and when the copy was last used')}</li>
-      </ul>
-      <p>
-        {t('You can stop at any time. “Delete from the server” removes the copy at once. A copy that no phone has used for {months} months is deleted by itself. The database keeps a restore history, so a deleted copy stays in it, still locked, for up to 30 days more.', { months: SYNC_EXPIRY_MONTHS })}
-      </p>
-    </>
-  )
-}
 
 /** What the backup to Google Drive does (D87). Shown only where it is offered. */
 function DrivePrivacy() {
@@ -33,7 +11,7 @@ function DrivePrivacy() {
     <>
       <h3>{t('Backup to Google Drive, only if you turn it on')}</h3>
       <p>
-        {t('Your phone locks a copy of your data with your backup password and sends it straight to your own Google Drive. It holds all your information: your challenges, check-ins, journal, people with their phone numbers, outings, pauses and settings, so it can say something about your health or beliefs. Google stores the file but can’t open it. Google does see your account, your internet address, and the size and time of each backup, and its own privacy policy applies.')}
+        {t('Your phone locks a copy of your data with your backup password and sends it straight to your own Google Drive. It holds all your information: your challenges, check-ins, notes, journal, pauses and settings, so it can say something about your health or beliefs. Google stores the file but can’t open it. Google does see your account, your internet address, and the size and time of each backup, and its own privacy policy applies.')}
       </p>
       <p>
         {t('The app can see only the file it makes, nothing else in your Drive. Google’s permission for that is kept on this phone. Our server helps with the sign-in, because Google asks for a secret that must not be in the app. While you use the app, the permission passes through our server about once an hour. The server doesn’t store it, and never gets the file or your Google name.')}
@@ -54,7 +32,12 @@ export function PrivacySheet() {
 
       <h3>{t('On this phone')}</h3>
       <p>
-        {t('Your challenges, check-ins, journal entries, the people and phone numbers you add, your outings, your pauses and your settings. The app doesn’t add a password or encryption of its own, so anyone who can open your phone can read them.')}
+        {t('Your challenges, check-ins, notes, journal entries, pauses and settings. The app doesn’t add a password or encryption of its own, so anyone who can open your phone can read them.')}
+      </p>
+
+      <h3>{t('Calls, messages and your calendar')}</h3>
+      <p>
+        {t('“Call” and “Text” only open the apps of your phone. This app never sees your contacts, and doesn’t learn who you choose. An outing goes to your calendar as a file that you hand over yourself.')}
       </p>
 
       <h3>{t('Backup files you save')}</h3>
@@ -85,8 +68,6 @@ export function PrivacySheet() {
       <p>
         {t('Turning reminders off or “Erase everything” deletes the entry. It is also deleted when the push service says your phone is gone or refuses reminders for three days in a row, and after {months} months without hearing from the app. The database keeps a restore history, so a deleted entry stays in it for up to 30 days more.', { months: REMINDER_EXPIRY_MONTHS })}
       </p>
-
-      {PRIVATE_SYNC && <SyncPrivacy />}
 
       {canUseDrive() && <DrivePrivacy />}
 

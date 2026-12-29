@@ -89,7 +89,7 @@ function Gallery() {
       <BottomBar current={tab} onSelect={setTab} />
       <Toast message={toast} onDone={() => setToast(undefined)} />
       {sheet && (
-        <Sheet title="Your boons" onClose={() => setSheet(false)}>
+        <Sheet title="Boons and badges" onClose={() => setSheet(false)}>
           <BoonRow balance={2} />
           <p>You earn one for every full week, and can hold four.</p>
           <div className="ui-grow" />

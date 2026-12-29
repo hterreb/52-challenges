@@ -6,6 +6,7 @@ import { NavProvider } from '../../nav'
 import { driveSignIn, saveToDrive, takeSignIn, turnOffDrive } from '../../net/drive'
 import { dispatch, eraseEverything, loadDevice, loadState, newLock, saveDevice } from '../../store'
 import { fakeGoogle } from '../../test/google'
+import { writeCard } from '../../test/plan'
 
 const PASSWORD = 'four small words'
 let google: ReturnType<typeof fakeGoogle>
@@ -43,7 +44,7 @@ it('says that everything goes to the cloud, and needs an unticked consent', asyn
   await setUp()
   show()
   await screen.findByText('This stores everything in the cloud')
-  screen.getByText(/your challenges, your journal, and the names and phone numbers of your people. It can reveal your religious faith and your health/)
+  screen.getByText(/your challenges, your check-ins, and all your notes and journal texts. It can reveal your religious faith and your health/)
   const connect = screen.getByRole<HTMLButtonElement>('button', { name: 'Connect Google Drive' })
   const consent = screen.getByRole<HTMLInputElement>('checkbox', { name: 'I agree to store all my information in my Google Drive' })
   expect([consent.checked, connect.disabled]).toEqual([false, true])
@@ -136,7 +137,7 @@ it('asks before it replaces a backup from another phone', async () => {
 
 it('loads the backup on a new phone', async () => {
   await setUp()
-  await dispatch({ type: 'savePerson', person: { name: 'Ada', kind: 'friend' } })
+  await writeCard('Ada')
   await saveDevice({ backupLock: await newLock(PASSWORD), drive: { consentAt: 1, permission: 'lasting' } })
   await saveToDrive()
   await turnOffDrive()
@@ -148,9 +149,9 @@ it('loads the backup on a new phone', async () => {
   await click('Load from Google Drive')
   await userEvent.type(await screen.findByLabelText('Its password'), PASSWORD)
   await click('Open the file')
-  await screen.findByText('1 person')
+  await screen.findByText('1 card of your own')
   await click('Replace with this backup')
-  await waitFor(async () => expect((await loadState()).people).toHaveLength(1))
+  await waitFor(async () => expect((await loadState()).own).toHaveLength(1))
   await waitFor(async () => expect(await drive()).toMatchObject({ permission: 'lasting', file: { id: 'file1', revision: 'r1' } }))
   expect((await drive())!.problem).toBeUndefined()
 })

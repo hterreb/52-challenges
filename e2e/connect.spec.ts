@@ -53,36 +53,6 @@ test.beforeEach(async ({ page }) => {
   await seed(page)
 })
 
-test('sync: consent first, then a code, then off the server', async ({ page }) => {
-  // A small stand-in for the server. journey-data.spec.ts uses the real one.
-  let stored: { version: number; data: string } | undefined
-  const requests: string[] = []
-  await page.route('**/api/**', async (route) => {
-    const method = route.request().method()
-    requests.push(method)
-    if (method === 'PUT') stored = { version: stored ? stored.version + 1 : 1, data: route.request().postDataJSON().data }
-    if (method === 'DELETE') stored = undefined
-    if (method === 'GET' && !stored) return route.fulfill({ status: 404, json: { error: 'not_found' } })
-    await route.fulfill({ json: method === 'GET' ? stored! : { ok: true, version: stored?.version } })
-  })
-  await open(page, 'sync')
-  await expect(page.getByRole('button', { name: 'Turn on sync' })).toBeDisabled()
-  expect(requests).toEqual([])
-  await check(page, 'sync-off')
-
-  await page.getByRole('checkbox').check()
-  await page.getByRole('button', { name: 'Turn on sync' }).click()
-  await expect(page.getByText(/Last synced/)).toBeVisible()
-  await page.getByRole('button', { name: 'Show my code' }).click()
-  await expect(page.getByLabel('Your code')).toBeVisible()
-  await check(page, 'sync-on')
-
-  await page.getByRole('button', { name: 'Delete from the server' }).click()
-  await page.getByRole('button', { name: 'Yes, delete it' }).click()
-  await expect(page.getByRole('button', { name: 'Turn on sync' })).toBeVisible()
-  expect(stored).toBeUndefined()
-})
-
 test('usage counts: off until agreed', async ({ page }) => {
   await open(page, 'usage')
   await expect(page.getByText('Counts are off.', { exact: false })).toBeVisible()

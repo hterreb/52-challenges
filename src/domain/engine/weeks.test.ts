@@ -233,11 +233,11 @@ describe('check-in', () => {
     else sim.no(command, 'invalidInput')
   })
 
-  it('keeps the journal text and the person, and takes a tap without a number', () => {
+  it('keeps the journal text, and takes a tap without a number', () => {
     const sim = new Sim()
     const runId = sim.take('meditate')
-    sim.ok({ type: 'checkIn', runId, date: day(1), text: 'quiet', person: 'Sam' })
-    expect(sim.state.checkIns[0]).toMatchObject({ id: `${runId}:${day(1)}`, text: 'quiet', person: 'Sam' })
+    sim.ok({ type: 'checkIn', runId, date: day(1), text: 'quiet' })
+    expect(sim.state.checkIns[0]).toMatchObject({ id: `${runId}:${day(1)}`, text: 'quiet' })
   })
 })
 
@@ -296,9 +296,9 @@ describe('rest days (D50)', () => {
     expect(sim.day(6).card(make).restProposed).toBe(false)
   })
 
-  it('stores no number, text or name with a rest day', () => {
+  it('stores no number or text with a rest day', () => {
     const { sim, run } = setUp()
-    sim.ok({ ...REST(run, 1), value: 3, text: 'x', person: 'Sam' })
+    sim.ok({ ...REST(run, 1), value: 3, text: 'x' })
     expect(Object.keys(sim.state.checkIns[0]).sort()).toEqual(['date', 'id', 'rest', 'runId', 'updatedAt'])
   })
 

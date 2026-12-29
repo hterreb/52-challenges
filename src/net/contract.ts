@@ -9,7 +9,7 @@ import type { SafetyKind } from '../domain/types'
 
 export type ApiError =
   | 'not_found' | 'bad_request' | 'forbidden' | 'too_large' | 'rate_limited'
-  | 'not_set_up' | 'sync_off' | 'full' | 'conflict' | 'server_error'
+  | 'not_set_up' | 'server_error'
 
 export interface ErrorResponse {
   error: ApiError
@@ -57,49 +57,6 @@ export interface ReminderRequest {
 export interface ReminderCreated {
   id: string
   secret: string
-}
-
-/* ---------- Sync store (D14) ---------- */
-
-/** Longest `data` string, in characters. */
-export const MAX_SYNC_DATA = 1_000_000
-/**
- * How full the whole database may be, in bytes: for a new copy, and for a change to one that is there (D81). The free plan
- * has 500 MB, and reminders need theirs. With a paid plan, raise both.
- * ponytail: one network can still fill the room. If that happens, count new copies for each network and day.
- */
-export const SYNC_ROOM = { create: 400_000_000, change: 450_000_000 }
-/** A blob that nobody reads or writes for this long is deleted. */
-export const SYNC_EXPIRY_MONTHS = 12
-
-/*
- * `/api/sync/:syncId`. The phone derives both values from the sync code.
- * syncId: 22 to 64 base64url characters. Bearer token: 43 to 64 base64url characters.
- * A wrong token answers 403 `forbidden`. When sync is off, GET and PUT answer
- * 503 `sync_off`; DELETE still works. When the database is full, PUT answers 507 `full`.
- */
-
-/** `GET`. 404 `not_found` when nothing is stored. */
-export interface SyncBlob {
-  version: number
-  /** Ciphertext, base64 or base64url. */
-  data: string
-}
-
-/** `PUT`. `version` is the version being replaced, 0 for the first write. */
-export interface SyncPutRequest {
-  version: number
-  data: string
-}
-
-export interface SyncPutResponse {
-  version: number
-}
-
-/** Status 409: the stored version, 0 if nothing is stored. */
-export interface SyncConflict {
-  error: 'conflict'
-  version: number
 }
 
 /* ---------- Backup to Google Drive (D87) ---------- */

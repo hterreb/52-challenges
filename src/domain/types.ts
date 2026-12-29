@@ -194,14 +194,14 @@ export interface CheckIn extends Synced {
   value?: number
   /** Journal text. Never leaves the device unencrypted. */
   text?: string
-  /** Who was contacted. */
+  /** A name that was typed in before D90. The app asks for none any more. */
   person?: string
 }
 
 /** The balance is the sum of `amount`. IDs come from the cause, such as `earned:${runWeekId}`. */
 export interface BoonEntry extends Synced {
   /**
-   * 'adjust' is written by the sync merge only, to keep the balance from 0 to 4. 'start' is on phones that were set up
+   * 'adjust' was written by private sync, which is gone (D90). 'start' is on phones that were set up
    * before D62.
    */
   kind: 'start' | 'earned' | 'cover' | 'pause' | 'swap' | 'adjust'
@@ -248,19 +248,6 @@ export interface Clearance extends Synced {
   pauseId: string
 }
 
-export interface Person extends Synced {
-  name: string
-  kind: 'friend' | 'relative' | 'other'
-  phone?: string
-}
-
-export interface Outing extends Synced {
-  what: string
-  date: LocalDate
-  time?: LocalTime
-  withWhom?: string
-}
-
 export interface AppState {
   settings: Settings
   own: OwnChallenge[]
@@ -275,11 +262,9 @@ export interface AppState {
   badges: Badge[]
   keptChecks: KeptCheck[]
   clearances: Clearance[]
-  people: Person[]
-  outings: Outing[]
 }
 
-/** Table names in Dexie, in backups and in sync. */
+/** Table names in Dexie and in backups. */
 export type TableName = keyof AppState
 
 export interface Change {
@@ -289,18 +274,12 @@ export interface Change {
 }
 
 /**
- * off: the server has sync switched off. stale: the server sent an older copy. deleted: the copy
- * on the server is gone. unreadable: the copy cannot be decrypted or is not valid. full: no room for a new copy.
- */
-export type SyncProblem = 'off' | 'unreachable' | 'stale' | 'deleted' | 'unreadable' | 'tooLarge' | 'full'
-
-/**
  * ended: Google no longer accepts the permission. full: no space in the person’s Drive. other: the file in Drive is not the
  * one that this phone wrote last, so it is not replaced without asking.
  */
 export type DriveProblem = 'ended' | 'unreachable' | 'full' | 'other'
 
-/** Stays on this device: never in a backup, never in sync. */
+/** Stays on this device: never in a backup. */
 /** A key made from the person’s backup password, and the salt it was made with, both base64. The password is kept nowhere. */
 export interface BackupLock {
   salt: string
@@ -324,18 +303,6 @@ export interface DeviceSettings {
   errorReports?: boolean
   /** Counts not yet sent, and the once-only counters this phone has counted (D13). */
   usage?: { queue: Record<string, number>; once: string[] }
-  sync?: {
-    consentAt: Instant
-    code: string
-    lastSyncAt?: Instant
-    /** Newest server version seen. An older one is refused. */
-    version?: number
-    /** Hash of the data last synced. */
-    synced?: string
-    /** There are changes that still have to be sent. */
-    pending?: boolean
-    problem?: SyncProblem
-  }
   installSkipped?: boolean
   lastBackupAt?: Instant
   /** Locks the backup files of this phone (D84). */
@@ -393,7 +360,7 @@ export type Command =
   | { type: 'unhideChallenge'; challengeId: string; restore?: Restore }
   | { type: 'saveOwn'; challenge: Omit<Challenge, 'id' | 'source'>; id?: string }
   | { type: 'deleteOwn'; id: string }
-  | { type: 'checkIn'; runId: string; date: LocalDate; rest?: boolean; value?: number; text?: string; person?: string }
+  | { type: 'checkIn'; runId: string; date: LocalDate; rest?: boolean; value?: number; text?: string }
   | { type: 'undoCheckIn'; runId: string; date: LocalDate }
   | { type: 'coverDay'; runId: string; date: LocalDate }
   /** The missed days of this week stop counting, for one boon, and the week goes on from today (D67). */
@@ -417,10 +384,6 @@ export type Command =
   | { type: 'startPause'; kind: 'holiday' | 'health'; from: LocalDate; backOn?: LocalDate }
   | { type: 'endPause' }
   | { type: 'updateSettings'; patch: Partial<Pick<Settings, 'country' | 'hiddenTopics' | 'eveningTime'>> }
-  | { type: 'savePerson'; person: Omit<Person, keyof Synced>; id?: string }
-  | { type: 'deletePerson'; id: string }
-  | { type: 'saveOuting'; outing: Omit<Outing, keyof Synced>; id?: string }
-  | { type: 'deleteOuting'; id: string }
 
 export interface ReviewDecision {
   runId: string
@@ -493,6 +456,15 @@ export type Pip = 'done' | 'rest' | 'covered' | 'paused' | 'missed' | 'today' | 
 export type DayAction = 'checkIn' | 'rest' | 'cover' | 'undo'
 export type Stage = 'new' | 'tried' | 'steady' | 'kept'
 
+/** What “Plan an outing” has found so far this week, from the notes of its steps (D90). */
+export interface OutingPlan {
+  /** Today's step, 0 to 6: its place in the tip of the card. The last one is the calendar. */
+  step: number
+  what?: string
+  date?: LocalDate
+  time?: LocalTime
+}
+
 export interface CardView {
   runId: string
   challenge: Challenge
@@ -542,6 +514,8 @@ export interface CardView {
   waitsForSafety: boolean
   /** Check-ins of this run that hold words or a name, newest first. */
   journal: { date: LocalDate; text?: string; person?: string }[]
+  /** Only for “Plan an outing”. */
+  outing?: OutingPlan
   /** Set when the check-in opens later today. */
   opensAt?: LocalTime
   /** The past days of every open week, in date order, with what can be done for each now (D47). */

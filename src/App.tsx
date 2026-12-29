@@ -6,12 +6,11 @@ import { isTodayOpen, onReminderTap, setIconBadge, useUpdate } from './pwa'
 import { BoonsSheet } from './screens/boons'
 import { CardSheet, CardsScreen } from './screens/cards'
 import { ChooseScreen, ChooseSheet, OwnSheet, SwapSheet, WaitingScreen, WeekSheet } from './screens/choose'
-import { DriveSheet, RemindersSheet, SyncSheet, UsageSheet } from './screens/connect'
-import { OutingsSheet, PeopleSheet } from './screens/people'
+import { DriveSheet, RemindersSheet, UsageSheet } from './screens/connect'
 import { GoodWeekSheet, ReviewSheet } from './screens/review'
 import { CrashGuard, PrivacySheet, SettingsScreen, StorageProblemScreen, SupportSheet } from './screens/settings'
 import { PlanSheet, SetupFlow } from './screens/setup'
-import { DaySheet, KeptChecks, NotTodaySheet, ReviewEntry, RunSheet, SafetyNotice, SafetySheet, TodayScreen } from './screens/today'
+import { DaySheet, KeptChecks, NotTodaySheet, OutingSheet, ReviewEntry, RunSheet, SafetyNotice, SafetySheet, TodayScreen } from './screens/today'
 import { YearScreen } from './screens/year'
 import { SavedSheet } from './screens/year/Saved'
 import { WeekMenu } from './screens/year/WeekMenu'
@@ -60,14 +59,10 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <SupportSheet />
     case 'privacy':
       return <PrivacySheet />
-    case 'people':
-      return <PeopleSheet edit={param} />
-    case 'outings':
-      return <OutingsSheet edit={param} />
+    case 'outing':
+      return <OutingSheet runId={param!} />
     case 'reminders':
       return <RemindersSheet offer={param === 'offer'} />
-    case 'sync':
-      return <SyncSheet />
     case 'drive':
       return <DriveSheet />
     case 'usage':

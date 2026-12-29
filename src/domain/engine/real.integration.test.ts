@@ -80,14 +80,13 @@ it('a backup of real use restores to the same state', async () => {
       },
     },
     { type: 'planCard', week: dateOf(8), challengeId: 'lib:friend', level: 'standard', cue: { text: 'After work', time: '18:00' } },
-    { type: 'savePerson', person: { name: 'Sam', kind: 'friend' } },
     { type: 'startPause', kind: 'health', from: day },
     { type: 'endPause' },
   ]
   for (const command of commands) expect(await dispatch(command), command.type).toMatchObject({ ok: true })
   const { runs } = await loadState()
   await dispatch({ type: 'changeDetail', runId: runs[0].id, detail: 'mine' })
-  expect(await dispatch({ type: 'checkIn', runId: runs[0].id, date: day, person: 'Sam' })).toMatchObject({ ok: true })
+  expect(await dispatch({ type: 'checkIn', runId: runs[0].id, date: day, text: 'With Sam' })).toMatchObject({ ok: true })
 
   const before = await loadState()
   const lock = await newLock('four small words')

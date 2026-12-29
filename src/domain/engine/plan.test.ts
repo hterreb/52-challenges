@@ -1,6 +1,5 @@
 /** The year plan: D22 to D26, D28, D34, D37, D49, D52, D54, D55 and D73. */
 import { describe, expect, it } from 'vitest'
-import { mergeStates } from '../../store/merge'
 import { library } from '../library'
 import { screenOwn } from '../safety'
 import type { AppState, CardSetup, Challenge, Command } from '../types'
@@ -517,19 +516,7 @@ describe('Monday (D25)', () => {
     a.state = bigEngine.catchUp(a.state, a.day(15).now)
     b.state = bigEngine.catchUp(b.state, b.day(21).now)
     expect(a.state).toEqual(b.state)
-    const merged = mergeStates(a.state, b.state)
-    expect(merged.plan).toHaveLength(52)
-  })
-
-  it('never wins over a change the person made on another phone', () => {
-    const { sim } = started()
-    const other = Object.assign(new Sim(false), { state: structuredClone(sim.state) })
-    other.day(6)
-    plan(other, 2, 'read')
-    sim.day(8).ok({ type: 'updateSettings', patch: { country: 'IE' } })
-    const merged = Object.assign(new Sim(false), { state: mergeStates(sim.state, other.state), now: sim.now })
-    // The walk goes on, so the chosen card waits in a later week.
-    expect(merged.year().coming.map((c) => c.challenge.id)).toContain(lib('read'))
+    expect(a.state.plan).toHaveLength(52)
   })
 })
 

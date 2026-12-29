@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mergeStates } from '../../store/merge'
 import { parseState } from '../../store/validate'
 import type { Command } from '../types'
 import { day, Sim } from './fixtures'
@@ -150,17 +149,6 @@ describe('the safety check after a pause (D32)', () => {
     expect(asked(restore())).toEqual([run])
     sim.ok(answer(run))
     expect(asked(restore())).toEqual([])
-  })
-
-  it('is not asked on a second device that gets the answer', () => {
-    const { sim, run } = paused('fast')
-    const other = copy(sim)
-    sim.ok(answer(run))
-    // The other phone changes the card later, without the answer.
-    other.on(day(5)).ok({ type: 'changeCue', runId: run, cue: { text: 'After dinner' } })
-    expect(asked(other)).toEqual([run])
-    other.state = mergeStates(other.state, sim.state)
-    expect(asked(other)).toEqual([])
   })
 })
 

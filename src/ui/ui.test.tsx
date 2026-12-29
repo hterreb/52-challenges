@@ -142,7 +142,7 @@ describe('marks', () => {
   it('opens boons from the balance', async () => {
     const onClick = vi.fn()
     render(<BoonBalance balance={1} onClick={onClick} />)
-    await userEvent.click(screen.getByRole('button', { name: '1 boon. Open boons' }))
+    await userEvent.click(screen.getByRole('button', { name: '1 boon. Open boons and badges' }))
     expect(onClick).toHaveBeenCalledOnce()
   })
 

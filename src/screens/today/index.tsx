@@ -9,7 +9,7 @@ import { useActions } from './actions'
 import { CheckInControls } from './CheckInControls'
 import { DetailAsk } from './DetailForm'
 import { DETAIL_LABELS } from '../cards/text'
-import { longDate, restWord, restWords, weekday, whereTo } from './format'
+import { longDate, noteText, restWord, restWords, weekday, whereTo } from './format'
 import { KeptChecks } from './KeptChecks'
 import { loadClosed, saveClosed } from './local'
 import { OpenDays, openDays } from './OpenDays'
@@ -22,6 +22,7 @@ export { RunSheet } from './RunSheet'
 export { KeptChecks } from './KeptChecks'
 export { DaySheet, OpenDays, openDays } from './OpenDays'
 export { NotTodaySheet } from './NotToday'
+export { OutingSheet } from './OutingSheet'
 export { ReviewEntry } from './ReviewEntry'
 export { SafetyNotice, SafetySheet } from './Safety'
 
@@ -39,12 +40,11 @@ function TodayActions({ card, today }: {
   )
 
   if (card.doneToday) {
-    const { text, person, rest } = card.todayCheckIn ?? {}
+    const { text, rest } = card.todayCheckIn ?? {}
     return (
       <div className="ui-stackv">
         <p className="td-say">{rest ? restWord(card) : t('Done for today')}. {t('See you tomorrow.')}</p>
-        {person && <p className="td-say">{t('With {person}', { person })}</p>}
-        {text && <p className="td-written">{text}</p>}
+        {text && <p className="td-written">{noteText(text)}</p>}
         <div className="td-row">
           {card.canUndo && (
             <Button variant="quiet" onClick={() => run({ type: 'undoCheckIn', runId: card.runId, date: today.date }, t('Undone.'))}>
@@ -194,13 +194,15 @@ export function TodayScreen({ today }: { today: TodayView }) {
     )
   }
 
+  const fillsIn = front !== undefined && !front.doneToday && (front.challenge.checkType !== 'tap' || front.outing !== undefined)
+
   // A smaller card keeps the check-in on the first screen when something else needs the room.
   const crowded =
     older.length > 0 || reminders.length > 0 || today.askSafety.length > 0 || missed.length > 0 || today.review !== undefined || !!heavy || !!madeRoom || today.keptDue.length > 0 || today.bringBack.length > 0 ||
-    (front !== undefined && !front.doneToday && (front.challenge.checkType !== 'tap' || front.needed < 7 || front.amount.asks !== undefined))
+    fillsIn || (front !== undefined && !front.doneToday && (front.needed < 7 || front.amount.asks !== undefined))
 
   // A stack under a card with something to fill in, or with open days below it: its days go in one line.
-  const dense = older.length > 0 && front !== undefined && !front.doneToday && (front.challenge.checkType !== 'tap' || missed.length > 0)
+  const dense = older.length > 0 && front !== undefined && !front.doneToday && (fillsIn || missed.length > 0)
 
   return (
     <Screen title={paused ? t('Paused') : weekday(today.date)} right={<BoonBalance balance={today.boons} onClick={() => open('boons')} />}>

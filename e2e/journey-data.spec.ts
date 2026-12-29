@@ -15,7 +15,7 @@ const settings = async (page: Page) => {
   await expect(page.getByRole('heading', { name: 'Backup' })).toBeVisible()
 }
 
-/** What the person can see of their data: Today, the year and its badges. */
+/** What the person can see of their data: Today and the year. */
 async function screens(page: Page) {
   await visit(page, at(1, 3))
   const today = await page.getByRole('main').ariaSnapshot()
@@ -73,8 +73,6 @@ test('a backup from one phone gives the same screens on a fresh one, and a bad f
   await tap(other, 'Open the file')
   await expect(other.getByText('This backup was made on 6 January 2027.')).toBeVisible()
   await expect(other.getByRole('listitem').filter({ hasText: '2 check-ins' })).toBeVisible()
-  // There are no people and no outings in it, so they are not named.
-  await expect(other.getByText(/\d+ (people|person|outing)/)).toHaveCount(0)
   await tap(other, 'Replace with this backup')
   await expect(other.getByText('Your backup is loaded.')).toBeVisible()
   expect(await screens(other)).toEqual(before)
@@ -139,7 +137,7 @@ test('without consent nothing is sent: only the app’s own files are read', asy
   await tap(page, 'Hide this card')
   await tap(page, 'Close')
   await settings(page)
-  for (const sheet of [/^Support/, /^People/, /^Outings/, /^Reminders/, /^Usage counts/, /^Private sync/, /^Google Drive backup/, /^Privacy/]) {
+  for (const sheet of [/^Support/, /^Reminders/, /^Usage counts/, /^Google Drive backup/, /^Privacy/]) {
     await page.getByRole('main').getByRole('button', { name: sheet }).click()
     await expect(page.getByRole('dialog').last().getByRole('heading').first()).toBeVisible()
     await page.getByRole('dialog').last().getByRole('button', { name: 'Close' }).click()
@@ -203,7 +201,7 @@ test('two tabs cannot spend one boon twice', async ({ page, context, consoleErro
   // Wednesday: Monday and Tuesday are open, and there is one boon.
   for (const p of [page, other]) {
     await visit(p, at(1, 3))
-    await p.getByRole('button', { name: /Open boons$/ }).click()
+    await p.getByRole('button', { name: /Open boons and badges$/ }).click()
     await expect(p.getByRole('radio', { name: /^Cover / })).toHaveCount(2)
   }
   await page.getByRole('radio', { name: 'Cover Monday 4 January' }).check()
@@ -220,44 +218,4 @@ test('two tabs cannot spend one boon twice', async ({ page, context, consoleErro
   await boons(page, 0)
   const card = (await page.getByRole('img', { name: /^Week 1\./ }).getAttribute('aria-label'))!
   expect(card.match(/covered/g), card).toHaveLength(1)
-})
-
-test('two phones stay in step through the real server, which cannot read a word (D80)', async ({ page, browser, baseURL, consoleErrors }) => {
-  const bodies: string[] = []
-  page.on('request', (r) => void (r.url().includes('/api/sync/') && bodies.push(r.postData() ?? '')))
-  await startWith(page, 'Go for a walk')
-  await settings(page)
-  await tap(page, 'People')
-  await tap(page, 'Add a person')
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Alexandra')
-  await tap(page, 'Save')
-  await expect(page.getByText('Alexandra').first()).toBeVisible()
-  await visit(page, at(1, 1), '&sheet=sync')
-  await page.getByRole('checkbox', { name: /I agree/ }).check()
-  await tap(page, 'Turn on sync')
-  await expect(page.getByText(/Last synced/)).toBeVisible()
-  await tap(page, 'Show my code')
-  const code = (await page.getByLabel('Your code').locator('span').allInnerTexts()).join('-')
-  expect(bodies.join('')).toMatch(/"data":"/)
-  expect(bodies.join('')).not.toMatch(/Alexandra|walk/)
-
-  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, locale: 'en-GB', timezoneId: 'Europe/London' })
-  const other = await context.newPage()
-  watchConsole(other, consoleErrors)
-  await visit(other, at(1, 1, '08:00'))
-  await visit(other, at(1, 1), '&sheet=sync')
-  await other.getByRole('checkbox', { name: /I agree/ }).check()
-  await other.getByLabel('Code from your other phone').fill(code)
-  await tap(other, 'Use this code')
-  await expect(other.getByText(/Last synced/)).toBeVisible()
-  await visit(other, at(1, 1), '&sheet=people')
-  await expect(other.getByText('Alexandra').first()).toBeVisible()
-
-  await visit(page, at(1, 1), '&sheet=sync')
-  await tap(page, 'Delete from the server')
-  await tap(page, 'Yes, delete it')
-  await expect(page.getByRole('button', { name: 'Turn on sync' })).toBeVisible()
-  await context.close()
-  // The browser reports “no copy there yet” as an error. Nothing else may be wrong.
-  expect(consoleErrors.splice(0).filter((line) => !line.includes('404'))).toEqual([])
 })

@@ -118,6 +118,8 @@ After a pause, safety checks are asked again before the card continues **[D32]**
 
 First full week, a full week in all four suits, steady, kept, comeback (checking in the day after a miss), first card you wrote yourself, and 13, 26 and 52 weeks.
 
+The badges are in the window of the boons, “Boons and badges”, with how to earn the others. **[D90]**
+
 There are no badges for long unbroken streaks, for never using a boon, or for doing more than the goal. Those would push people to overdo it.
 
 ## Who it is for, and what already exists
@@ -164,17 +166,16 @@ Check-in types:
 | Stay under a number | Money spent, minutes of social media |
 | Timer | Meditation, stretching, reading |
 | Write | Gratitude, journal |
-| Person | Which friend or relative you contacted |
+| Person | “Call” and “Text” open the apps of the phone. No name is asked for **[D90]** |
 
 ### Second release
 
-Released on 29 December 2026, in English and in German. **[D80]**
+Released on 29 December 2026, in English and in German. **[D80, D90]**
 
 | # | Feature | It works when |
 | --- | --- | --- |
-| 16 | **People list:** names you type in, with a suggestion for today | Tapping a name opens a call or a text |
-| 17 | **Outing planner:** what, when, with whom | It can be added to any calendar |
-| 18 | **Private sync** between devices, encrypted before it leaves the phone | Nobody running the service can read it |
+| 16 | **Call and Text** on cards about people | A tap opens the phone or the messages app. The app asks for no name and no number |
+| 17 | **Outing steps:** one part of the plan a day | The last step makes a calendar file, for any calendar |
 
 ### Later
 
@@ -210,9 +211,8 @@ Everything stays on the phone by default, with no account and no trackers. Partn
 
 | Data | Where it lives |
 | --- | --- |
-| Challenges, check-ins, journal entries, people with their phone numbers, outings | On the phone, and in the encrypted backup files you save **[D84]** |
+| Challenges, check-ins, notes and journal entries | On the phone, and in the encrypted backup files you save **[D84]** |
 | The same encrypted backup file | In your own Google Drive, only if you turn that on and agree. The app shows this only where the Google client is set up **[D87]** |
-| A locked copy of all this | On our server, only if you turn on private sync and agree. Only you have the key **[D80]** |
 | Reminder times, push address, time zone and a “quiet until” date and time | On the reminder server, with no challenge name and no reason for the quiet time **[D41, D44, D58]** |
 | Usage counts | Sent only if you agree, with no names or text |
 | Error reports of the app | Sent to Sentry (EU region) only if you turn on “Send error reports”, off by default, through our own server **[D56]** |
@@ -220,7 +220,7 @@ Everything stays on the phone by default, with no account and no trackers. Partn
 
 An error report holds the kind of error, the place in the code, the app version and the browser. It never holds the error message, an address with an ID, a card, a text, a name or an IP address. The Sentry code is not loaded before you agree, and your phone never contacts Sentry. **[D56]**
 
-This matters because of what the challenges reveal. Praying points to religious belief, and alcohol, smoking, fasting and sleep are health information. The UK regulator treats both as [special category data](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/a-guide-to-lawful-basis/special-category-data), including when they are only inferred. The EU has the same categories. Sync asks for explicit consent. Its legal review is open **[D80]**.
+This matters because of what the challenges reveal. Praying points to religious belief, and alcohol, smoking, fasting and sleep are health information. The UK regulator treats both as [special category data](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/a-guide-to-lawful-basis/special-category-data), including when they are only inferred. The EU has the same categories. So our server never gets a copy, not even an encrypted one **[D90]**.
 
 ## Web app limits
 
@@ -256,7 +256,7 @@ There is no baseline yet, so set targets after the first test group. Track:
 
 1. **Test the idea.** Show the card and boon screens to five people. Move on when they can explain both without help.
 2. **Test the first release with a small group.** Open it up when check-ins work offline on iPhone and Android, no one has lost data by installing, and a clinician has approved the safety wording.
-3. **Second release.** Start it once people are reaching steady, since that’s when a stack and a people list matter.
+3. **Second release.** Start it once people are reaching steady, since that’s when a stack matters.
 
 ## Decisions for you
 

@@ -1,5 +1,5 @@
 import type {
-  Amount, AppState, Badge, BadgeKind, BoonEntry, CheckIn, Clearance, Cue, KeptCheck, Outing, OwnAmount, OwnChallenge, Pause, Person,
+  Amount, AppState, Badge, BadgeKind, BoonEntry, CheckIn, Clearance, Cue, KeptCheck, OwnAmount, OwnChallenge, Pause,
   PlanWeek, Run, RunWeek, SavedCard, Settings, Synced, TableName, Topic, Week,
 } from '../domain/types'
 import { isDate, mondayOf } from '../domain/engine/dates'
@@ -8,7 +8,7 @@ import { TABLES } from './db'
 import { renewCards } from './renew'
 
 /*
- * Data from a file or from sync is hostile. Every field is checked and unknown fields are dropped.
+ * Data from a file is hostile. Every field is checked and unknown fields are dropped.
  * The limits are wide on purpose: the app must never refuse its own backup.
  */
 
@@ -201,8 +201,6 @@ const checks: { [K in Exclude<TableName, 'settings'>]: Check<AppState[K][number]
   badges: object<Badge>({ ...record, id: badgeKind, earnedOn: date }),
   keptChecks: object<KeptCheck>({ ...record, runId: id, date, stillDoing: bool }),
   clearances: object<Clearance>({ ...record, runId: id, pauseId: id }),
-  people: object<Person>({ ...record, name: short, kind: oneOf('friend', 'relative', 'other'), phone: optional(short) }),
-  outings: object<Outing>({ ...record, what: short, date, time: optional(time), withWhom: optional(short) }),
 }
 
 const settings = object<Settings>({

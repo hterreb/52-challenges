@@ -242,7 +242,7 @@ export async function answerReview(page: Page, { add = false, habit }: Answers =
 }
 
 export const boons = (page: Page, n: number) =>
-  expect(page.getByRole('button', { name: `${n} ${n === 1 ? 'boon' : 'boons'}. Open boons` }).first()).toBeVisible()
+  expect(page.getByRole('button', { name: `${n} ${n === 1 ? 'boon' : 'boons'}. Open boons and badges` }).first()).toBeVisible()
 
 /** No accessibility violations, in light and in dark. */
 export async function axe(page: Page, where: string) {

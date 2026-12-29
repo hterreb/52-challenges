@@ -15,7 +15,7 @@ const CHECK_TYPES: { value: CheckType; label: Text; hint: Text }[] = [
   { value: 'atMost', label: 'Stay under a number', hint: 'Such as 30 minutes on your phone' },
   { value: 'timer', label: 'Use a timer', hint: 'For a number of minutes' },
   { value: 'write', label: 'Write something', hint: 'A few words each day' },
-  { value: 'person', label: 'Name a person', hint: 'Who you got in touch with' },
+  { value: 'person', label: 'Call or text someone', hint: 'With links to your phone and messages' },
 ]
 
 interface Props {

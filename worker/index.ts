@@ -4,7 +4,6 @@ import { errors } from './errors'
 import { fail, json, network, type Env } from './http'
 import { vapidOf } from './push'
 import { deleteStale, reminders, sendDue } from './reminders'
-import { deleteUnused, sync } from './sync'
 import { sentryOptions } from './sentry'
 import { usage } from './usage'
 
@@ -21,8 +20,7 @@ async function api(request: Request, env: Env): Promise<Response> {
       (area === 'usage' && !id) ||
       (area === 'errors' && !id) ||
       (area === 'reminders' && id !== '') ||
-      (area === 'drive' && (id === 'sign-in' || id === 'refresh')) ||
-      (area === 'sync' && !!id))
+      (area === 'drive' && (id === 'sign-in' || id === 'refresh')))
   if (!known) return fail(404, 'not_found')
 
   // Writes only from the app itself. There are no CORS headers, so other sites cannot read either.
@@ -40,8 +38,7 @@ async function api(request: Request, env: Env): Promise<Response> {
   if (area === 'usage') return usage(request, env)
   if (area === 'errors') return errors(request, env)
   if (area === 'reminders') return reminders(request, env, id)
-  if (area === 'drive') return drive(request, env, id)
-  return sync(request, env, id)
+  return drive(request, env, id)
 }
 
 // The cron job needs no code of its own: withSentry reports what it throws.
@@ -58,7 +55,6 @@ export default Sentry.withSentry((env: Env) => sentryOptions(env), {
   },
   async scheduled(controller, env) {
     await sendDue(env, controller.scheduledTime)
-    await deleteUnused(env, controller.scheduledTime)
     await deleteStale(env, controller.scheduledTime)
   },
 } satisfies ExportedHandler<Env> as Required<Pick<ExportedHandler<Env>, 'fetch' | 'scheduled'>>)

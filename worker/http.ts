@@ -5,7 +5,6 @@ export interface Env {
   RATE_LIMIT: RateLimit
   WRITE_LIMIT: RateLimit
   REPORT_LIMIT: RateLimit
-  SYNC_ENABLED?: string
   SENTRY_DSN?: string
   GOOGLE_CLIENT_ID?: string
   GOOGLE_CLIENT_SECRET?: string

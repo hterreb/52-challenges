@@ -8,8 +8,8 @@ import {
 phoneOnly()
 
 async function pause(page: Page, kind: 'Holiday' | 'Health', from: string, backOn?: string) {
-  await page.getByRole('button', { name: /Open boons$/ }).first().click()
-  const sheet = page.getByRole('dialog', { name: 'Your boons' })
+  await page.getByRole('button', { name: /Open boons and badges$/ }).first().click()
+  const sheet = page.getByRole('dialog', { name: 'Boons and badges' })
   await sheet.getByRole('radio', { name: `${kind} pause` }).check()
   await sheet.getByLabel('From').fill(from.slice(0, 10))
   if (backOn) await sheet.getByLabel('Back on').fill(backOn.slice(0, 10))
@@ -51,7 +51,7 @@ test('a long holiday costs two boons, and one comes back when it ends within sev
   await boons(page, 0)
 
   await visit(page, at(2, 3))
-  await page.getByRole('button', { name: /Open boons$/ }).click()
+  await page.getByRole('button', { name: /Open boons and badges$/ }).click()
   await expect(page.getByRole('dialog').getByText('Come back now and 1 boon comes back.')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   await tap(page, 'Come back early')
@@ -112,8 +112,8 @@ test('a pause planned for later can be cancelled, or starts by itself; a whole w
   await boons(page, 0)
   // Today is not paused yet.
   await expect(page.getByRole('button', { name: 'Done for today' })).toBeVisible()
-  await page.getByRole('button', { name: /Open boons$/ }).click()
-  const sheet = page.getByRole('dialog', { name: 'Your boons' })
+  await page.getByRole('button', { name: /Open boons and badges$/ }).click()
+  const sheet = page.getByRole('dialog', { name: 'Boons and badges' })
   await expect(sheet.getByText('Planned from Thursday 7 January until Saturday 9 January.')).toBeVisible()
   await sheet.getByRole('button', { name: 'Cancel this pause' }).click()
   await sheet.getByRole('button', { name: 'Close' }).click()

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { eraseWithReminders } from '../../net/reminders'
-import { CopyLeft } from '../../net/sync'
 import { clearShownReminders } from '../../pwa'
 import { Button, Notice } from '../../ui'
 import { t, type Text } from '../../i18n'
@@ -8,10 +7,10 @@ import { t, type Text } from '../../i18n'
 export const ENTRY_LEFT: Text = 'Erased. We couldn’t reach the reminder server: your entry there is deleted by itself.'
 
 /**
- * Asks twice. `removed`: the entry on the reminder server is gone too. `synced`: there is a copy on the server (D78).
+ * Asks twice. `removed`: the entry on the reminder server is gone too.
  * `inDrive`: there is a backup in Google Drive (D87).
  */
-export function Erase({ synced, inDrive, onErased }: { synced?: boolean; inDrive?: boolean; onErased: (removed: boolean) => void }) {
+export function Erase({ inDrive, onErased }: { inDrive?: boolean; onErased: (removed: boolean) => void }) {
   const [step, setStep] = useState<0 | 1 | 2>(0)
   const [problem, setProblem] = useState<string>()
 
@@ -21,12 +20,8 @@ export function Erase({ synced, inDrive, onErased }: { synced?: boolean; inDrive
       // A reminder or badge still on show would name what was just erased.
       await clearShownReminders()
       onErased(removed)
-    } catch (error) {
-      setProblem(
-        error instanceof CopyLeft
-          ? t('We couldn’t reach the server to delete your locked copy, so nothing was erased. Please try again. To erase only this phone, turn off private sync first.')
-          : t('Nothing was erased. Please try again.'),
-      )
+    } catch {
+      setProblem(t('Nothing was erased. Please try again.'))
     }
   }
 
@@ -53,7 +48,6 @@ export function Erase({ synced, inDrive, onErased }: { synced?: boolean; inDrive
           ]}
         >
           {t('Your cards, check-ins, journal and settings all go. Save a backup first if you might want them again.')}
-          {synced && ' ' + t('The locked copy on the server goes too. Your other phones keep what they have, and stop syncing.')}
         </Notice>
       )}
       {step === 2 && (

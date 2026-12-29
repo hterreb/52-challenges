@@ -7,7 +7,7 @@
 
 - Vite, React and TypeScript (strict), npm, Node 24. No router and no state library.
 - Dexie (IndexedDB) for all data on the device. `vite-plugin-pwa` with `injectManifest`, because the service worker handles push.
-- One Cloudflare Worker (`worker/`) with D1 and a cron trigger. It serves the static files and four small APIs: reminders, sync, usage counts and error reports.
+- One Cloudflare Worker (`worker/`) with D1 and a cron trigger. It serves the static files and four small APIs: reminders, usage counts, error reports and the sign-in for the Google Drive backup. It stores no copy of anyone’s data (D90).
 - Plain CSS with custom properties. Fonts are self-hosted.
 - Vitest for logic, Playwright with axe for the app.
 
@@ -21,8 +21,8 @@ screen <- view model        <- engine.todayView(state, now) ...   <- state   <- 
 - The engine is pure. It never reads the clock, storage or the network. `now` is always passed in.
 - Only `src/store/` touches Dexie. Only `src/net/` calls `fetch`.
 - Screens hold no rules. If a screen needs to know something, the engine puts it in a view model. One exception is left: `browsable()` in `src/screens/cards/` decides which cards can be browsed (D17).
-- Records are never edited in place by a screen. Every record has `updatedAt`, and a delete is a tombstone, so sync can merge record by record (the later `updatedAt` wins).
-- The boon balance is always the sum of the ledger. Ledger IDs are built from what caused them, so a merge cannot count a boon twice.
+- Records are never edited in place by a screen. Every record has `updatedAt`, and a delete leaves a tombstone without content. Both date from private sync, which is gone (D90).
+- The boon balance is always the sum of the ledger. Ledger IDs are built from what caused them, so nothing can count a boon twice.
 
 ## Folders and owners
 
@@ -33,10 +33,10 @@ screen <- view model        <- engine.todayView(state, now) ...   <- state   <- 
 | `src/domain/library/` | The challenges | Data only |
 | `src/domain/safety/` | Safety checks, word detection, support contacts | Data and pure functions |
 | `src/i18n/` | The German texts and the functions `t`, `tn` and `tr` | See “Languages” |
-| `src/store/` | Dexie, `dispatch`, hooks, backup, merge | Exports from `src/store/index.ts` |
+| `src/store/` | Dexie, `dispatch`, hooks, backup | Exports from `src/store/index.ts` |
 | `src/ui/` | Tokens, fonts, card, buttons and other shared components | No data access |
 | `src/screens/<name>/` | One folder per screen group | Uses `src/ui` and `src/store` |
-| `src/net/` | Clients for reminders, sync, the backup to Google Drive and usage counts | Works with the server missing |
+| `src/net/` | Clients for reminders, the backup to Google Drive and usage counts | Works with the server missing |
 | `src/pwa/` | Service worker, install state, icon badge | |
 | `src/monitoring/` | Error reports of the app, see below | The SDK is only in `sentry.ts`, loaded with `import()` |
 | `worker/` | The Cloudflare Worker and D1 migrations | Shares only `src/net/contract.ts` (which reads the library and safety data), the date helpers and `src/monitoring/scrub.ts` |

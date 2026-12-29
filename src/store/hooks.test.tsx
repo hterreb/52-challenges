@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import Dexie, { type Table } from 'dexie'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  applySync, dispatch, eraseEverything, exportForSync, saveDevice, useAppState, useBoons, useDevice, useNow, useStorageProblem, useToday,
+  dispatch, eraseEverything, saveDevice, useAppState, useBoons, useDevice, useNow, useStorageProblem, useToday,
   useYear, watchStored,
 } from '.'
 import { db } from './db'
@@ -47,17 +47,14 @@ describe('hooks', () => {
     stop()
   })
 
-  it('show what another tab and a sync write', async () => {
+  it('show what another tab writes', async () => {
     await setUp()
     const { result } = renderHook(() => ({ state: useAppState(), today: useToday() }))
     await waitFor(() => expect(result.current.today?.mode).toBe('choose'))
     const otherTab = await new Dexie('fifty-two').open()
-    await act(() => otherTab.table('people').put({ id: 'p1', updatedAt: 1, name: 'Ana', kind: 'friend' }))
-    await waitFor(() => expect(result.current.state?.people).toHaveLength(1))
+    await act(() => otherTab.table('weeks').put({ id: '2027-01-04', updatedAt: 1, reviewedOn: '2027-01-11' }))
+    await waitFor(() => expect(result.current.state?.weeks).toHaveLength(1))
     otherTab.close()
-    const stored = await exportForSync()
-    await act(() => applySync({ ...stored, people: [{ id: 'p2', updatedAt: 2, name: 'Ben', kind: 'friend' }] }, undefined))
-    await waitFor(() => expect(result.current.state?.people.map((p) => p.name).sort()).toEqual(['Ana', 'Ben']))
   })
 
   it('tick on the minute, at midnight and when the app comes back', () => {

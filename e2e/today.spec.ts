@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { engine } from '../src/domain/engine'
@@ -77,6 +78,7 @@ async function noSidewaysScroll(page: Page) {
 async function shot(page: Page, name: string) {
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${colorScheme}.png` })
   }
   await page.emulateMedia({ colorScheme: 'light' })
 }
@@ -126,7 +128,7 @@ test('the day after a miss offers a way on without blocking today', async ({ pag
   await noSidewaysScroll(page)
   await page.getByRole('button', { name: 'Use a boon' }).click()
   await expect(page.getByText('Covered. The day counts.')).toBeVisible()
-  await expect(page.getByRole('button', { name: '0 boons. Open boons' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '0 boons. Open boons and badges' })).toBeVisible()
 })
 
 test('several open days are listed, and a workout offers a rest day (D47, D50)', async ({ page }) => {
@@ -209,40 +211,49 @@ test('a paused card says when it comes back', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Done for today' })).toBeVisible()
 })
 
-test('people from the list can be picked without scrolling', async ({ page }) => {
-  await open(page, ['lib:friend'], at(1), (state) => {
-    state.people.push({ id: 'person:a', updatedAt: 1, name: 'Sam', kind: 'friend' })
-    state.people.push({ id: 'person:b', updatedAt: 1, name: 'Alex', kind: 'friend' })
-  })
-  await expect(page.getByRole('radio', { name: 'Sam' })).toBeAttached()
-  await shot(page, 'people')
-  await reachable(page, 'Done for today')
+/** Each day before `day` is done, with these notes for the first ones. */
+const doneBefore = (day: number, ...notes: string[]) => (state: AppState) => {
+  const runId = state.runs[0]!.id
+  for (let n = 1; n < day; n++) {
+    const date = at(n).slice(0, 10)
+    state.checkIns.push({ id: `${runId}:${date}`, updatedAt: 1, runId, date, text: notes[n - 1] })
+  }
+}
+
+test('an outing ends as a calendar file (D90)', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
+  await open(page, ['lib:book-outing'], at(7), doneBefore(7, 'Walk along the river, then tea', '2027-01-16 10:30'))
+  await page.getByRole('button', { name: 'Add to calendar' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Add to calendar' })
+  await expect(sheet.getByLabel('Date')).toHaveValue('2027-01-16')
+  await shot(page, 'calendar')
   await accessible(page)
   await noSidewaysScroll(page)
+  const download = page.waitForEvent('download')
+  await sheet.getByRole('button', { name: 'Add to calendar' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('outing-2027-01-16.ics')
+  const text = await readFile(await file.path(), 'utf8')
+  expect(text).toContain('DTSTART:20270116T103000\r\n')
+  expect(text).toContain('SUMMARY:Walk along the river\\, then tea\r\n')
+  await expect(sheet.getByText('Calendar file saved')).toBeVisible()
 })
 
 for (const locale of ['en-GB', 'de-DE']) {
   test.describe(locale, () => {
     test.use({ locale })
-    for (const [name, card, people] of [
-      ['a plain card', 'lib:walk', false], ['an outing', 'lib:book-outing', false],
-      ['an empty people list', 'lib:friend', false], ['a long people list', 'lib:friend', true],
+    for (const [name, card, day] of [
+      ['a plain card', 'lib:walk', 1], ['someone to call', 'lib:friend', 1], ['what to do on an outing', 'lib:book-outing', 1],
+      ['when to go', 'lib:book-outing', 2], ['asking someone along', 'lib:book-outing', 4], ['the calendar', 'lib:book-outing', 7],
     ] as const) {
-      test(`Today does not scroll with ${name} (D59, D83)`, async ({ page }) => {
-        await open(page, [card], at(1), (state) => {
-          for (const [i, name] of (people ? ['Alexandra', 'Benedikt', 'Charlotte', 'Dominik', 'Eleonora'] : []).entries()) {
-            state.people.push({ id: `person:${i}`, updatedAt: 1, name, kind: 'friend', phone: '+442079460958' })
-          }
-        })
+      test(`Today does not scroll with ${name} (D59, D90)`, async ({ page }) => {
+        await open(page, [card], at(day), doneBefore(day))
         await expect(page.getByRole('navigation')).toBeVisible()
         await page.evaluate(() => document.fonts.ready)
         if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/today-${name.replaceAll(' ', '-')}-${locale}.png` })
         const over = await page.evaluate(() => document.scrollingElement!.scrollHeight - innerHeight)
         expect(over).toBeLessThanOrEqual(0)
-        if (!people) return
-        // The last name is reached with the keyboard or by moving the row.
-        await page.getByRole('radio', { name: 'Eleonora' }).check()
-        await expect(page.getByRole('textbox')).toHaveValue('Eleonora')
+        if (day === 7 || card === 'lib:friend') await accessible(page)
       })
     }
   })
@@ -349,7 +360,7 @@ test('after a bad start a boon restarts the week, and the sheet fits (D67)', asy
   await open(page, ['lib:walk'], at(4), (state) => {
     state.boons.push({ id: 'earned:x', kind: 'earned', amount: 1, date: '2027-01-04', updatedAt: 1 })
   })
-  await page.getByRole('button', { name: /boons?\. Open boons/ }).click()
+  await page.getByRole('button', { name: /boons?\. Open boons and badges/ }).click()
   await page.getByRole('radio', { name: 'Restart this week' }).check()
   await accessible(page)
   await noSidewaysScroll(page)

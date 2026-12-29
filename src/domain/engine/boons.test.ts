@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { mergeStates } from '../../store/merge'
 import type { Command } from '../types'
 import { localDate, weekDays } from './dates'
 import { day, engine, Sim } from './fixtures'
@@ -210,18 +209,5 @@ describe('restarting the week for a boon (D67)', () => {
     sim.ok({ type: 'startPause', kind: 'health', from: day(3) })
     expect(offered(sim)).toEqual([])
     sim.no(restart(read), 'cannotCover')
-  })
-
-  it('costs one boon when two phones restart the same week', () => {
-    const sim = new Sim()
-    const walk = sim.take('walk')
-    const start = sim.day(3).state
-    sim.ok(restart(walk))
-    const first = sim.state
-    sim.state = start
-    sim.day(3, '21:00').ok(restart(walk))
-    sim.state = mergeStates(first, sim.state)
-    expect(sim.boons).toBe(0)
-    expect(sim.card(walk).pips.slice(0, 3)).toEqual(['covered', 'covered', 'today'])
   })
 })

@@ -11,6 +11,7 @@ import { useNav } from '../../nav'
 import { Button, CheckRow, Screen, ToggleRow } from '../../ui'
 import { CANNOT } from '../connect/RemindersSheet'
 import { ErrorReports, LanguageChoice, LoadBackup } from '../settings'
+import { Imprint } from '../settings/Imprint'
 import { InstallScreen } from './Install'
 import { t, type Text } from '../../i18n'
 import './setup.css'
@@ -134,6 +135,7 @@ export function SetupFlow() {
               </Button>
             )}
           </div>
+          <Imprint />
         </>,
       )
     case 'minor':

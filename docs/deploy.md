@@ -72,17 +72,6 @@ Errors go to Sentry, organisation `ainabler`, project `52-chaser` (EU region). T
 
 In the Sentry project, turn on “Prevent Storing of IP Addresses” (Settings, Security & Privacy).
 
-## Private sync
-
-Sync is on since 29 December 2026 (D80). Two switches belong together:
-
-1. `SYNC_ENABLED` in `wrangler.jsonc`: `"true"` lets the server store copies.
-2. `PRIVATE_SYNC` in `src/config.ts`: `true` shows “Private sync” in the settings and its section in the privacy text.
-
-To turn sync off, set both to `false` and change the tests that name D80. People can still delete their copy.
-
-Each person has one copy, and a new version replaces the old one. The free plan has 500 MB for the whole database, so the server refuses a new copy above 400 MB and a change above 450 MB (`SYNC_ROOM` in `src/net/contract.ts`, D81). With a paid plan, raise the numbers. If somebody fills the database with made-up copies, delete the ones that were never updated: `DELETE FROM sync WHERE version = 1`. A real phone then makes a new copy after sync is turned off and on again.
-
 ## Backup to Google Drive
 
 The app offers this backup (D87) only when both values below are set. The phone sends the file straight to Google. The server only completes the sign-in and stores nothing.
@@ -108,10 +97,11 @@ To test it on the computer, add `http://localhost:4173/` as a second redirect ad
 
 ## What the server stores
 
+No name, no challenge and no copy of anyone’s data is stored here (D90).
+
 | Data | Content | Deleted |
 | --- | --- | --- |
 | Reminders | Push address, times, time zone, “quiet until” date, next send time, time of the last contact with the app, failed days in a row and the last of them, hash of the secret | When the person turns reminders off, when the push service says the address is gone (404 or 410) or refuses it on three days in a row, or after 14 months without contact |
-| Sync | Sync ID, hash of the token, encrypted blob, version, time of last use | When the person deletes it, or after 12 months without a read or a write |
 | Usage counts | One number for each day (UTC) and counter | Not deleted. It holds no personal data |
 | Error reports (kept by Sentry, not by our server) | Kind of error, place in the code, app version, browser, and for the server the method and API area. No message, ID, card, text, name or IP address | By Sentry after its retention time |
 

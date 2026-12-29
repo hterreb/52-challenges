@@ -1,3 +1,4 @@
+import { outingDay } from '../../domain/engine/outing'
 import type { CardView, LocalDate, MakesRoom } from '../../domain/types'
 import { dateText, t, tn, tr, type Text } from '../../i18n'
 
@@ -6,6 +7,13 @@ export const weekday = (date: LocalDate) => dateText(date, { weekday: 'long' })
 
 /** 'Saturday 9 January' */
 export const longDate = (date: LocalDate) => dateText(date, { weekday: 'long', day: 'numeric', month: 'long' })
+
+/** A note as it was written. The day of an outing is put into words. */
+export function noteText(note: string): string {
+  const day = outingDay(note)
+  if (!day) return note
+  return day.time ? t('{day} at {time}', { day: longDate(day.date), time: day.time }) : longDate(day.date)
+}
 
 /** What a day without the challenge is called on this card (D50). */
 export const restWord = (card: CardView) => (card.challenge.workout ? t('Rest day') : t('Day off'))

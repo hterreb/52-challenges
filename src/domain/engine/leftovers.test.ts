@@ -1,6 +1,5 @@
-/** What comes out when two phones worked alone and their records are merged one by one. */
+/** Records that no command writes. Private sync could leave them until it went (D90), so a phone or a backup file may hold them. */
 import { describe, expect, it } from 'vitest'
-import { mergeStates } from '../../store/merge'
 import type { AppState, Run } from '../types'
 import { day, engine, Sim } from './fixtures'
 
@@ -12,79 +11,6 @@ const add = (sim: Sim, records: Partial<{ [K in keyof AppState]: unknown[] }>) =
   const state = sim.state as unknown as Record<string, unknown[]>
   sim.state = { ...state, ...Object.fromEntries(Object.entries(records).map(([k, v]) => [k, [...v, ...state[k]]])) } as unknown as AppState
 }
-
-/** Two phones with the same data from here on. */
-const twins = (sim: Sim): [Sim, Sim] =>
-  [0, 1].map(() => Object.assign(new Sim(false), { state: sim.state, now: sim.now })) as [Sim, Sim]
-const merged = (a: Sim, b: Sim) =>
-  Object.assign(new Sim(false), { state: mergeStates(a.state, b.state), now: a.now > b.now ? a.now : b.now })
-
-describe('two phones that worked alone', () => {
-  const start = () => {
-    const sim = new Sim()
-    const walk = sim.take('walk')
-    sim.check(walk, 1, 2)
-    const [a, b] = twins(sim)
-    return { a, b, walk }
-  }
-
-  it('make one week with the check-ins of both', () => {
-    const { a, b, walk } = start()
-    a.check(walk, 3, 5, 7)
-    b.check(walk, 4, 6)
-    const both = merged(a, b)
-    expect(both.view().review!.items[0].weeks).toMatchObject([{ weekId: day(1), result: 'full', count: 7 }])
-    both.review()
-    expect(both.boons).toBe(2)
-  })
-
-  it('reward a week once if both answered its review', () => {
-    const { a, b, walk } = start()
-    for (const sim of [a, b]) {
-      sim.check(walk, 3, 4, 5, 6, 7)
-      sim.day(8).review()
-    }
-    const both = merged(a, b)
-    expect(both.boons).toBe(2)
-    expect(both.card(walk).goodWeeks).toBe(1)
-    expect(both.state.runWeeks).toHaveLength(1)
-  })
-
-  it('count the check-ins that arrive after the answer, but give no boon for them', () => {
-    const { a, b, walk } = start()
-    a.day(8).review()
-    b.check(walk, 3, 4, 5, 6, 7)
-    const both = merged(a, b)
-    both.day(8)
-    expect(both.result(walk, 1)).toBe('full')
-    expect(both.card(walk).goodWeeks).toBe(1)
-    expect(both.boons).toBe(1)
-  })
-
-  it('never lose a good week when the check-ins of the other phone are older', () => {
-    const { a, b, walk } = start()
-    a.check(walk, 3, 4, 5, 6, 7)
-    a.review()
-    a.state = { ...a.state, checkIns: a.state.checkIns.map((c) => (c.date === day(7) ? { ...c, deleted: true as const } : c)) }
-    expect(merged(a, b).card(walk).goodWeeks).toBe(1)
-  })
-
-  it('make one card if both took the same one', () => {
-    const [a, b] = twins(new Sim())
-    const walk = a.take('walk')
-    expect(b.take('walk')).toBe(walk)
-    a.check(walk, 1)
-    b.check(walk, 2)
-    expect(merged(a, b).view().cards).toMatchObject([{ runId: walk, count: 2 }])
-  })
-
-  it('keep a change made during a week when the other phone only filled in a missing record', () => {
-    const { a, b, walk } = start()
-    a.day(9).ok({ type: 'changeLevel', runId: walk, level: 'light' })
-    b.day(10).ok({ type: 'changeLevel', runId: walk, level: 'own', ownAmount: { text: 'a mile' } })
-    expect(merged(a, b).card(walk)).toMatchObject({ level: 'light', nextLevel: 'own' })
-  })
-})
 
 describe('more cards than the rules allow', () => {
   const crowded = (...challengeIds: string[]) => {
@@ -129,7 +55,7 @@ describe('more cards than the rules allow', () => {
   })
 })
 
-describe('other leftovers of a merge', () => {
+describe('other leftovers', () => {
   it('counts extra covers once each and allows no further one', () => {
     const sim = new Sim()
     const walk = sim.take('walk')

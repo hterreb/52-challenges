@@ -168,8 +168,6 @@ function summary(data: AppState) {
     count(data.runs.filter((r) => r.state !== 'finished'), '1 card on the go or kept', '{n} cards on the go or kept'),
     count(data.checkIns, '1 check-in', '{n} check-ins'),
     count(data.own, '1 card of your own', '{n} cards of your own'),
-    // Not everyone uses these, so they show only where the file holds some.
-    ...[count(data.people, '1 person', '{n} people'), count(data.outings, '1 outing', '{n} outings')].filter((line) => !line.startsWith('0 ')),
   ]
 }
 

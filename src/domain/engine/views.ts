@@ -8,6 +8,7 @@ import {
   MAX_ACTIVE, MAX_BOONS, STEADY_WEEKS, WEEK_DAYS,
   corner, coverLimit, inStack, isGood, live, stage, type Model, type Progress,
 } from './model'
+import { OUTING, outingPlan } from './outing'
 import { openPlan, runIdOf } from './plan'
 import { t, tn, tr, type Text } from '../../i18n'
 
@@ -169,6 +170,7 @@ export function cardView(m: Model, run: Run, challenge: Challenge, weekId = m.th
       .filter((c) => c.runId === run.id && (c.text || c.person))
       .sort((a, b) => b.date.localeCompare(a.date))
       .map(({ date, text, person }) => ({ date, text, person })),
+    outing: challenge.id === OUTING ? outingPlan(m.checkIns.filter((c) => c.runId === run.id), needed, m.today) : undefined,
     opensAt,
     pastDays: pastDays(m, m.openRows(run.id)),
     // D19: the first three days of the week that are not paused, and the first three after a pause.

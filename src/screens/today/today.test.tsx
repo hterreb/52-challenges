@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../App'
 import { NavProvider } from '../../nav'
 import { KeptChecks } from '.'
+import { addToCalendar } from './calendar'
 import type { CardSetup, Command, TodayView } from '../../domain/types'
 import { engine } from '../../domain/engine'
 import { localDate } from '../../domain/engine/dates'
@@ -108,7 +109,7 @@ describe('Today', () => {
     render(<App />)
     await press('Not today')
     await press(/^Pause/)
-    expect(await screen.findByRole('dialog', { name: 'Your boons' })).toBeTruthy()
+    expect(await screen.findByRole('dialog', { name: 'Boons and badges' })).toBeTruthy()
     expect(screen.queryByRole('dialog', { name: 'Not today' })).toBeNull()
   })
 
@@ -136,7 +137,7 @@ describe('Today', () => {
   it('opens the boons', async () => {
     await take('lib:walk')
     render(<App />)
-    await press('1 boon. Open boons')
+    await press('1 boon. Open boons and badges')
     expect(await screen.findByRole('dialog')).toBeTruthy()
   })
 
@@ -252,23 +253,104 @@ describe('check-in types', () => {
     expect((await checkIns())[0]!.person).toBeUndefined()
   })
 
-  it('person: takes a name', async () => {
+  it('person: opens the phone and the messages, and asks for no name (D90)', async () => {
     await take('lib:friend')
     render(<App />)
-    fireEvent.change(await screen.findByLabelText(/Who was it/), { target: { value: ' Sam ' } })
+    const href = async (name: string) => (await screen.findByRole('link', { name })).getAttribute('href')
+    expect(await href('Call')).toBe('tel:')
+    expect(await href('Text')).toBe('sms:')
+    expect(screen.queryByRole('textbox')).toBeNull()
     await press('Done for today')
-    await says('With Sam')
+    await says('Done for today. See you tomorrow.')
   })
 })
 
-describe('people', () => {
-  it('offers the names from the people list', async () => {
-    await ok({ type: 'savePerson', person: { name: 'Sam', kind: 'friend' } })
-    await take('lib:friend')
+describe('“Plan an outing” (D90)', () => {
+  const type = async (label: string, value: string) => fireEvent.change(await screen.findByLabelText(label), { target: { value } })
+  const stepOn = async (day: number) => {
+    cleanup()
+    at(day)
     render(<App />)
-    fireEvent.click(await screen.findByRole('radio', { name: 'Sam' }))
+  }
+
+  it('fills in one part a day, and the last step hands the plan to the calendar', async () => {
+    let file: Blob | undefined
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => ((file = blob as Blob), 'blob:x'))
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await take('lib:book-outing')
+
+    await stepOn(1)
+    await says('Pick what you’d like to do.')
+    await type('What', ' Cinema ')
     await press('Done for today')
-    await says('With Sam')
+    await says('Cinema')
+
+    await stepOn(2)
+    await says('Pick a date.')
+    await type('Date', '2027-01-16')
+    await type('Time (optional)', '19:30')
+    await press('Done for today')
+    await says('Saturday 16 January at 19:30')
+
+    await stepOn(3)
+    await says('Choose who to ask.')
+    await press('Done for today')
+    await stepOn(4)
+    await says('Ask them.')
+    screen.getByRole('link', { name: 'Call' })
+    await press('Done for today')
+
+    await stepOn(7)
+    await says('Confirm the time and the place, and put it in your calendar.')
+    await press('Add to calendar')
+    const sheet = within(await screen.findByRole('dialog', { name: 'Add to calendar' }))
+    expect(sheet.getByLabelText<HTMLInputElement>('What').value).toBe('Cinema')
+    const before = await loadState()
+    fireEvent.change(sheet.getByLabelText('Time (optional)'), { target: { value: '20:00' } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Add to calendar' }))
+    await sheet.findByText(/Calendar file saved/)
+    expect(click).toHaveBeenCalledOnce()
+    const text = await file!.text()
+    expect(text).toContain('DTSTART:20270116T200000\r\n')
+    expect(text).toContain('SUMMARY:Cinema\r\n')
+    // What is changed there goes to the calendar only.
+    expect(await loadState()).toEqual(before)
+    vi.restoreAllMocks()
+  })
+
+  it('can be left empty, and the calendar then asks for what is missing', async () => {
+    await take('lib:book-outing')
+    await stepOn(1)
+    await press('Done for today')
+    await says('Done for today. See you tomorrow.')
+    expect((await checkIns())[0]).not.toHaveProperty('text', expect.anything())
+    await press('Card details')
+    await press('Add to calendar')
+    const sheet = within(await screen.findByRole('dialog', { name: 'Add to calendar' }))
+    const add = sheet.getByRole<HTMLButtonElement>('button', { name: 'Add to calendar' })
+    expect(add.disabled).toBe(true)
+    fireEvent.change(sheet.getByLabelText('What'), { target: { value: 'Zoo' } })
+    fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '2027-01-09' } })
+    expect(add.disabled).toBe(false)
+  })
+
+  it('goes through the share sheet where it takes files, and downloads if sharing fails', async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { share, canShare: () => true })
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x')
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const outing = { id: 'x', what: 'Cinema', date: '2027-01-16' }
+    await addToCalendar(outing, now())
+    expect(share.mock.calls[0]![0].files[0].name).toBe('outing-2027-01-16.ics')
+    share.mockRejectedValueOnce(new DOMException('', 'AbortError'))
+    await addToCalendar(outing, now())
+    expect(click).not.toHaveBeenCalled()
+    share.mockRejectedValueOnce(new DOMException('', 'NotAllowedError'))
+    await addToCalendar(outing, now())
+    expect(click).toHaveBeenCalledOnce()
+    delete (navigator as { share?: unknown }).share
+    delete (navigator as { canShare?: unknown }).canShare
+    vi.restoreAllMocks()
   })
 })
 
@@ -346,7 +428,7 @@ describe('past days that are still open (D47)', () => {
     render(<App />)
     await press('Use a boon')
     await says('Covered. The day counts.')
-    await button('0 boons. Open boons')
+    await button('0 boons. Open boons and badges')
     expect(screen.queryByText('Yesterday is open')).toBeNull()
   })
 

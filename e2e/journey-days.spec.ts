@@ -45,7 +45,13 @@ async function closeWeek(page: Page) {
   return (await answerReview(page)).join('\n')
 }
 
-const badgeHeading = (page: Page) => page.getByRole('region', { name: /badges?$/ }).getByRole('heading', { level: 2 })
+/** In the boons window since D90. */
+async function badges(page: Page) {
+  await page.getByRole('button', { name: /Open boons and badges$/ }).click()
+  const said = await page.getByRole('dialog', { name: 'Boons and badges' }).getByRole('heading', { name: /^\d+ badges?$/ }).innerText()
+  await tap(page, 'Close')
+  return said
+}
 
 test('no boon and no badge before the review, and never more than four boons (D48)', async ({ page }) => {
   test.slow()
@@ -59,22 +65,19 @@ test('no boon and no badge before the review, and never more than four boons (D4
     await expect(page.getByText('Your week is ready')).toBeVisible()
     await boons(page, before)
     if (week === 1) {
-      await tab(page, 'Year')
-      await expect(badgeHeading(page)).toHaveText('0 badges')
-      await tab(page, 'Today')
+      expect(await badges(page)).toBe('0 badges')
     }
     const said = await closeWeek(page)
     if (week === 5) expect(said).toContain('You’re holding four, the most you can.')
     await boons(page, Math.min(4, before + 1))
   }
-  await tab(page, 'Year')
-  await expect(badgeHeading(page)).not.toHaveText('0 badges')
+  expect(await badges(page)).not.toBe('0 badges')
 
   await test.step('boons cover two days of a week, and no third', async () => {
     await visit(page, at(6, 4))
     await checkInAll(page)
-    await page.getByRole('button', { name: /Open boons$/ }).click()
-    const sheet = page.getByRole('dialog', { name: 'Your boons' })
+    await page.getByRole('button', { name: /Open boons and badges$/ }).click()
+    const sheet = page.getByRole('dialog', { name: 'Boons and badges' })
     const covers = sheet.getByRole('radio', { name: /^Cover / })
     await expect(covers).toHaveCount(3)
     for (const left of [3, 2]) {
@@ -118,7 +121,7 @@ test('past days stay open until the review, and a boon waits for the rest days (
     // None left: the last open day can be checked in, not covered.
     await expect(page.getByText('Wednesday is open')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Use a boon' })).toHaveCount(0)
-    await page.getByRole('button', { name: /Open boons$/ }).click()
+    await page.getByRole('button', { name: /Open boons and badges$/ }).click()
     await expect(page.getByRole('dialog').getByRole('radio', { name: /^Cover / })).toHaveCount(0)
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   })

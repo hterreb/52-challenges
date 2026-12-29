@@ -39,12 +39,11 @@ it('gives every week a text, and shows the one you tap', async () => {
   screen.getByRole('region', { name: 'Week 1: This week' })
 })
 
-it('lists the challenges and the badges still to come, with how to earn them', async () => {
+it('lists the challenges, and leaves the badges to the boons (D90)', async () => {
   render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Year' }))
   await screen.findByText('0 good weeks')
-  screen.getByRole('heading', { name: '0 badges' })
-  screen.getByText('Four good weeks with one card.')
+  expect(screen.queryByRole('heading', { name: /badge/ })).toBeNull()
 })
 
 it('says what is open, empty and waiting for its review', async () => {

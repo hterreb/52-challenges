@@ -43,7 +43,7 @@ describe('weekly review', () => {
     await sees('First full week')
     expect(solid()).toEqual(['Keep going'])
     expect(document.querySelector('.rv-turn')).toBeTruthy()
-    expect(inside().getByRole('button', { name: /boons\. Open boons/ }).textContent).toBe('2')
+    expect(inside().getByRole('button', { name: /boons\. Open boons and badges/ }).textContent).toBe('2')
     await press('Keep going')
     await waitFor(async () => expect(await reviewed()).toBe(1))
     expect(await balance()).toBe(2)

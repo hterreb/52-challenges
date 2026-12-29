@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
@@ -7,7 +7,7 @@ import { db } from '../../store/db'
 import { createBackup, dispatch, eraseEverything, loadDevice, loadState, newLock, now, saveDevice } from '../../store'
 import { StorageProblemScreen, SupportSheet } from '.'
 import { NavProvider } from '../../nav'
-import { newCode } from '../../net/crypto'
+import { writeCard } from '../../test/plan'
 
 const user = userEvent.setup()
 const click = async (name: string | RegExp) => user.click(await screen.findByRole('button', { name }))
@@ -71,25 +71,7 @@ it('offers the backup to Google Drive, off, only in a build that has a Google cl
   vi.unstubAllEnvs()
 })
 
-it('offers private sync, off, and describes it in the privacy text (D80)', async () => {
-  await openSettings()
-  expect(screen.getByRole('button', { name: /Private sync/ }).textContent).toBe('Private syncOff')
-  await click('Privacy')
-  await screen.findByRole('heading', { name: 'Private sync, only if you agree' })
-  screen.getByText(/no phone has used for 12 months/)
-})
-
-it('opens the people list and the outings from Settings (D80)', async () => {
-  await openSettings()
-  await click('Outings')
-  const outings = await screen.findByRole('dialog', { name: 'Outings' })
-  fireEvent.click(within(outings).getByRole('button', { name: 'Close' }))
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Outings' })).toBeNull())
-  await click('People')
-  await screen.findByRole('dialog', { name: 'People' })
-})
-
-it('shows the Impressum from the build in Settings only, and nothing without one (D66, D89)', async () => {
+it('shows the Impressum from the build in Settings, not beside the menu, and nothing without one (D66, D90)', async () => {
   vi.stubEnv('VITE_IMPRINT', '')
   const { unmount } = render(<App />)
   await click('Settings')
@@ -121,18 +103,6 @@ it('erases only after asking twice', async () => {
   expect((await loadState()).settings.adult).toBe(true)
   await click('Erase for good')
   await waitFor(async () => expect((await loadState()).settings.adult).toBe(false))
-})
-
-it('with sync on, says that the copy on the server goes too, and keeps everything if it cannot be deleted (D78)', async () => {
-  vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('offline')))
-  await saveDevice({ sync: { consentAt: 1, code: newCode(), version: 1 } })
-  await openSettings()
-  await click('Erase everything')
-  await screen.findByText(/The locked copy on the server goes too/)
-  await click('Continue')
-  await click('Erase for good')
-  await screen.findByText(/nothing was erased.*turn off private sync first/)
-  expect((await loadState()).settings.adult).toBe(true)
 })
 
 it('erases without a connection, and says that the server entry disappears by itself', async () => {
@@ -281,9 +251,9 @@ it('keeps the data when the person changes their mind', async () => {
 })
 
 it('shows what a file holds before anything is replaced', async () => {
-  await dispatch({ type: 'savePerson', person: { name: 'Sam', kind: 'friend' } })
+  await writeCard('Guitar')
   const text = await (await createBackup(await newLock(PASSWORD))).blob.text()
-  await dispatch({ type: 'savePerson', person: { name: 'Alex', kind: 'friend' } })
+  await writeCard('Piano')
   await openSettings()
 
   await load(text)
@@ -295,13 +265,11 @@ it('shows what a file holds before anything is replaced', async () => {
   await user.type(screen.getByLabelText('Its password'), PASSWORD)
   await click('Open the file')
   const notice = await screen.findByRole('region', { name: 'Replace what’s on this phone?' })
-  expect(notice.textContent).toContain('1 person')
-  // What the file holds none of is not named.
-  expect(notice.textContent).not.toContain('outing')
-  expect((await loadState()).people).toHaveLength(2)
+  expect(notice.textContent).toContain('1 card of your own')
+  expect((await loadState()).own).toHaveLength(2)
 
   await click('Replace with this backup')
-  await waitFor(async () => expect((await loadState()).people.map((p) => p.name)).toEqual(['Sam']))
+  await waitFor(async () => expect((await loadState()).own.map((c) => c.name)).toEqual(['Guitar']))
 })
 
 it.each([
@@ -417,7 +385,11 @@ it('has a clear screen for full and for blocked storage', () => {
   screen.getByRole('button', { name: 'Try again' })
 })
 
-it('offers reminders, usage counts, people, outings and private sync', async () => {
+it('keeps no people, no outings and no copy on a server: Settings offers none, and the privacy text says why (D90)', async () => {
   await openSettings()
-  for (const name of [/^Reminders/, /^Usage counts/, /^People/, /^Outings/, /^Private sync/]) screen.getByRole('button', { name })
+  for (const name of [/^Reminders/, /^Usage counts/, /^Support/]) screen.getByRole('button', { name })
+  for (const name of [/^People/, /^Outings/, /sync/i]) expect(screen.queryByRole('button', { name })).toBeNull()
+  await click('Privacy')
+  await screen.findByText(/This app never sees your contacts/)
+  expect(screen.queryByText(/sync/i)).toBeNull()
 })

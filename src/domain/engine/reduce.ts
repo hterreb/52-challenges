@@ -366,7 +366,7 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
     case 'checkIn': {
       setUp()
       const { run, challenge } = findRun(command.runId, 'active', 'finished', 'kept')
-      const { date, rest, value, text, person } = command
+      const { date, rest, value, text } = command
       const { row, progress, filled: before } = openRow(run, date)
       need(!before, 'alreadyDone')
       const id = `${run.id}:${date}`
@@ -381,8 +381,8 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
       need(value === undefined || (Number.isFinite(value) && value >= 0))
       need(value === undefined || target === undefined || challenge.checkType !== 'atLeast' || value >= target)
       need(value === undefined || target === undefined || challenge.checkType !== 'atMost' || value <= target)
-      need((text === undefined || typeof text === 'string') && (person === undefined || typeof person === 'string'))
-      put('checkIns', { id, runId: run.id, date, value, text, person })
+      need(text === undefined || typeof text === 'string')
+      put('checkIns', { id, runId: run.id, date, value, text })
       break
     }
 
@@ -609,36 +609,6 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
       if (refund > 0) {
         put('boons', { id: `refund:${pause.id}`, kind: 'pause', amount: refund, date: today, pauseId: pause.id })
       }
-      break
-    }
-
-    case 'savePerson': {
-      const old = m.state.people.find((p) => p.id === command.id && !p.deleted)
-      need(command.id === undefined || old)
-      const { name, kind, phone } = command.person ?? {}
-      need(filled(name) && (kind === 'friend' || kind === 'relative' || kind === 'other'))
-      need(phone === undefined || typeof phone === 'string')
-      put('people', { id: old?.id ?? newId('person', now, m.state.people), name: name.trim(), kind, phone })
-      break
-    }
-
-    case 'saveOuting': {
-      const old = m.state.outings.find((o) => o.id === command.id && !o.deleted)
-      need(command.id === undefined || old)
-      const { what, date, time, withWhom } = command.outing ?? {}
-      need(filled(what) && (time === undefined || isTime(time)))
-      need(withWhom === undefined || typeof withWhom === 'string')
-      need(isDate(date), 'invalidDates')
-      put('outings', { id: old?.id ?? newId('outing', now, m.state.outings), what: what.trim(), date, time, withWhom })
-      break
-    }
-
-    case 'deletePerson':
-    case 'deleteOuting': {
-      const table = command.type === 'deletePerson' ? 'people' : 'outings'
-      const old = m.state[table].find((r) => r.id === command.id && !r.deleted)
-      need(old)
-      put(table, { ...old, deleted: true })
       break
     }
 

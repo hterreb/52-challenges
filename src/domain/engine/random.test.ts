@@ -1,9 +1,8 @@
 /**
- * Fourteen simulated months of random commands, with gaps of days and weeks and with two phones that work alone for a while.
+ * Fourteen simulated months of random commands, with gaps of days and weeks.
  * The rules that must always hold are checked after each step.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mergeStates } from '../../store/merge'
 import type { AppState, Command, ReviewDecision } from '../types'
 import { addDays, daysBetween, firstMonday, localDate, mondayOf, yearOf } from './dates'
 import { at, engine, fixtureLibrary, fixtureScreen, START } from './fixtures'
@@ -254,9 +253,10 @@ function simulate(seed: number) {
       if (w.chosen) continue
       expect(c.topics.some((t) => hiddenTopics.includes(t)), w.id).toBe(false)
     }
-    // Chance starts no card with a safety check that had no answer (D73).
+    // Chance starts no card with a safety check that had no answer (D73). An own card that is over can be made into another one.
+    const runs = new Set(m.runs.filter((r) => m.stateOf(r) !== 'finished').map((r) => r.id))
     for (const w of live(s.plan)) {
-      if (w.outcome === 'started' && !w.chosen && !w.cleared) expect(m.safetyKinds(w), w.id).toEqual([])
+      if (runs.has(`run:${w.id}:${w.challengeId}`) && w.outcome === 'started' && !w.chosen && !w.cleared) expect(m.safetyKinds(w), w.id).toEqual([])
     }
     for (const { id } of live(s.saved)) expect(open.map((w) => w.challengeId), 'saved and planned').not.toContain(id)
   }
@@ -326,24 +326,7 @@ function simulate(seed: number) {
     } else expect(rewards, next.type).toEqual(before.rewards) // Neither time nor any other command gives one.
   }
 
-  while (daysBetween(START, date) < 420) {
-    if (chance(0.02) && state.settings.startOn) {
-      // Two phones work alone from here, and then their records are merged.
-      const start = { state, date, hour, rewards }
-      const phones = [0, 1].map(() => {
-        ;({ state, date, hour, rewards } = start)
-        const count = pick([3, 10, 30])
-        for (let i = 0; i < count; i++) step()
-        return { state, date, hour }
-      })
-      const last = phones[0].date > phones[1].date ? phones[0] : phones[1]
-      ;({ date, hour } = last)
-      const now = at(date, `${hour}:59`)
-      state = freeze(mergeStates(phones[0].state, phones[1].state))
-      rewards = invariants(now)
-      done.merge = (done.merge ?? 0) + 1
-    } else step()
-  }
+  while (daysBetween(START, date) < 420) step()
   return { steps, done }
 }
 
@@ -359,7 +342,7 @@ describe('random use over fourteen months', () => {
   })
 
   const total: Record<string, number> = {}
-  it.each([1, 2])('keeps every rule true, seed %i', (seed) => {
+  it.each([1, 2, 3])('keeps every rule true, seed %i', (seed) => {
     const { steps, done } = simulate(seed)
     expect(steps).toBeGreaterThan(400)
     for (const [type, count] of Object.entries(done)) total[type] = (total[type] ?? 0) + count
@@ -368,7 +351,7 @@ describe('random use over fourteen months', () => {
   // Needs the runs above. They are only worth something if the commands really happen.
   it('used every command often enough', () => {
     for (const type of [
-      'checkIn', 'undoCheckIn', 'reviewWeek', 'coverDay', 'startPause', 'endPause', 'changeLevel', 'changeDetail', 'stopRun', 'answerSafety', 'merge',
+      'checkIn', 'undoCheckIn', 'reviewWeek', 'coverDay', 'startPause', 'endPause', 'changeLevel', 'changeDetail', 'stopRun', 'answerSafety',
       'planCard', 'swapWeek', 'swapCard', 'exchangeWeeks',
     ]) {
       expect(total[type] ?? 0, type).toBeGreaterThan(3)

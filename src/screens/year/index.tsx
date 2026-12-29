@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { addDays } from '../../domain/engine/dates'
-import type { BadgeKind, Challenge, LocalDate, PlannedCard, WeekResult, YearCell, YearDetail, YearView } from '../../domain/types'
+import type { Challenge, LocalDate, PlannedCard, WeekResult, YearCell, YearDetail, YearView } from '../../domain/types'
 import { useNav } from '../../nav'
 import { useYear } from '../../store'
 import { Button, CardIcon, ChipGroup, Notice, Screen, SUIT_NAMES, useHold, WeekChip, WeekPips, weekWords, YearGrid } from '../../ui'
@@ -9,7 +9,6 @@ import { Rows } from '../choose/rows'
 import { longDate as weekDate, shortDate, weekRange } from '../choose/text'
 import { usePlan, type Plan } from '../choose/usePlan'
 import { keptLine } from '../choose/Week'
-import { BADGES } from './badges'
 import { dateText, t, tn, tr, type Text } from '../../i18n'
 import './year.css'
 
@@ -123,10 +122,6 @@ export function YearScreen() {
   const planned = plan.coming.find((w) => w.week === monday)
   const coming = view.coming.filter((w) => w.week > plan.thisMonday)
 
-  const earned = new Map(view.badges.map((b) => [b.id, b.earnedOn]))
-  const kinds = Object.keys(BADGES) as BadgeKind[]
-  const toCome = kinds.filter((k) => !earned.has(k))
-
   /** One sentence for a cell of the grid. */
   const cellText = (i: number) => {
     const cell = view.cells[i]!
@@ -220,34 +215,6 @@ export function YearScreen() {
             </li>
           ))}
         </ul>
-      </section>
-
-      <section className="ui-stackv" aria-labelledby="yr-badges">
-        <h2 id="yr-badges">
-          {tn(earned.size, '{n} badge', '{n} badges')}
-        </h2>
-        <ul className="yr-list">
-          {view.badges.map((b) => (
-            <li key={b.id} className="yr-badge">
-              <b>{t(BADGES[b.id].name)}</b>
-              <span>{t(BADGES[b.id].how)}</span>
-              <small className="ui-quiet">{longDate(b.earnedOn)}</small>
-            </li>
-          ))}
-        </ul>
-        {toCome.length > 0 && (
-          <>
-            <h3>{t('Still to come')}</h3>
-            <ul className="yr-list">
-              {toCome.map((k) => (
-                <li key={k} className="yr-badge yr-badge--open">
-                  <b>{t(BADGES[k].name)}</b>
-                  <span>{t(BADGES[k].how)}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
       </section>
     </Screen>
   )

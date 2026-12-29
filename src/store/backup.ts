@@ -9,11 +9,13 @@ import { parseState } from './validate'
 /** Written into the file. It stays when the name changes. */
 const APP_ID = 'fifty-two'
 /** Raise it when the data changes in a way that an older app cannot read. */
-const FORMAT = 3
-/** A locked file (D84). A file of format 3 is inside. An older app says that the file comes from a newer version. */
+const FORMAT = 5
+/** A locked file (D84). Another file is inside. An older app says that the file comes from a newer version. */
 const LOCKED_FORMAT = 4
 /** PBKDF2 rounds, as OWASP advises for SHA-256. Another number needs another format. */
 const ROUNDS = 600_000
+/** From before D90, with people and outings. They are left out. */
+const LISTS_FORMAT = 3
 /** From before D58: the evening started at 18:00. */
 const EARLY_EVENING_FORMAT = 2
 /** The preview from before the Monday weeks (D53). */
@@ -86,7 +88,7 @@ export async function readBackup(file: Blob, opener?: string | BackupLock): Prom
   }
   if (format === PREVIEW_FORMAT) return refuse('preview')
   if (format > FORMAT) return refuse('newerFormat')
-  const state = format === FORMAT || format === EARLY_EVENING_FORMAT ? parseState(data) : undefined
+  const state = [FORMAT, LISTS_FORMAT, EARLY_EVENING_FORMAT].includes(format) ? parseState(data) : undefined
   if (!state) return refuse('damaged')
   if (format === EARLY_EVENING_FORMAT) state.settings = renewEvening(state.settings)
   return { ok: true, data: state, createdAt: typeof createdAt === 'string' ? createdAt : undefined }

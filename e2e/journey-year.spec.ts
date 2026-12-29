@@ -87,8 +87,8 @@ test('a year: four good weeks, a second and a third card, a kept habit, and on i
 
   await test.step('week 5 is a holiday: one boon, and the week is neither good nor short (D28)', async () => {
     await visit(page, at(5, 1, '08:00'))
-    await page.getByRole('button', { name: /Open boons$/ }).click()
-    const sheet = page.getByRole('dialog', { name: 'Your boons' })
+    await page.getByRole('button', { name: /Open boons and badges$/ }).click()
+    const sheet = page.getByRole('dialog', { name: 'Boons and badges' })
     await sheet.getByRole('radio', { name: 'Holiday pause' }).check()
     await sheet.getByRole('button', { name: 'Pause for 1 boon' }).click()
     await expect(h1(page)).toHaveText('Paused')
@@ -138,11 +138,16 @@ test('a year: four good weeks, a second and a third card, a kept habit, and on i
     await tap(page, 'Close')
   })
 
-  await test.step('the badges, on the year view', async () => {
-    const badges = page.getByRole('region', { name: /badges?$/ })
+  await test.step('the badges, in the boons window', async () => {
+    await tab(page, 'Today')
+    await page.getByRole('button', { name: /Open boons and badges$/ }).click()
+    const badges = page.getByRole('dialog', { name: 'Boons and badges' })
     for (const name of ['First full week', 'Steady', 'Kept', '13 weeks']) {
-      await expect(badges.locator('.yr-badge:not(.yr-badge--open)').filter({ hasText: name }).first()).toBeVisible()
+      await expect(badges.locator('.bn-badges:not(.bn-badges--open) li').filter({ hasText: name }).first()).toBeVisible()
     }
+    await axe(page, 'boons and badges')
+    await tap(page, 'Close')
+    await tab(page, 'Year')
     await expect(page.getByRole('button', { name: /^Week \d+:/ })).toHaveCount(52)
     await axe(page, 'year with history')
   })

@@ -6,14 +6,11 @@ import type { AppState, BackupLock, BoonsView, Command, DeviceSettings, ReduceRe
 import * as backup from './backup'
 import { now } from './clock'
 import * as store from './db'
-import { mergeStates } from './merge'
-import { parseState } from './validate'
 import { currentLanguage } from '../i18n'
 
 export { now } from './clock'
-export { loadDevice, loadState } from './db'
+export { loadDevice, loadState, loadStored } from './db'
 export { MAX_BACKUP_BYTES, newLock, readBackup, type BackupContents, type BackupProblem, type RestoreResult } from './backup'
-export { mergeStates } from './merge'
 
 /* ---------- Storage problems ---------- */
 
@@ -69,7 +66,7 @@ function keepStorage() {
 type CommandObserver = (before: AppState, after: AppState) => void
 let observer: CommandObserver | undefined
 
-/** For the usage counts: called after each saved command. Changes from sync and restore are not reported. */
+/** For the usage counts: called after each saved command. A restore is not reported. */
 export function observeCommands(next: CommandObserver | undefined) {
   observer = next
 }
@@ -107,27 +104,6 @@ export async function restoreBackup(file: Blob, opener?: string | BackupLock): P
   return result
 }
 
-/** Everything, tombstones included. */
-export function exportForSync(): Promise<AppState> {
-  return store.loadStored()
-}
-
-/**
- * Merges the other device’s data into this one, if sync still runs with this code: everything may have been erased since
- * the request was sent (D78). 'invalid' and 'off' changed nothing.
- */
-export async function applySync(remote: unknown, code: string | undefined): Promise<'applied' | 'invalid' | 'off'> {
-  const clean = parseState(remote)
-  if (!clean) return 'invalid'
-  return save(() =>
-    store.db.transaction('rw', store.db.tables, async () => {
-      if ((await store.loadDevice()).sync?.code !== code) return 'off'
-      await store.replaceStored(mergeStates(await store.loadStored(), clean))
-      return 'applied'
-    }),
-  )
-}
-
 /** All tables, the settings of this device included, and what screens keep in localStorage. */
 export async function eraseEverything(): Promise<void> {
   await save(() =>
@@ -157,7 +133,7 @@ async function reading<T>(read: () => Promise<T>): Promise<T | undefined> {
 
 /**
  * The one live query over all tables. Every reader shares it, because after a full year each read takes a third of the
- * time a check-in may take. It follows writes from this tab, from another one and from sync.
+ * time a check-in may take. It follows writes from this tab and from another one.
  */
 let query: Subscription | undefined
 /** Everything that is stored, tombstones included, and the state that screens see. Missing until it is read. */

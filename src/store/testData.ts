@@ -5,7 +5,7 @@ export const emptyState = (): AppState => ({
   settings: {
     id: 'settings', updatedAt: 1, adult: false, country: 'other', hiddenTopics: [], hiddenChallenges: [], eveningTime: '18:00',
   },
-  own: [], plan: [], saved: [], runs: [], weeks: [], runWeeks: [], checkIns: [], boons: [], pauses: [], badges: [], keptChecks: [], clearances: [], people: [], outings: [],
+  own: [], plan: [], saved: [], runs: [], weeks: [], runWeeks: [], checkIns: [], boons: [], pauses: [], badges: [], keptChecks: [], clearances: [],
 })
 
 const amount = { text: '20 minutes', activeDays: 4 as const, target: 20, unit: 'minutes', asks: 'time' as const }
@@ -48,11 +48,6 @@ export const fullState = (): AppState => ({
   badges: [{ id: 'firstOwn', updatedAt: 5, earnedOn: '2027-01-04' }],
   keptChecks: [{ id: 'r1:2027-01-11', updatedAt: 5, runId: 'r1', date: '2027-01-11', stillDoing: true }],
   clearances: [{ id: 'r1:p1', updatedAt: 5, runId: 'r1', pauseId: 'p1' }],
-  people: [
-    { id: 'h1', updatedAt: 5, name: 'Sam', kind: 'friend', phone: '000' },
-    { id: 'h2', updatedAt: 8, deleted: true } as never,
-  ],
-  outings: [{ id: 'o1', updatedAt: 5, what: 'Walk', date: '2027-01-09', time: '10:00', withWhom: 'Sam' }],
 })
 
 /** Just enough rules to drive the store. The real engine has its own tests. */
@@ -73,11 +68,11 @@ export const fakeEngine: Engine = {
         const id = `cover:${command.runId}:${command.date}`
         return ok({ table: 'boons', record: { id, updatedAt, kind: 'cover', amount: -1, date: command.date } as never })
       }
-      case 'savePerson':
-        return ok({ table: 'people', record: { ...command.person, id: command.id ?? 'h1', updatedAt } as never })
-      case 'deletePerson': {
-        const person = state.people.find((p) => p.id === command.id)
-        return ok({ table: 'people', record: { ...person!, deleted: true, updatedAt } })
+      case 'saveOwn':
+        return ok({ table: 'own', record: { ...command.challenge, source: 'own', id: command.id ?? 'own:1', updatedAt } as never })
+      case 'deleteOwn': {
+        const card = state.own.find((c) => c.id === command.id)
+        return ok({ table: 'own', record: { ...card!, deleted: true, updatedAt } })
       }
       default:
         return { ok: false, reason: 'notAllowed' }

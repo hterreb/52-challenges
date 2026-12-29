@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { engine, holidayCost } from '../../domain/engine'
 import { addDays, isDate } from '../../domain/engine/dates'
-import type { AppState, BoonsView, Command, LocalDate, Pause, ReduceResult, Refusal } from '../../domain/types'
+import type { AppState, BadgeKind, BoonsView, Command, LocalDate, Pause, ReduceResult, Refusal, YearView } from '../../domain/types'
 import { useNav } from '../../nav'
 import { dispatch, useAppState, useNow } from '../../store'
 import { BoonRow, Button, ChoiceGroup, ChoiceRow, Field, Sheet } from '../../ui'
 import { COVERED } from '../today/OpenDays'
 import { dateText, t, tn, tr, type Text } from '../../i18n'
+import { BADGES } from './badges'
 import './boons.css'
 
 /** 'Saturday 9 January', from a local calendar day. */
@@ -218,6 +219,38 @@ function Spend({ view, state, at, today }: { view: BoonsView; state: AppState; a
   )
 }
 
+/** The badges earned, and how to earn the others. They live here since D90. */
+function Badges({ earned }: { earned: YearView['badges'] }) {
+  const toCome = (Object.keys(BADGES) as BadgeKind[]).filter((kind) => !earned.some((b) => b.id === kind))
+  return (
+    <section className="ui-stackv" aria-labelledby="bn-badges">
+      <h3 id="bn-badges">{tn(earned.length, '{n} badge', '{n} badges')}</h3>
+      <ul className="bn-badges">
+        {earned.map((b) => (
+          <li key={b.id}>
+            <b>{t(BADGES[b.id].name)}</b>
+            <span>{t(BADGES[b.id].how)}</span>
+            <small className="ui-quiet">{dateText(b.earnedOn, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</small>
+          </li>
+        ))}
+      </ul>
+      {toCome.length > 0 && (
+        <>
+          <h4>{t('Still to come')}</h4>
+          <ul className="bn-badges bn-badges--open">
+            {toCome.map((kind) => (
+              <li key={kind}>
+                <b>{t(BADGES[kind].name)}</b>
+                <span>{t(BADGES[kind].how)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  )
+}
+
 export function BoonsSheet() {
   const { close } = useNav()
   const state = useAppState()
@@ -225,7 +258,7 @@ export function BoonsSheet() {
   const view = state && engine.boonsView(state, at)
   const today = state && engine.todayView(state, at).date
   return (
-    <Sheet title={t('Your boons')} onClose={close}>
+    <Sheet title={t('Boons and badges')} onClose={close}>
       {state && view && today && (
         <>
           <BoonRow balance={view.balance} max={view.max} />
@@ -234,6 +267,7 @@ export function BoonsSheet() {
           {view.pause && <CurrentPause pause={view.pause} today={today} solid={!view.coverable.length} back={comesBack(state, at)} />}
           {!view.coverable.length && !view.restartable.length && <p className="ui-quiet">{t('No missed day needs covering right now.')}</p>}
           <Spend view={view} state={state} at={at} today={today} />
+          <Badges earned={engine.yearView(state, at).badges} />
         </>
       )}
     </Sheet>

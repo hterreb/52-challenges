@@ -74,7 +74,7 @@ export function BoonRow({ balance, max = 4 }: { balance: number; max?: number })
 
 export function BoonBalance({ balance, onClick }: { balance: number; onClick: () => void }) {
   return (
-    <button type="button" className="ui-balance" onClick={onClick} aria-label={tn(balance, '1 boon. Open boons', '{n} boons. Open boons')}>
+    <button type="button" className="ui-balance" onClick={onClick} aria-label={tn(balance, '1 boon. Open boons and badges', '{n} boons. Open boons and badges')}>
       <BoonSeal />
       {balance}
     </button>

@@ -18,7 +18,7 @@ it('stacks sheets, and back closes the front one', async () => {
 it('goTo closes everything and shows the tab', async () => {
   const { result } = renderHook(useNav, { wrapper: NavProvider })
   act(() => result.current.open('support'))
-  act(() => result.current.open('people'))
+  act(() => result.current.open('reminders'))
   act(() => result.current.goTo('cards'))
   await waitFor(() => expect(names(result.current)).toEqual([]))
   expect(result.current.tab).toBe('cards')

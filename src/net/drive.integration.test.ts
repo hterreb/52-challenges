@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dispatch, eraseEverything, loadDevice, loadState, newLock, readBackup, restoreBackup, saveDevice } from '../store'
 import { fakeGoogle } from '../test/google'
+import { writeCard } from '../test/plan'
 import { driveSignIn, fetchFromDrive, saveToDrive, signInResult, takeSignIn, turnOffDrive } from './drive'
 
 const PASSWORD = 'four small words'
@@ -19,7 +20,6 @@ afterEach(() => {
 })
 
 const setUp = () => dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
-const addPerson = (name: string) => dispatch({ type: 'savePerson', person: { name, kind: 'friend' } })
 const drive = async () => (await loadDevice()).drive
 const uploads = () => google.seen.filter((r) => r.url.includes('/upload/'))
 const inDrive = () => readBackup(new Blob([google.files[0]!.content]), PASSWORD)
@@ -110,12 +110,12 @@ describe('the backup in Google Drive', () => {
 
   it('writes one locked file, again only after a change, and notes the date', async () => {
     await connectedPhone()
-    await addPerson('Margaret Secretname')
+    await writeCard('Margaret Secretname')
     await saveToDrive()
     await saveToDrive()
     expect(uploads().map((r) => r.method)).toEqual(['POST', 'PATCH'])
     expect(google.files).toHaveLength(1)
-    expect(await inDrive()).toMatchObject({ ok: true, data: { people: [{ name: 'Margaret Secretname' }] } })
+    expect(await inDrive()).toMatchObject({ ok: true, data: { own: [{ name: 'Margaret Secretname' }] } })
     const traffic = JSON.stringify(google.seen)
     for (const secret of ['Secretname', PASSWORD, (await loadDevice()).backupLock!.key]) expect(traffic).not.toContain(secret)
     // Our own server gets the code and the permission, never the file.
@@ -132,7 +132,7 @@ describe('the backup in Google Drive', () => {
   it('never replaces a file from another phone without asking', async () => {
     await connectedPhone()
     google.writeElsewhere('{"from":"another phone"}')
-    await addPerson('Ada')
+    await writeCard('Ada')
     await saveToDrive()
     await saveToDrive('asked')
     expect(await drive()).toMatchObject({ problem: 'other', otherAt: Date.parse('2027-01-02T10:00:00Z') })
@@ -141,14 +141,14 @@ describe('the backup in Google Drive', () => {
     await saveToDrive('replace')
     expect(await inDrive()).toMatchObject({ ok: true })
     expect((await drive())!.problem).toBeUndefined()
-    await addPerson('Bo')
+    await writeCard('Bo')
     await saveToDrive()
     expect((await drive())!.problem).toBeUndefined()
   })
 
   it('brings everything to a new phone, which saves nothing before', async () => {
     await connectedPhone()
-    await addPerson('Ada')
+    await writeCard('Ada')
     await saveToDrive()
     const { content } = google.files[0]!
     await turnOffDrive()
@@ -161,33 +161,33 @@ describe('the backup in Google Drive', () => {
     if (typeof got !== 'object') throw new Error(got)
     expect(await restoreBackup(got.file, PASSWORD)).toEqual({ ok: true })
     await got.loaded()
-    expect((await loadState()).people.map((p) => p.name)).toEqual(['Ada'])
+    expect((await loadState()).own.map((p) => p.name)).toEqual(['Ada'])
     // From now on, this phone carries on with the same file.
-    await addPerson('Bo')
+    await writeCard('Bo')
     await saveToDrive()
-    expect(await inDrive()).toMatchObject({ ok: true, data: { people: [{}, {}] } })
+    expect(await inDrive()).toMatchObject({ ok: true, data: { own: [{}, {}] } })
     expect(google.files).toHaveLength(1)
   })
 
   it('makes a new file if the person deleted the old one', async () => {
     await connectedPhone()
     google.files[0]!.trashed = true
-    await addPerson('Ada')
+    await writeCard('Ada')
     await saveToDrive()
     google.files = google.files.slice(1)
-    await addPerson('Bo')
+    await writeCard('Bo')
     await saveToDrive()
     google.files = []
-    await addPerson('Cy')
+    await writeCard('Cy')
     await saveToDrive()
-    expect(await inDrive()).toMatchObject({ ok: true, data: { people: [{}, {}, {}] } })
+    expect(await inDrive()).toMatchObject({ ok: true, data: { own: [{}, {}, {}] } })
     expect((await drive())!.problem).toBeUndefined()
   })
 
   it('says what is wrong, and carries on by itself afterwards', async () => {
     await connectedPhone()
     const { lastBackupAt } = await loadDevice()
-    await addPerson('Ada')
+    await writeCard('Ada')
     google.online = false
     await saveToDrive()
     expect((await drive())!.problem).toBe('unreachable')
@@ -200,14 +200,14 @@ describe('the backup in Google Drive', () => {
     google.full = false
     await saveToDrive()
     expect((await drive())!.problem).toBeUndefined()
-    expect(await inDrive()).toMatchObject({ ok: true, data: { people: [{}] } })
+    expect(await inDrive()).toMatchObject({ ok: true, data: { own: [{}] } })
   })
 
   it('notices that the person took the permission back', async () => {
     await connectedPhone()
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 3_600_000 })
     google.accepts = false
-    await addPerson('Ada')
+    await writeCard('Ada')
     await saveToDrive()
     expect((await drive())!.problem).toBe('ended')
     vi.useRealTimers()
@@ -217,7 +217,7 @@ describe('the backup in Google Drive', () => {
     for (const stop of [turnOffDriveNow, eraseEverything]) {
       google.files = []
       await connectedPhone()
-      await addPerson('Ada')
+      await writeCard('Ada')
       google.beforeUpload = stop
       await saveToDrive()
       expect(await drive()).toBeUndefined()

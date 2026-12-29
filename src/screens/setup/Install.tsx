@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react'
 import { APP_NAME } from '../../config'
 import { Button, Screen } from '../../ui'
+import { Imprint } from '../settings/Imprint'
 import { t } from '../../i18n'
 
 const picture = (children: ReactNode) => (
@@ -67,6 +68,7 @@ export function InstallScreen({ safari, onSkip }: { safari: boolean; onSkip: () 
       </ol>
       <div className="ui-grow" />
       <Button variant="outline" onClick={onSkip}>{safari ? t('Carry on in Safari') : t('Carry on here')}</Button>
+      <Imprint />
     </Screen>
   )
 }

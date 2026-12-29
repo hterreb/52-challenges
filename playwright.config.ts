@@ -24,7 +24,7 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
   ],
   webServer: {
-    // The local database needs its tables for private sync.
+    // The local database needs its tables for reminders and usage counts.
     command: `npx wrangler d1 migrations apply 52-challenges --local && npm run build && npm run preview -- --port ${PORT} --strictPort --bypass-lock`,
     env: { VITE_E2E: '1', VITE_GOOGLE_CLIENT_ID: 'e2e.apps.example', VITE_IMPRINT: 'Anna Example\nExample Street 1\n12345 Example Town\nhello@example.com' },
     url: `http://localhost:${PORT}`,

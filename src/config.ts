@@ -3,8 +3,6 @@
 /** Name and tagline (D16). This is the only place they are written. */
 export const APP_NAME = '52 Chaser'
 export const APP_DESCRIPTION = 'Start one small challenge a week. Keep the ones that suit you.'
-/** Private sync (D14, D78, D80). Turn it on or off together with SYNC_ENABLED in wrangler.jsonc. */
-export const PRIVATE_SYNC: boolean = true
 /** Ink (D51): the ground of the icon and the splash screen. */
 export const BRAND_COLOR = '#1D2147'
 /** App background of the light theme (D46), `--table` in the styles. */

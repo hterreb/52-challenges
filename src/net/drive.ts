@@ -3,11 +3,10 @@
  * file there, the same locked file as “Save a backup” (D84), and overwrites it while the app is open.
  */
 import type { DeviceSettings, DriveProblem } from '../domain/types'
-import { createBackup, exportForSync, loadDevice, now, saveDevice } from '../store'
+import { createBackup, loadDevice, loadStored, now, saveDevice } from '../store'
 import { api, queue, type Answer } from './api'
 import { DRIVE_SCOPE, type DriveAccess, type DriveRefreshRequest, type DriveSignInRequest } from './contract'
-import { base64url, utf8 } from './crypto'
-import { hashOf } from './sync'
+import { base64url, toBase64, utf8 } from './crypto'
 
 type Drive = NonNullable<DeviceSettings['drive']>
 interface DriveFile {
@@ -91,13 +90,16 @@ async function upload(token: string, id: string | undefined, blob: Blob): Promis
   return read(await api<DriveFile>(id ? 'PATCH' : 'POST', path, { token, body, type: `multipart/related; boundary="${BOUNDARY}"` }))
 }
 
+/** Tells whether anything has changed. The database always gives the records in the same order. */
+const hashOf = async (data: unknown) => toBase64(new Uint8Array(await crypto.subtle.digest('SHA-256', utf8(JSON.stringify(data)))))
+
 /** `asked`: the person waits for it, after “Save now” or the sign-in. `replace`: they also said that the other file may go. */
 async function run(how?: 'asked' | 'replace'): Promise<void> {
   const { drive, backupLock } = await loadDevice()
   if (!drive?.permission) return
   const { permission } = drive
   try {
-    const state = await exportForSync()
+    const state = await loadStored()
     const canSave = !!backupLock && !!state.settings.startOn
     // A new phone has nothing to save yet, so by itself the app does not ask Google.
     if (!how && !canSave) return

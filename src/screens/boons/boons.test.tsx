@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../App'
 import { NavProvider } from '../../nav'
@@ -20,11 +20,27 @@ const set = (label: string, value: string) => fireEvent.change(screen.getByLabel
 const balance = async () => (await loadState()).boons.reduce((sum, b) => sum + b.amount, 0)
 const pauses = async () => (await loadState()).pauses.filter((p) => !p.deleted)
 
+it('shows the badges, and how to earn the others (D90)', async () => {
+  const walk = await begin()
+  render(<App />)
+  await press(/boons?\. Open boons and badges/)
+  const badges = await screen.findByRole('region', { name: '0 badges' })
+  expect(within(badges).getAllByRole('listitem')).toHaveLength(9)
+  within(badges).getByText('Four good weeks with one card.')
+  cleanup()
+
+  await goodWeeks([walk], 1, 1)
+  show()
+  const earned = within(await screen.findByRole('region', { name: '1 badge' })).getAllByRole('listitem')
+  expect(earned[0]!.textContent).toMatch(/^First full week.*January 2027$/)
+  expect(earned).toHaveLength(9)
+})
+
 describe('swapping a card for a boon (D62)', () => {
   const sees = (text: string | RegExp) => screen.findByText(text)
   const open = async () => {
     render(<App />)
-    await press(/boons?\. Open boons/)
+    await press(/boons?\. Open boons and badges/)
     await pick(/^Swap “Go for a walk”/)
     await press('Choose the new card')
     await sees(/The week still counts, but it earns no boon/)

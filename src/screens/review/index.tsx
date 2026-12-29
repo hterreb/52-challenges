@@ -13,7 +13,7 @@ import { amountText } from '../cards/text'
 import { OpenDays, openDays } from '../today'
 import { inWords, weekday, whereTo } from '../today/format'
 import { weekRange } from '../choose/text'
-import { BADGES } from '../year/badges'
+import { BADGES } from '../boons/badges'
 import { t, tn, tr, type Text } from '../../i18n'
 import './review.css'
 

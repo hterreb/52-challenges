@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { APP_DESCRIPTION, APP_NAME, PRIVATE_SYNC } from '../../config'
+import { APP_DESCRIPTION, APP_NAME } from '../../config'
 import { countries } from '../../domain/safety'
 import type { AppState, DeviceSettings, Topic } from '../../domain/types'
 import { canReportErrors, setErrorReports } from '../../monitoring'
@@ -83,9 +83,7 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
   return (
     <>
       {problem && <p role="alert">{problem}</p>}
-      <section className="ui-stackv" aria-label={t('People and support')}>
-        <Row name="people" label={t('People')} />
-        <Row name="outings" label={t('Outings')} />
+      <section className="ui-stackv" aria-label={t('Support')}>
         <Row name="support" label={t('Support')} state={countryName(country)} />
       </section>
 
@@ -148,7 +146,6 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
 
       <section className="ui-stackv" aria-label={t('Reminders and sharing')}>
         <Row name="reminders" label={t('Reminders')} state={device.reminders.on ? t('On') : t('Off')} />
-        {PRIVATE_SYNC && <Row name="sync" label={t('Private sync')} state={device.sync ? t('On') : t('Off')} />}
         <Row name="usage" label={t('Usage counts')} state={device.usageConsent ? t('On') : t('Off')} />
         <ErrorReports on={device.errorReports} onProblem={setProblem} />
       </section>
@@ -167,7 +164,6 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
         }
       >
         <Erase
-          synced={!!device.sync}
           inDrive={!!device.drive?.permission}
           onErased={(removed) => {
             goTo('today')

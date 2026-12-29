@@ -17,11 +17,13 @@
 .td-row {
   display: flex;
   flex-wrap: wrap;
+  gap: var(--space-2);
   justify-content: center;
 }
 .td-row .ui-button {
   flex: 1 1 8rem;
   width: auto;
+  text-decoration: none;
 }
 .td-written {
   white-space: pre-wrap;
@@ -112,18 +114,16 @@
 .ui-body:has(.td-dense) > .ui-notice {
   padding-block: var(--space-2);
 }
-/* However many people there are, their names take one row, and the good weeks make room for it (D59). */
-.td-names .ui-chips {
-  flex-wrap: nowrap;
-  overflow-x: auto;
+/* Side by side, one above the other with large text. */
+.td-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.td-dates > * {
+  flex: 1 1 7.5rem;
   min-width: 0;
-  /* Room for the focus ring, which the scrolling would cut off. */
-  margin: calc(-1 * var(--space-2));
-  padding: var(--space-2);
 }
-.td-names .ui-chip {
-  flex: none;
-}
-.ui-body:has(.td-names) > .ui-track {
-  display: none;
+.td-dates > :first-child {
+  flex-basis: 9rem;
 }

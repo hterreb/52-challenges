@@ -8,17 +8,18 @@ import { renewCards, renewEvening } from './renew'
 
 const tableNames: Record<TableName, true> = {
   settings: true, own: true, plan: true, saved: true, runs: true, weeks: true, runWeeks: true, checkIns: true,
-  boons: true, pauses: true, badges: true, keptChecks: true, clearances: true, people: true, outings: true,
+  boons: true, pauses: true, badges: true, keptChecks: true, clearances: true,
 }
 
-/** The synced tables. `device` is not one of them. */
+/** The tables of a backup. `device` is not one of them. */
 export const TABLES = Object.keys(tableNames) as TableName[]
 
 export const db = new Dexie('fifty-two')
+const FIRST = [...TABLES, 'people', 'outings', 'device']
 // Data from before the year plan does not fit the new rules: version 1 is the preview (D53), version 2 was never released.
 db.version(3)
-  .stores(Object.fromEntries([...TABLES, 'device'].map((name) => [name, 'id'])))
-  .upgrade((tx) => Promise.all([...TABLES, 'device'].map((name) => tx.table(name).clear())))
+  .stores(Object.fromEntries(FIRST.map((name) => [name, 'id'])))
+  .upgrade((tx) => Promise.all(FIRST.map((name) => tx.table(name).clear())))
 // People have used version 3, so nothing is cleared any more.
 db.version(4).upgrade(async (tx) => {
   const rows = await Promise.all(TABLES.map((name) => tx.table(name).toArray()))
@@ -29,8 +30,12 @@ db.version(4).upgrade(async (tx) => {
   // The only table where the card is the ID.
   await tx.table('saved').delete('lib:go-on-outing')
 })
+// The people list, the outing list and private sync are gone, and with them what they kept (D90).
+db.version(5)
+  .stores({ people: null, outings: null })
+  .upgrade((tx) => tx.table('device').toCollection().modify((device) => void delete device.sync))
 
-/** Everything, tombstones included. For backup and sync. */
+/** Everything, tombstones included. For a backup. */
 export function loadStored(): Promise<AppState> {
   return db.transaction('r', TABLES, async () => {
     const rows = await Promise.all(TABLES.map((name) => db.table(name).toArray()))
@@ -41,7 +46,7 @@ export function loadStored(): Promise<AppState> {
   })
 }
 
-/** Replaces all synced tables. Call it inside a read-write transaction over `TABLES`. */
+/** Replaces all tables of a backup. Call it inside a read-write transaction over `TABLES`. */
 export async function replaceStored(state: AppState): Promise<void> {
   for (const name of TABLES) {
     await db.table(name).clear()

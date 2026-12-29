@@ -1,11 +1,49 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { CardView, LocalDate } from '../../domain/types'
 import { useNav } from '../../nav'
-import { useAppState } from '../../store'
-import { Button, ChipGroup, Field, NumberStepper, TextArea } from '../../ui'
+import { TIPS } from '../../domain/library/tips'
+import { Button, Field, NumberStepper, TextArea } from '../../ui'
 import { useActions, type Entry } from './actions'
+import { DayFields } from './OutingSheet'
 import { Timer } from './Timer'
 import { t, tr } from '../../i18n'
+
+/** Opens the phone or the messages app, where the person chooses someone. The app asks for no name and no number (D90). */
+function CallText() {
+  return (
+    <div className="td-row">
+      <a className="ui-button ui-button--outline" href="tel:">
+        {t('Call')}
+      </a>
+      <a className="ui-button ui-button--outline" href="sms:">
+        {t('Text|send')}
+      </a>
+    </div>
+  )
+}
+
+/** Today’s step of “Plan an outing” (D90). What and when are the note of their day, and the last step hands them to the calendar. */
+function OutingStep({ card, button }: { card: CardView; button: (entry: Entry) => ReactNode }) {
+  const { open } = useNav()
+  const { step } = card.outing!
+  const [what, setWhat] = useState('')
+  const [date, setDate] = useState('')
+  const [time, setTime] = useState('')
+  return (
+    <div className="ui-stackv">
+      <p className="td-say">{tr(TIPS[card.challenge.id]!.steps![step]!)}</p>
+      {step === 0 && <Field label={t('What')} value={what} onChange={(e) => setWhat(e.target.value)} autoComplete="off" />}
+      {step === 1 && <DayFields date={date} time={time} onDate={setDate} onTime={setTime} />}
+      {step === 3 && <CallText />}
+      {step === 6 && (
+        <Button variant="outline" onClick={() => open('outing', card.runId)}>
+          {t('Add to calendar')}
+        </Button>
+      )}
+      {button({ text: what.trim() || (date && `${date} ${time}`.trim()) || undefined })}
+    </div>
+  )
+}
 
 /** The way to check in that fits the card: one of the six types. */
 /** `short`: in a stack, a field takes as little height as it can. */
@@ -18,10 +56,8 @@ export function CheckInControls({ card, date, short }: { card: CardView; date: L
   // A number counts only if the person gave one (D35).
   const [given, setGiven] = useState(false)
   const [text, setText] = useState('')
-  const [person, setPerson] = useState('')
   const [notReached, setNotReached] = useState(false)
   const counted = checkType === 'atLeast' || checkType === 'atMost'
-  const names = [...new Set(useAppState()?.people.map((p) => p.name))].sort().map((name) => ({ value: name, label: name }))
 
   const done = async (day: LocalDate, entry: Entry) => {
     const outcome = await checkIn(card, day, entry)
@@ -69,16 +105,13 @@ export function CheckInControls({ card, date, short }: { card: CardView; date: L
   if (checkType === 'person') {
     return (
       <div className="ui-stackv">
-        {names.length > 0 && (
-          <div className="td-names">
-            <ChipGroup legend={t('Your people')} hideLegend options={names} value={person} onChange={setPerson} />
-          </div>
-        )}
-        <Field label={t('Who was it? (you can leave this empty)')} value={person} onChange={(e) => setPerson(e.target.value)} />
-        {button({ person: person.trim() || undefined })}
+        <CallText />
+        {button({})}
       </div>
     )
   }
+
+  if (card.outing) return <OutingStep card={card} button={button} />
 
   return <div className="ui-stackv">{button({})}</div>
 }

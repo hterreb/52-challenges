@@ -57,7 +57,6 @@ export interface Entry {
   rest?: boolean
   value?: number
   text?: string
-  person?: string
 }
 
 export function useActions() {

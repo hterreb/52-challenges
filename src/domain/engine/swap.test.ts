@@ -1,6 +1,5 @@
 /** A boon swaps a running card in the middle of a week (D62). */
 import { describe, expect, it } from 'vitest'
-import { mergeStates } from '../../store/merge'
 import type { BoonEntry, Command, Run } from '../types'
 import { day, engine, fixtureLibrary, fixtureScreen, Sim } from './fixtures'
 import { read } from './model'
@@ -145,43 +144,6 @@ describe('swapping a card for a boon (D62)', () => {
     sim.live(smoke)
     sim.day(36)
     expect(smokeFree()).toBe(true)
-  })
-
-  it('stays one swap when two phones meet', () => {
-    const { sim, old } = onWednesday()
-    const start = sim.state
-    sim.ok(swap(old, 'read'))
-    const first = sim.state
-    // The other phone did not know of it, and changed the old card later.
-    sim.state = start
-    sim.day(4).ok({ type: 'changeCue', runId: old, cue: { text: 'After lunch' } })
-    sim.check(old, 4)
-    sim.state = mergeStates(first, sim.state)
-    expect(sim.view().cards.map((c) => c.runId)).toEqual([runOf('read')])
-    expect(sim.card(runOf('read')).pips.slice(0, 4)).toEqual(['done', 'done', 'missed', 'done'])
-    // Both phones swapped: one of the two new cards stays.
-    sim.state = start
-    sim.day(3).ok(swap(old, 'stretch'))
-    sim.state = mergeStates(first, sim.state)
-    expect(sim.view().cards).toHaveLength(1)
-    expect(sim.boons).toBe(0)
-  })
-
-  it('keeps the days before the second swap if two phones swap the same card in different weeks', () => {
-    const { sim, old } = onWednesday()
-    const start = sim.state
-    sim.ok(swap(old, 'read'))
-    const first = sim.state
-    // The other phone went on with the old card, and swapped it a week later.
-    sim.state = start
-    sim.check(old, 3, 4, 5, 6, 7)
-    sim.day(8).review()
-    sim.check(old, 8, 9)
-    sim.day(10).ok(swap(old, 'stretch'))
-    const state = mergeStates(first, sim.state)
-    const m = read(state, fixtureLibrary, fixtureScreen, sim.now)
-    const row = m.rowOn(runOf('stretch', 8), day(8))
-    expect(row && m.progress(row).days.slice(0, 2)).toEqual(['done', 'done'])
   })
 
   it('reads a run that says it took over from itself', () => {

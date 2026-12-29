@@ -1,4 +1,4 @@
-/** Data from before 29 December 2026 in the terms of today. For this phone, backup files and sync with an older app. */
+/** Data from before 29 December 2026 in the terms of today. For this phone and for backup files. */
 import type { AppState, Settings } from '../domain/types'
 
 /** “Go on an outing” became a part of “Plan an outing” (D61). Its weeks and check-ins stay. */

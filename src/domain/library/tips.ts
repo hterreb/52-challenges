@@ -65,7 +65,7 @@ export const TIPS: Record<string, Tip> = {
     link: { label: 'Open Day One', url: 'https://dayoneapp.com' },
   },
   'lib:book-outing': {
-    text: 'One small step for each day. The light version ends after step 5.',
+    text: 'One small step for each day. The light version leaves out steps 3 and 6.',
     steps: [
       'Pick what you’d like to do.',
       'Pick a date.',
@@ -73,7 +73,7 @@ export const TIPS: Record<string, Tip> = {
       'Ask them.',
       'Book or reserve what you need.',
       'Look up the way there.',
-      'Confirm the time and the place.',
+      'Confirm the time and the place, and put it in your calendar.',
     ],
   },
 }

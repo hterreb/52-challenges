@@ -72,7 +72,7 @@ export function DriveSheet() {
       <p>{t('The app keeps one backup in your own Google Drive and renews it while you use the app. On a new phone, you load it from there.')}</p>
       <Notice title={t('This stores everything in the cloud')}>
         <p>
-          {t('All your information goes to Google’s servers: your challenges, your journal, and the names and phone numbers of your people. It can reveal your religious faith and your health.')}
+          {t('All your information goes to Google’s servers: your challenges, your check-ins, and all your notes and journal texts. It can reveal your religious faith and your health.')}
         </p>
         <p>{t('The app locks the file with your backup password first, so Google can’t read it. If you forget the password, nobody can open it.')}</p>
       </Notice>

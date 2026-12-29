@@ -1,127 +1,22 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import config from '../wrangler.jsonc?raw'
-import { PRIVATE_SYNC } from '../src/config'
-import { MAX_SYNC_DATA, MAX_USAGE_ENTRIES, SYNC_ROOM, USAGE_COUNTERS, USAGE_KEYS } from '../src/net/contract'
-import worker from './index'
+import { MAX_USAGE_ENTRIES, USAGE_COUNTERS, USAGE_KEYS } from '../src/net/contract'
 import { network, type Env } from './http'
-import { call, ctx, NO_LIMITS, testEnv } from './test-env'
+import { call, NO_LIMITS, testEnv } from './test-env'
 
 let test: Awaited<ReturnType<typeof testEnv>>
 let env: Env
 
 beforeAll(async () => {
   test = await testEnv()
-  env = { DB: test.DB, ...NO_LIMITS, SYNC_ENABLED: 'true' }
+  env = { DB: test.DB, ...NO_LIMITS }
 })
 afterAll(() => test.proxy.dispose())
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-01-10T08:00:00Z') })
-  await env.DB.batch([env.DB.prepare('DELETE FROM sync'), env.DB.prepare('DELETE FROM usage')])
+  await env.DB.prepare('DELETE FROM usage').run()
 })
 afterEach(() => {
   vi.useRealTimers()
-})
-
-const ID = 'i'.repeat(32)
-const TOKEN = 't'.repeat(43)
-const put = (version: number, data = 'Y2lwaGVy', token = TOKEN) =>
-  call(env, 'PUT', `/api/sync/${ID}`, { token, body: { version, data } })
-const get = (token = TOKEN) => call(env, 'GET', `/api/sync/${ID}`, { token })
-
-describe('sync', () => {
-  it('stores a blob with a version and reports conflicts', async () => {
-    expect((await get()).status).toBe(404)
-    expect((await put(3)).body).toEqual({ error: 'conflict', version: 0 })
-    expect((await put(0, 'b25l')).body).toEqual({ version: 1 })
-    expect((await put(1, 'dHdv')).body).toEqual({ version: 2 })
-    for (const stale of [await put(1, 'b2xk'), await put(0, 'b2xk')]) {
-      expect(stale.status).toBe(409)
-      expect(stale.body).toEqual({ error: 'conflict', version: 2 })
-    }
-    expect((await get()).body).toEqual({ version: 2, data: 'dHdv' })
-  })
-
-  it('needs the right token and stores only its hash', async () => {
-    await put(0)
-    const wrong = 'w'.repeat(43)
-    for (const answer of [
-      await get(wrong),
-      await put(1, 'bmV3', wrong),
-      await call(env, 'DELETE', `/api/sync/${ID}`, { token: wrong }),
-    ]) {
-      expect(answer.status).toBe(403)
-    }
-    expect((await get()).body.version).toBe(1)
-    expect(JSON.stringify(await env.DB.prepare('SELECT * FROM sync').all())).not.toContain(TOKEN)
-  })
-
-  it('deletes', async () => {
-    await put(0)
-    expect((await call(env, 'DELETE', `/api/sync/${ID}`, { token: TOKEN })).status).toBe(200)
-    expect((await get()).status).toBe(404)
-  })
-
-  it('limits the size and the form of what is stored', async () => {
-    expect((await put(0, 'a'.repeat(MAX_SYNC_DATA + 1))).status).toBe(413)
-    expect((await put(0, 'a'.repeat(MAX_SYNC_DATA + 500))).status).toBe(413)
-    expect((await put(0, '{"name":"Sam"}')).status).toBe(400)
-    expect((await put(-1)).status).toBe(400)
-    expect((await call(env, 'PUT', `/api/sync/${ID}`, { token: TOKEN, body: { version: 0, data: 'YQ', name: 'Sam' } })).status).toBe(400)
-    expect((await call(env, 'GET', '/api/sync/short', { token: TOKEN })).status).toBe(400)
-    expect((await call(env, 'GET', `/api/sync/${ID}`)).status).toBe(400)
-    expect((await put(0, 'a'.repeat(MAX_SYNC_DATA))).status).toBe(200)
-  })
-
-  it('is off unless SYNC_ENABLED is "true", but still deletes', async () => {
-    for (const value of [undefined, 'false', 'TRUE', '1']) {
-      const off = { ...env, SYNC_ENABLED: value }
-      for (const method of ['GET', 'PUT']) {
-        const answer = await call(off, method, `/api/sync/${ID}`, { token: TOKEN, body: method === 'PUT' ? { version: 0, data: 'YQ' } : undefined })
-        expect(answer.status).toBe(503)
-        expect(answer.body).toEqual({ error: 'sync_off' })
-      }
-      expect((await call(off, 'DELETE', `/api/sync/${ID}`, { token: TOKEN })).status).toBe(200)
-    }
-  })
-
-  it('is on in the committed configuration, together with the switch of the app (D80)', () => {
-    expect(PRIVATE_SYNC).toBe(true)
-    expect(config).toContain('"SYNC_ENABLED": "true"')
-  })
-
-  it('keeps one copy for each person: a new one replaces the old one (D81)', async () => {
-    for (let version = 0; version < 5; version++) await put(version, `YQ${version}`)
-    expect(await env.DB.prepare('SELECT version, data FROM sync').all()).toMatchObject({ results: [{ version: 5, data: 'YQ4' }] })
-  })
-
-  it('takes no new copy when the database is nearly full, but changes to one that is there (D81)', async () => {
-    const { create, change } = SYNC_ROOM
-    const other = () => call(env, 'PUT', `/api/sync/${'o'.repeat(32)}`, { token: TOKEN, body: { version: 0, data: 'YQ' } })
-    await put(0)
-    try {
-      // What the database reports is real: a few tables are more than no bytes at all.
-      SYNC_ROOM.create = 0
-      expect(await other()).toMatchObject({ status: 507, body: { error: 'full' } })
-      expect((await put(1)).status).toBe(200)
-      SYNC_ROOM.change = 0
-      expect(await put(2)).toMatchObject({ status: 507, body: { error: 'full' } })
-      expect((await get()).status).toBe(200)
-    } finally {
-      Object.assign(SYNC_ROOM, { create, change })
-    }
-    expect((await other()).status).toBe(200)
-  })
-
-  it('deletes blobs that were not used for twelve months', async () => {
-    await put(0)
-    const run = (iso: string) => worker.scheduled({ scheduledTime: Date.parse(iso) } as ScheduledController, env, ctx)
-    vi.setSystemTime(Date.parse('2027-06-01T00:00:00Z'))
-    await get() // reading counts as use
-    await run('2028-05-31T00:00:00Z')
-    expect((await get()).status).toBe(200)
-    await run('2029-06-02T00:00:00Z')
-    expect((await get()).status).toBe(404)
-  })
 })
 
 describe('usage counts', () => {
@@ -199,7 +94,7 @@ describe('every API', () => {
   it('takes writes only from the app’s own origin', async () => {
     for (const origin of ['https://other.example', 'null', null]) {
       expect((await call(env, 'POST', '/api/usage', { body: count, origin })).status).toBe(403)
-      expect((await call(env, 'DELETE', `/api/sync/${ID}`, { token: TOKEN, origin })).status).toBe(403)
+      expect((await call(env, 'DELETE', '/api/reminders/some-id', { token: 'x', origin })).status).toBe(403)
     }
   })
 
@@ -215,11 +110,13 @@ describe('every API', () => {
       ['GET', '/api'],
       ['GET', '/api/nothing'],
       ['GET', '/api/usage'],
-      ['GET', '/api/sync'],
       ['GET', '/api/reminders'],
       ['POST', '/api/push-key'],
       ['POST', '/api/reminders/'],
-      ['GET', `/api/sync/${ID}/more`],
+      ['GET', '/api/reminders/some-id/more'],
+      // An app from before D90 still asks for its copy.
+      ['GET', `/api/sync/${'i'.repeat(32)}`],
+      ['PUT', `/api/sync/${'i'.repeat(32)}`],
       ['OPTIONS', '/api/usage'],
     ]) {
       const answer = await call(env, method, path)
@@ -258,8 +155,8 @@ describe('every API', () => {
   it('never holds back deleting because of too many writes', async () => {
     const full = { ...env, WRITE_LIMIT: { limit: async () => ({ success: false }) } }
     expect((await call(full, 'POST', '/api/usage', { body: count })).status).toBe(429)
-    expect((await call(full, 'PUT', `/api/sync/${ID}`, { token: TOKEN, body: { version: 0, data: 'YQ' } })).status).toBe(429)
-    expect((await call(full, 'DELETE', `/api/sync/${ID}`, { token: TOKEN })).status).toBe(200)
+    // Nothing is stored under this ID, and the answer says so.
+    expect((await call(full, 'DELETE', '/api/reminders/some-id', { token: 'x' })).status).toBe(404)
   })
 
   it('counts all IPv6 addresses of one network as one client', () => {
@@ -274,7 +171,7 @@ describe('every API', () => {
   it('answers a fault without details', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     const broken = { ...env, DB: undefined as unknown as D1Database }
-    const answer = await call(broken, 'GET', `/api/sync/${ID}`, { token: TOKEN })
+    const answer = await call(broken, 'POST', '/api/usage', { body: count })
     expect(answer.status).toBe(500)
     expect(answer.body).toEqual({ error: 'server_error' })
     expect(logged).toHaveBeenCalledWith('request failed', 'TypeError')

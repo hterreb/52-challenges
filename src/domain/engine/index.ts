@@ -42,7 +42,7 @@ export function createEngine({ library, screenOwn }: EngineParts): Engine {
         hiddenTopics: [], hiddenChallenges: [], eveningTime: '20:00',
       },
       own: [], plan: [], saved: [], runs: [], weeks: [], runWeeks: [], checkIns: [], boons: [],
-      pauses: [], badges: [], keptChecks: [], clearances: [], people: [], outings: [],
+      pauses: [], badges: [], keptChecks: [], clearances: [],
     }),
     reduce: (state, command, now) => reduce(context(now), state, command, now),
     apply,
