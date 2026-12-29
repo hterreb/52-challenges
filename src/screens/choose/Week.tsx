@@ -15,6 +15,9 @@ import { Rows } from './rows'
 import { longDate, Refused, shortDate, Step } from './text'
 import { usePlan, type Plan } from './usePlan'
 
+/** Said after “Keep this card” (D74). */
+export const keptLine = (title: string, week: string) => `${title} stays in week ${week}.`
+
 export const putLine = (title: string, week: string, needsCheck: boolean, started = false) =>
   `${title} is in week ${week}.${needsCheck ? ` There’s a short safety check before ${started ? 'your first check-in' : 'its Monday'}.` : ''}`
 
@@ -81,7 +84,7 @@ export function WeekSheet({ week }: { week: LocalDate }) {
 type Hidden = { challenge: Challenge; restore: Restore }
 
 function Overview({ plan, week, planned, onView }: { plan: Plan; week: LocalDate; planned?: PlannedCard; onView: (view: View) => void }) {
-  const { close, open } = useNav()
+  const { close, open, toast } = useNav()
   const [hidden, setHidden] = useState<Hidden>()
   const [problem, setProblem] = useState<Refusal | 'notSaved'>()
   const [busy, setBusy] = useState(false)
@@ -106,6 +109,11 @@ function Overview({ plan, week, planned, onView }: { plan: Plan; week: LocalDate
     }
   }
 
+  const keep = async () => {
+    if (!(await send({ type: 'keepWeek', week }))) return
+    toast(keptLine(planned!.challenge.title, plan.weekNo(week)))
+    close()
+  }
   const swap = async () => {
     if (!(await send({ type: 'swapWeek', week }))) return
     setHidden(undefined)
@@ -157,6 +165,11 @@ function Overview({ plan, week, planned, onView }: { plan: Plan; week: LocalDate
       <div className="ui-grow" />
       {problem && <Refused reason={problem} country={plan.state.settings.country} />}
       <div className="ui-stackv">
+        {canChange && planned && !planned.chosen && (
+          <Button disabled={busy} onClick={keep}>
+            Keep this card
+          </Button>
+        )}
         {(planned || running) && (
           <Button variant="outline" disabled={busy} onClick={swap}>
             Swap for another card
@@ -180,7 +193,9 @@ function Overview({ plan, week, planned, onView }: { plan: Plan; week: LocalDate
             </Button>
           </>
         )}
-        <Button onClick={close}>Done</Button>
+        <Button variant={canChange && planned && !planned.chosen ? 'quiet' : 'solid'} onClick={close}>
+          Done
+        </Button>
       </div>
     </>
   )

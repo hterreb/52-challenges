@@ -37,3 +37,31 @@
   -webkit-user-select: all;
   overflow-wrap: anywhere;
 }
+.su-generating {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  min-height: 60vh;
+  font-weight: 700;
+}
+.su-deck { display: flex; }
+.su-deck span {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 4.75rem;
+  margin: 0 -0.4rem;
+  background: var(--card);
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-control);
+  animation: su-deal 0.75s ease-in-out infinite alternate;
+}
+.su-deck span:nth-child(2) { animation-delay: 0.12s; }
+.su-deck span:nth-child(3) { animation-delay: 0.24s; }
+.su-deck span:nth-child(4) { animation-delay: 0.36s; }
+@keyframes su-deal {
+  from { transform: translateY(0.35rem) rotate(-5deg); }
+  to { transform: translateY(-0.6rem) rotate(5deg); }
+}

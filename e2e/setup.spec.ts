@@ -38,6 +38,7 @@ const setUp = async (page: Page) => {
   await page.goto('/?now=2027-01-02T08:00')
   await page.getByRole('button', { name: 'Yes, I’m 18 or over' }).click()
   await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByRole('button', { name: 'Plan my year' }).click()
 }
 
 test('set-up plans the year, and one tap keeps it', async ({ page }) => {
@@ -48,6 +49,12 @@ test('set-up plans the year, and one tap keeps it', async ({ page }) => {
   await check(page)
   await page.getByRole('checkbox', { name: 'Alcohol' }).click()
   await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Before your first card' })).toBeVisible()
+  await shot(page, 'questions')
+  await check(page)
+  await page.getByRole('button', { name: 'Plan my year' }).click()
+  await expect(page.getByText('Generating your 52 challenges …')).toBeVisible()
+  await shot(page, 'generating')
 
   const plan = page.getByRole('dialog', { name: 'Plan your year' })
   await expect(plan.getByRole('listitem')).toHaveCount(52)
@@ -137,6 +144,7 @@ test.describe('iPhone in Safari', () => {
     await page.getByRole('button', { name: 'Carry on in Safari' }).click()
     await page.getByRole('button', { name: 'Yes, I’m 18 or over' }).click()
     await page.getByRole('button', { name: 'Next' }).click()
+    await page.getByRole('button', { name: 'Plan my year' }).click()
     await page.getByRole('button', { name: 'Use this plan' }).click()
     await page.getByRole('button', { name: 'Year', exact: true }).click()
     await page.getByRole('button', { name: 'Settings' }).click()

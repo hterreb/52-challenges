@@ -131,7 +131,7 @@ export function LoadBackup() {
         ref={input}
         className="ui-sr"
         type="file"
-        accept="application/json,.json"
+        accept="text/plain,.txt,application/json,.json"
         aria-label="Backup file"
         tabIndex={-1}
         onChange={(e) => {
@@ -190,7 +190,7 @@ export function Backup({ startOn, children }: { startOn?: string; children: Reac
     <>
       <section className="ui-stackv" aria-labelledby="st-backup">
         <h3 id="st-backup">Backup</h3>
-        <p>Everything stays on this phone. A backup file brings it to a new one.</p>
+        <p>Everything stays on this phone. A backup file brings it to a new one. You can keep it in Google Drive, iCloud or anywhere you like.</p>
         <p>{last ? `Last backup: ${day(last)}.` : 'No backup yet.'}</p>
         {old && <p className="ui-quiet">It’s been more than 30 days. A new one only takes a moment.</p>}
         <Button onClick={() => void save()}>Save a backup</Button>

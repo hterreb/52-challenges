@@ -5,10 +5,11 @@ import { useNav } from '../../nav'
 import { useYear } from '../../store'
 import { Button, CardIcon, ChipGroup, Notice, Screen, SUIT_NAMES, WeekChip, WeekPips, weekWords, YearGrid } from '../../ui'
 import { Imprint } from '../settings'
-import { amountText } from '../cards/text'
+import { amountText, send } from '../cards/text'
 import { Rows } from '../choose/rows'
 import { longDate as weekDate, shortDate, weekRange } from '../choose/text'
 import { usePlan, type Plan } from '../choose/usePlan'
+import { keptLine } from '../choose/Week'
 import { BADGES } from './badges'
 import './year.css'
 
@@ -37,11 +38,18 @@ interface WeekProps {
 }
 
 function WeekDetail({ index, cell, detail, planned, plan }: WeekProps) {
-  const { open } = useNav()
+  const { open, toast } = useNav()
+  const [problem, setProblem] = useState<string>()
   const monday = cell.week
   const now = monday === plan.thisMonday
   const ask = plan.today.askSafety.find((a) => a.startsOn === monday)
   const changeable = planned !== undefined || monday > plan.thisMonday || (now && plan.today.cards.some((c) => c.canSwap))
+
+  const keep = async ({ challenge }: PlannedCard) => {
+    const failed = await send({ type: 'keepWeek', week: monday })
+    setProblem(failed)
+    if (!failed) toast(keptLine(challenge.title, plan.weekNo(monday)))
+  }
 
   return (
     <section className="ui-stackv" aria-label={`Week ${index + 1}: ${weekWords(cell)}`}>
@@ -78,6 +86,8 @@ function WeekDetail({ index, cell, detail, planned, plan }: WeekProps) {
           }
         />
       )}
+      {problem && <p role="alert">{problem}</p>}
+      {planned?.canChange && !planned.chosen && <Button onClick={() => void keep(planned)}>Keep this card</Button>}
       {changeable && (
         <Button variant="outline" onClick={() => open('week', monday)}>
           Change this week
@@ -151,7 +161,7 @@ export function YearScreen() {
           ›
         </button>
       </div>
-      <WeekDetail index={index} cell={cell} detail={view.details[index]} planned={planned} plan={plan} />
+      <WeekDetail key={monday} index={index} cell={cell} detail={view.details[index]} planned={planned} plan={plan} />
 
       {view.year === current.year && coming.length > 0 && (
         <section className="ui-stackv" aria-labelledby="yr-coming">

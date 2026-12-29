@@ -340,8 +340,10 @@ export type Command =
    * the week before, or in this week before the first check-in, see `TodayView.askSafety`.
    */
   | ({ type: 'planCard'; week: LocalDate; level?: Level } & Omit<CardSetup, 'level'>)
-  /** Another random card for a week to come, or for this week until its card has a check-in. */
+  /** Another random card for a week to come, or for this week until its card has a check-in. It counts as chosen, unless it has a safety check (D73, D74). */
   | { type: 'swapWeek'; week: LocalDate }
+  /** The person confirms the recommended card of a week to come, so it counts as chosen (D74). */
+  | { type: 'keepWeek'; week: LocalDate }
   /**
    * Another card takes the rest of this week from a running one, for a boon (D62). `level` as in 'planCard'. `cleared`:
    * the person passed its safety check just now.

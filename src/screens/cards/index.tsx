@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { engine } from '../../domain/engine'
+import { difficultyOf } from '../../domain/library/difficulty'
 import { TIPS } from '../../domain/library/tips'
 import type { AppState, Challenge } from '../../domain/types'
 import { useNav } from '../../nav'
 import { useAppState, useNow, useYear } from '../../store'
 import { Badge, Button, CardIcon, Field, Notice, Screen, Sheet, SUIT_NAMES } from '../../ui'
+import { useCardFilter } from './Filter'
 import { HiddenCards } from './HiddenCards'
-import { SUITS, amountText, refusalText, send } from './text'
+import { DIFFICULTY, SUITS, amountText, refusalText, send } from './text'
 import './cards.css'
 
 function CardList({ cards, onOpen }: { cards: Challenge[]; onOpen: (id: string) => void }) {
@@ -42,30 +44,33 @@ export function CardsScreen() {
   const state = useAppState()
   const saved = useYear()?.saved.length ?? 0
   const [search, setSearch] = useState('')
+  const { kept, leftOut } = state ? browsable(state) : { kept: [], leftOut: 0 }
+  const filter = useCardFilter(state, kept)
   if (!state) return null
 
-  const { kept, leftOut } = browsable(state)
   const words = search.trim().toLowerCase()
-  const found = words
-    ? kept.filter((c) => `${c.title} ${c.name} ${SUIT_NAMES[c.suit]}`.toLowerCase().includes(words))
-    : kept
+  const found = kept.filter(
+    (c) => filter.matches(c) && (!words || `${c.title} ${c.name} ${SUIT_NAMES[c.suit]}`.toLowerCase().includes(words)),
+  )
+  const narrowed = words || filter.on
   const own = found.filter((c) => c.source === 'own')
   const show = (id: string) => open('card', id)
 
   return (
     <Screen title="Cards">
       <Field label="Search the cards" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+      {filter.panel}
       <Button onClick={() => open('own')}>Write your own</Button>
       {saved > 0 && (
         <Button variant="outline" onClick={() => open('saved')}>
           Saved for later ({saved})
         </Button>
       )}
-      <p className="ui-sr" role="status">
-        {words ? `${found.length} ${found.length === 1 ? 'card' : 'cards'} found` : ''}
+      <p className={filter.on ? 'ui-quiet' : 'ui-sr'} role="status">
+        {narrowed ? `${found.length} ${found.length === 1 ? 'card' : 'cards'} found` : ''}
       </p>
       {found.length === 0 && (
-        <p>{words ? 'No card matches. Try another word, or write your own.' : 'Every card is hidden. Bring some back below.'}</p>
+        <p>{!kept.length ? 'Every card is hidden. Bring some back below.' : filter.on ? 'No card matches. Clear the filter, or write your own.' : 'No card matches. Try another word, or write your own.'}</p>
       )}
       {own.length > 0 && (
         <section className="ui-stackv" aria-labelledby="cd-own">
@@ -140,6 +145,7 @@ export function CardSheet({ challengeId }: { challengeId: string }) {
     )
   }
 
+  const level = difficultyOf(card)
   const hidden = state.settings.hiddenChallenges.includes(card.id)
   const reason = engine.blocked(state, card.id, at)
 
@@ -165,6 +171,7 @@ export function CardSheet({ challengeId }: { challengeId: string }) {
         {SUIT_NAMES[card.suit]}
         {card.safety && <Badge>Safety check</Badge>}
         {card.food && <Badge>Food</Badge>}
+        {level && <Badge>{DIFFICULTY[level]}</Badge>}
       </p>
       <dl className="cd-amounts">
         <div>

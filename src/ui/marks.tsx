@@ -159,7 +159,7 @@ const CELL_WORDS: Record<YearCell['state'], string> = {
   short: 'Not finished',
   empty: 'Not finished',
   paused: 'Paused',
-  review: 'To look back on',
+  review: 'Review waiting',
   now: 'This week',
   open: 'Recommended',
 }
@@ -173,7 +173,6 @@ export const weekWords = ({ state, light, chosen, challenge }: Look) => {
 
 /** Each kind of week has a shape of its own, not only a colour (D64). Finished: a tick. Not finished: an X (D70). */
 function MiniWeek({ state, challenge, light, chosen, others = [], kept = [] }: Look) {
-  if (state === 'before') return <svg className="ui-mini" viewBox="0 0 40 52" aria-hidden="true" />
   const kind = state === 'open' && chosen ? 'chosen' : state === 'empty' ? 'short' : state
   // Each older card shows a strip above the newest one, as on Today.
   const strips = kind === 'paused' ? [] : [...others].reverse()
@@ -257,6 +256,7 @@ const KEY: (Look & { words?: string })[] = [
   { state: 'now', challenge: sample('read', 'mind') },
   { state: 'open', chosen: true, challenge: sample('invite', 'people') },
   { state: 'open', challenge: sample('walk', 'body') },
+  { state: 'before' },
 ]
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

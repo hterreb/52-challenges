@@ -220,6 +220,32 @@ describe('changing the plan (D23)', () => {
     expect(sim.year().coming).toHaveLength(51)
   })
 
+  it('counts a recommended card as chosen once the person keeps it or swaps it (D74)', () => {
+    const { sim } = started()
+    const before = planned(sim).get(week(5))!
+    expect(before.chosen).toBe(false)
+    sim.ok({ type: 'keepWeek', week: week(5) })
+    // Nothing else about the week changes.
+    expect(planned(sim).get(week(5))).toEqual({ ...before, chosen: true })
+    sim.ok({ type: 'swapWeek', week: week(6) })
+    expect(planned(sim).get(week(6))!.chosen).toBe(true)
+    expect(planned(sim).get(week(7))!.chosen).toBe(false)
+    // Chance picked it, so a card with a safety check is not chosen until the person keeps it (D73).
+    let swapped = planned(sim).get(week(6))!
+    for (let i = 0; i < 160 && !swapped.needsCheck; i++) {
+      sim.ok({ type: 'swapWeek', week: week(6) })
+      swapped = planned(sim).get(week(6))!
+    }
+    expect(swapped).toMatchObject({ needsCheck: true, chosen: false })
+    sim.ok({ type: 'keepWeek', week: week(6) })
+    expect(planned(sim).get(week(6))).toMatchObject({ needsCheck: true, chosen: true })
+    // Next year is only a preview until a week of it is kept (D63).
+    sim.ok({ type: 'keepWeek', week: week(60) })
+    expect(sim.state.plan.filter((w) => w.id > week(52)).map((w) => [w.id, w.chosen])).toEqual([[week(60), true]])
+    sim.no({ type: 'keepWeek', week: week(1) }, 'weekStarted')
+    sim.no({ type: 'keepWeek', week: week(105) }, 'invalidDates')
+  })
+
   it('comes round again once every card was swapped away', () => {
     const { sim } = started()
     for (let i = 0; i < 160; i++) sim.ok({ type: 'swapWeek', week: week(5) })

@@ -1,13 +1,15 @@
-/** Set-up: install first on iPhone and iPad, then age, topics and the year plan, which is filled already. */
+/** Set-up: install first on iPhone and iPad, then age, topics, reminders and error reports, and the year plan, which is filled already. */
 import { useState, type ReactNode } from 'react'
 import { APP_NAME } from '../../config'
 import { guessCountry } from '../../domain/safety'
 import type { Topic } from '../../domain/types'
-import { useInstall } from '../../pwa'
+import { takeOffer, turnRemindersOff, turnRemindersOn } from '../../net/reminders'
+import { pushSupport, useInstall } from '../../pwa'
 import { dispatch, saveDevice, useDevice } from '../../store'
 import { useNav } from '../../nav'
-import { Button, Screen, ToggleRow } from '../../ui'
-import { Imprint, LoadBackup } from '../settings'
+import { Button, CheckRow, Screen, ToggleRow } from '../../ui'
+import { CANNOT } from '../connect/RemindersSheet'
+import { ErrorReports, Imprint, LoadBackup } from '../settings'
 import { InstallScreen } from './Install'
 import './setup.css'
 
@@ -25,7 +27,7 @@ export const TOPIC_LABELS: Record<Topic, string> = {
   social: 'Calls and outings',
 }
 
-type Step = 'age' | 'minor' | 'topics'
+type Step = 'age' | 'minor' | 'topics' | 'extras'
 
 function guessHere() {
   return guessCountry(navigator.languages, Intl.DateTimeFormat().resolvedOptions().timeZone)
@@ -61,10 +63,28 @@ export function SetupFlow() {
     setProblem(undefined)
     try {
       const result = await dispatch({ type: 'completeSetup', hiddenTopics: hidden, country: guessHere() })
-      if (result.ok) open('plan')
-      else setProblem('That didn’t work. Please reload the app.')
+      if (result.ok) {
+        // Asked here, so not again after the first check-in.
+        void takeOffer().catch(() => {})
+        open('plan', 'new')
+      } else setProblem('That didn’t work. Please reload the app.')
     } catch {
       setProblem('That didn’t save. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const support = pushSupport()
+  // The browser asks for its permission only right after a tap, so this does not wait for “Plan my year”.
+  const remind = async (on: boolean) => {
+    setProblem(undefined)
+    setBusy(true)
+    try {
+      const result = on ? await turnRemindersOn() : await turnRemindersOff()
+      if (result && result !== 'ok') setProblem(CANNOT[result])
+    } catch {
+      setProblem(CANNOT.failed)
     } finally {
       setBusy(false)
     }
@@ -132,14 +152,37 @@ export function SetupFlow() {
             ))}
           </div>
           <div className="ui-grow" />
-          {problem && <p role="alert">{problem}</p>}
-          <Button disabled={busy} onClick={finish}>
-            Next
-          </Button>
+          <Button onClick={() => setStep('extras')}>Next</Button>
           <Button variant="quiet" onClick={() => setStep('age')}>
             Back
           </Button>
           {!installed && backup}
+        </>,
+      )
+    case 'extras':
+      return screen(
+        'Before your first card',
+        <>
+          <p>Nothing here is on until you turn it on. You can change it any time in Settings.</p>
+          <CheckRow
+            label="Remind me"
+            hint={support === 'supported' ? 'At most once a day for each card. It never names your challenge.' : CANNOT[support]}
+            checked={device.reminders.on}
+            disabled={support !== 'supported' || busy}
+            onChange={(e) => void remind(e.target.checked)}
+          />
+          <ErrorReports on={device.errorReports} onProblem={setProblem} />
+          <Button variant="quiet" onClick={() => open('privacy')}>
+            Read the privacy text
+          </Button>
+          <div className="ui-grow" />
+          {problem && <p role="alert">{problem}</p>}
+          <Button disabled={busy} onClick={finish}>
+            Plan my year
+          </Button>
+          <Button variant="quiet" onClick={() => setStep('topics')}>
+            Back
+          </Button>
         </>,
       )
   }

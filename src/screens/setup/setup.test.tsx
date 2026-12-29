@@ -1,8 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
 import { createBackup, dispatch, eraseEverything, loadDevice, loadState } from '../../store'
 import { setClock } from '../../test/clock'
+
+// The “Generating” screen shows for 1.5 seconds.
+configure({ asyncUtilTimeout: 4000 })
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)'
 const SAFARI = `${IPHONE} Version/18.0 Mobile/15E148 Safari/604.1`
@@ -18,7 +21,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('reaches the first card on the third screen, with the choices saved', async () => {
+it('reaches the first card on the fourth screen, with the choices saved', async () => {
   setClock()
   render(<App />)
   await title('Are you 18 or over?')
@@ -26,10 +29,15 @@ it('reaches the first card on the third screen, with the choices saved', async (
   await title('What should we leave out?')
   fireEvent.click(screen.getByRole('checkbox', { name: 'Alcohol' }))
   await tap('Next')
+  await tap('Plan my year')
+  // Only for the moment (D74).
+  await screen.findByText('Generating your 52 challenges …')
+  expect(screen.queryByRole('button', { name: 'Use this plan' })).toBeNull()
   // The year is filled already (D23), and one tap keeps it.
   await screen.findByText('Every week to the end of 2027 has a card. Keep them, or tap any week to change it.')
   await waitFor(() => expect(document.querySelectorAll('dialog .ch-pick')).toHaveLength(52))
   expect(document.querySelector('dialog .ch-pick small')!.textContent).toBe('Week 1 · Monday 4 January')
+  screen.getByText('You can change everything later.')
   await tap('Use this plan')
   // On a Monday the first card starts at once.
   await title('Monday')
@@ -60,7 +68,7 @@ it.each([['an iPhone', SAFARI, 'Add it to your phone?'], ['any other browser', '
     agent(browser)
     render(<App />)
     await title(first)
-    expect(screen.getByText('Impressum')).toBeTruthy()
+    expect(screen.getByText('Legal notice (Impressum)')).toBeTruthy()
     expect(screen.getByText('Anna Example')).toBeTruthy()
     vi.unstubAllEnvs()
   },
@@ -72,6 +80,7 @@ it('starts the first week on the next Monday (D22)', async () => {
   render(<App />)
   await tap('Yes, I’m 18 or over')
   await tap('Next')
+  await tap('Plan my year')
   // The card is planned already: a tap on its week changes it.
   await tap(/Week 2 · Monday 11 January/)
   await screen.findByRole('button', { name: 'Swap for another card' })
@@ -89,6 +98,7 @@ it('says so when set-up cannot be saved', async () => {
   const { db } = await import('../../store/db')
   vi.spyOn(db, 'transaction').mockRejectedValue(new Error('no'))
   await tap('Next')
+  await tap('Plan my year')
   expect((await screen.findByRole('alert')).textContent).toBe('That didn’t save. Please try again.')
 })
 
@@ -159,9 +169,29 @@ it('can swap or choose the first card when set up on its Monday, but not move or
   render(<App />)
   await tap('Yes, I’m 18 or over')
   await tap('Next')
+  await tap('Plan my year')
   await tap(/Week 1 · Monday 4 January/)
   await screen.findByRole('button', { name: 'Swap for another card' })
   screen.getByRole('button', { name: 'Choose a card' })
   expect(screen.queryByRole('button', { name: 'Move to another week' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Hide this card for good' })).toBeNull()
+})
+
+it('asks about reminders and error reports, both off, and does not offer reminders a second time (D76)', async () => {
+  setClock()
+  vi.stubEnv('VITE_SENTRY_DSN', 'https://key@example.ingest.de.sentry.io/1')
+  render(<App />)
+  await tap('Yes, I’m 18 or over')
+  await tap('Next')
+  await title('Before your first card')
+  const remind = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Remind me' })
+  // jsdom has no push, like an iPhone before the app is installed.
+  expect([remind.checked, remind.disabled]).toEqual([false, true])
+  const reports = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Send error reports' })
+  expect(reports.checked).toBe(false)
+  fireEvent.click(reports)
+  await waitFor(async () => expect((await loadDevice()).errorReports).toBe(true))
+  await tap('Read the privacy text')
+  await screen.findByRole('dialog', { name: 'Privacy' })
+  vi.unstubAllEnvs()
 })

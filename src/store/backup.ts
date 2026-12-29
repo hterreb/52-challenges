@@ -26,8 +26,9 @@ export async function createBackup(): Promise<{ filename: string; blob: Blob }> 
   // A full phone must still be able to hand out the file.
   await saveDevice({ lastBackupAt: at.getTime() }).catch(() => {})
   return {
-    filename: `${APP_NAME.toLowerCase().replaceAll(' ', '-')}-backup-${day}.json`,
-    blob: new Blob([json], { type: 'application/json' }),
+    // Browsers refuse to share a .json file. As text, the share menu offers Drive, Files and mail (D77).
+    filename: `${APP_NAME.toLowerCase().replaceAll(' ', '-')}-backup-${day}.txt`,
+    blob: new Blob([json], { type: 'text/plain' }),
   }
 }
 

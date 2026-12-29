@@ -169,12 +169,12 @@ describe('marks', () => {
     )
     expect(screen.getByRole('img', { name: 'Your year: 2 full, 1 covered, 2 not finished, 1 paused, this is week 3.' })).toBeTruthy()
     expect(screen.getAllByRole('listitem').map((li) => li.lastChild!.textContent)).toEqual([
-      'Full week', 'Week covered', 'Light week', 'Not finished', 'Two or three cards', 'Habit kept', 'Paused', 'To look back on', 'This week', 'Planned by you', 'Recommended',
+      'Full week', 'Week covered', 'Light week', 'Not finished', 'Two or three cards', 'Habit kept', 'Paused', 'Review waiting', 'This week', 'Planned by you', 'Recommended', 'Before you started',
     ])
     // Each kind of week is drawn in its own way, not only in its own colour (D64).
     const parts = ['[clip-path]', '.ui-mini-strips', '.ui-mini-ribbon']
     const drawn = [...container.querySelectorAll('.ui-yearkey svg')].map((svg) => svg.getAttribute('class')!.replace(/ ui-suit.*/, '') + parts.map((p) => svg.querySelectorAll(p).length))
-    expect(new Set(drawn).size).toBe(11)
+    expect(new Set(drawn).size).toBe(12)
     // A tick for every finished week, an X for every other one that is over (D70).
     const marks = (mark: string) => [...container.querySelectorAll('.ui-year .ui-mini')].flatMap((svg, i) => (svg.querySelector(mark) ? [i] : []))
     expect(marks('.ui-mini-tick')).toEqual([0, 6, 7])

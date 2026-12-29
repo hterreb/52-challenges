@@ -83,7 +83,7 @@ function OpenedSheet({ name, param }: OpenSheet) {
     case 'week':
       return <WeekSheet week={param!} />
     case 'plan':
-      return <PlanSheet />
+      return <PlanSheet fresh={param === 'new'} />
     case 'saved':
       return <SavedSheet />
     case 'swap':
@@ -129,14 +129,19 @@ function Main() {
 
   if (problem) return <StorageProblemScreen problem={problem} />
   if (!today) return null
-  if (today.mode === 'setup') return <SetupFlow />
   return (
     <>
-      <UpdateNotice />
-      {tab === 'today' && <TodayTab today={today} />}
-      {tab === 'cards' && <CardsScreen />}
-      {tab === 'year' && <YearScreen />}
-      <BottomBar current={tab} onSelect={setTab} />
+      {today.mode === 'setup' ? (
+        <SetupFlow />
+      ) : (
+        <>
+          <UpdateNotice />
+          {tab === 'today' && <TodayTab today={today} />}
+          {tab === 'cards' && <CardsScreen />}
+          {tab === 'year' && <YearScreen />}
+          <BottomBar current={tab} onSelect={setTab} />
+        </>
+      )}
       {sheets.map((sheet, i) => (
         <OpenedSheet key={`${i}:${sheet.name}`} {...sheet} />
       ))}

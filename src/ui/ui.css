@@ -555,6 +555,7 @@ button.ui-strip-info {
   stroke: var(--art);
   stroke-width: 5;
 }
+.ui-mini--before .ui-mini-card,
 .ui-mini--short .ui-mini-card,
 .ui-mini--paused .ui-mini-card,
 .ui-mini--open .ui-mini-card {
@@ -562,6 +563,7 @@ button.ui-strip-info {
   stroke: var(--waiting);
   stroke-width: 1.8;
 }
+.ui-mini--before { opacity: 0.5; }
 .ui-mini--open {
   --art: var(--waiting);
   --ground: var(--table);

@@ -26,7 +26,7 @@ async function screens(page: Page) {
 }
 
 const load = (page: Page, name: string, text: string) =>
-  page.getByLabel('Backup file').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(text) })
+  page.getByLabel('Backup file').setInputFiles({ name, mimeType: name.endsWith('.txt') ? 'text/plain' : 'application/json', buffer: Buffer.from(text) })
 
 test('a backup from one phone gives the same screens on a fresh one, and a bad file changes nothing', async ({
   page, browser, baseURL, consoleErrors,
@@ -36,7 +36,7 @@ test('a backup from one phone gives the same screens on a fresh one, and a bad f
   const before = await screens(page)
   await tap(page, 'Settings')
   const [download] = await Promise.all([page.waitForEvent('download'), tap(page, 'Save a backup')])
-  expect(download.suggestedFilename()).toBe('52-chaser-backup-2027-01-06.json')
+  expect(download.suggestedFilename()).toBe('52-chaser-backup-2027-01-06.txt')
   const file = await readFile(await download.path(), 'utf8')
 
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, locale: 'en-GB', timezoneId: 'Europe/London' })
@@ -63,7 +63,7 @@ test('a backup from one phone gives the same screens on a fresh one, and a bad f
   await expect(h1(other)).toHaveText('Are you 18 or over?')
   await tap(other, 'Yes, I’m 18 or over')
 
-  await load(other, 'backup.json', file)
+  await load(other, 'backup.txt', file)
   await expect(other.getByText('This backup was made on 6 January 2027.')).toBeVisible()
   await expect(other.getByRole('listitem').filter({ hasText: '2 check-ins' })).toBeVisible()
   // The first release has no people and no outings, so it does not count them (D43).

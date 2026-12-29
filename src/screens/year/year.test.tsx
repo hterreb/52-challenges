@@ -55,7 +55,7 @@ it('says what is open, empty and waiting for its review', async () => {
   await user.click(await screen.findByRole('button', { name: 'Year' }))
   const labels = (await screen.findAllByRole('button', { name: /^Week \d+:/ })).map((b) => b.getAttribute('aria-label'))
   expect(labels.slice(0, 4)).toEqual([
-    'Week 1: To look back on, Go for a walk, Body, 4 January to 10 January 2027',
+    'Week 1: Review waiting, Go for a walk, Body, 4 January to 10 January 2027',
     'Week 2: Not finished, Go for a walk, Body, 11 January to 17 January 2027',
     'Week 3: This week, Go for a walk, Body, 18 January to 24 January 2027',
     expect.stringMatching(/^Week 4: Recommended, /),
@@ -122,4 +122,29 @@ it('opens on next year once this one has no week left to plan (D63)', async () =
   await screen.findByRole('button', { name: /^Week 1: Recommended, / })
   await user.click(screen.getByRole('radio', { name: '2027' }))
   await screen.findByText('This is the last week of 2027.')
+})
+
+it('keeps a recommended card with one tap, and a swapped one counts as planned too (D74)', async () => {
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Year' }))
+  await user.click(await screen.findByRole('button', { name: /^Week 5: Recommended, / }))
+  await user.click(screen.getByRole('button', { name: 'Keep this card' }))
+  await screen.findByRole('region', { name: 'Week 5: Planned by you' })
+  expect(screen.queryByRole('button', { name: 'Keep this card' })).toBeNull()
+
+  await user.click(screen.getByRole('button', { name: /^Week 6: Recommended, / }))
+  await user.click(screen.getByRole('button', { name: 'Change this week' }))
+  await user.click(await screen.findByRole('button', { name: 'Swap for another card' }))
+  await screen.findByRole('region', { name: 'Week 6: Planned by you' })
+})
+
+it('shows an empty box for every week before the first one (D74)', async () => {
+  await eraseEverything()
+  setClock('2026-12-29')
+  await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Year' }))
+  await user.click(await screen.findByRole('radio', { name: '2026' }))
+  await screen.findByText('This is the last week of 2026.')
+  expect(document.querySelectorAll('.ui-year .ui-mini--before .ui-mini-card')).toHaveLength(53)
 })

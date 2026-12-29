@@ -9,7 +9,7 @@ import { pushSupport } from '../../pwa'
 import { dispatch, useAppState, useDevice, useNow } from '../../store'
 import { Button, CheckRow, Field, Sheet } from '../../ui'
 
-const CANNOT: Record<Exclude<TurnOnResult, 'ok'>, string> = {
+export const CANNOT: Record<Exclude<TurnOnResult, 'ok'>, string> = {
   needsInstall:
     'On iPhone and iPad, reminders work only once the app is on your Home Screen. The installed app starts empty, so take your data along with a backup file. Settings shows how.',
   denied: 'Notifications are blocked for this app. You can allow them in your browser or phone settings.',

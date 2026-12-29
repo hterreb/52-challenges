@@ -1,12 +1,23 @@
 /** The last step of set-up (D23): all weeks are filled, so one tap keeps them. */
+import { useEffect, useState } from 'react'
 import { useNav } from '../../nav'
-import { Button, Sheet } from '../../ui'
+import { Button, Sheet, SuitIcon } from '../../ui'
+import { SUITS } from '../cards/text'
 import { Rows } from '../choose/rows'
 import { longDate, shortDate } from '../choose/text'
 import { usePlan } from '../choose/usePlan'
 
-export function PlanSheet() {
+/** The plan is ready at once. This is only for the moment, so it is short, and nobody who asked for less motion gets it (D74). */
+const GENERATING_MS = 1500
+const lessMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+
+export function PlanSheet({ fresh = false }: { fresh?: boolean }) {
   const { close, open } = useNav()
+  const [generating, setGenerating] = useState(() => fresh && !lessMotion())
+  useEffect(() => {
+    const timer = setTimeout(() => setGenerating(false), GENERATING_MS)
+    return () => clearTimeout(timer)
+  }, [])
   const plan = usePlan()
   // Set up on a Monday, the first card runs already and leads the list.
   const running =
@@ -17,6 +28,23 @@ export function PlanSheet() {
         ...plan.year.coming,
       ]
     : []
+
+  if (generating) {
+    return (
+      <Sheet title="Plan your year" onClose={close}>
+        <div className="su-generating">
+          <div className="su-deck" aria-hidden="true">
+            {SUITS.map((suit) => (
+              <span key={suit}>
+                <SuitIcon suit={suit} />
+              </span>
+            ))}
+          </div>
+          <p role="status">{`Generating your ${cards.length || 52} challenges …`}</p>
+        </div>
+      </Sheet>
+    )
+  }
 
   return (
     <Sheet title="Plan your year" onClose={close}>
@@ -32,6 +60,7 @@ export function PlanSheet() {
       />
       <div className="ui-grow" />
       <div className="ch-foot">
+        <p className="ui-quiet">You can change everything later.</p>
         <Button onClick={close}>Use this plan</Button>
         <Button variant="quiet" onClick={() => open('own')}>
           Write your own card

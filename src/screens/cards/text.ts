@@ -1,10 +1,13 @@
 /** Words that the Cards and Settings screens share. */
+import type { Difficulty } from '../../domain/library/difficulty'
 import type { Challenge, Command, DetailKind, Refusal, Suit } from '../../domain/types'
 import { dispatch } from '../../store'
 
 export { amountText } from '../../domain/engine/views'
 
 export const SUITS: Suit[] = ['body', 'without', 'mind', 'people']
+
+export const DIFFICULTY: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
 
 /** The words for the detail a card asks for (D40). */
 export const DETAIL_LABELS: Record<DetailKind, string> = { limit: 'Your limit', time: 'Your bedtime', prayer: 'Which prayer' }

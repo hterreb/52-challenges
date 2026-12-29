@@ -7,8 +7,8 @@ export function Imprint() {
   if (!text) return null
   return (
     <details className="st-imprint">
-      <summary>Impressum</summary>
-      <p>Legal notice under § 5 of the German Digital Services Act (DDG)</p>
+      <summary>Legal notice (Impressum)</summary>
+      <p>Under § 5 of the German Digital Services Act (DDG)</p>
       <address>
         {text.split(/\s*\n\s*/).map((line) => (
           <span key={line}>{line.includes('@') ? <a href={`mailto:${line}`}>{line}</a> : line}</span>

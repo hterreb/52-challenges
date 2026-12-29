@@ -90,3 +90,19 @@
   min-height: var(--size-touch);
   font-weight: 700;
 }
+.cd-filter {
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-control);
+}
+.cd-filter summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--size-touch);
+  padding: 0 var(--space-3);
+  font-weight: 700;
+  cursor: pointer;
+}
+.cd-filter summary::after { content: '+'; }
+.cd-filter[open] summary::after { content: '−'; }
+.cd-filter > div { padding: 0 var(--space-3) var(--space-3); }

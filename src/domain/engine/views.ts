@@ -1,6 +1,6 @@
 /** View models: everything a screen needs to know, worked out from the model. */
 import type {
-  Amount, BoonsView, CardView, Challenge, DayAction, LocalDate, LocalTime, Pip, PlannedCard, ReviewItem, ReviewView, ReviewWeek, Run,
+  Amount, AppState, BoonsView, CardView, Challenge, DayAction, LocalDate, LocalTime, Pip, PlannedCard, ReviewItem, ReviewView, ReviewWeek, Run,
   RunWeek, TodayView, YearCell, YearDetail, YearView,
 } from '../types'
 import { addDays, daysBetween, firstMonday, weekDays, weekNo, yearOf } from './dates'
@@ -431,3 +431,7 @@ export function pausedCards(m: Model, from: LocalDate, backOn?: LocalDate): Plan
     .filter((w) => w.id >= from && (backOn === undefined || addDays(w.id, WEEK_DAYS) <= backOn))
     .map(plan.view)
 }
+
+/** The cards the person gave an amount of their own (D30), in the plan, on a card that ran, or saved for later. */
+export const adaptedCards = ({ plan, saved, runs }: AppState) =>
+  new Set([...plan, ...saved, ...runs].filter((c) => c.level === 'own').map((c) => c.challengeId))

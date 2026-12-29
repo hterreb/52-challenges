@@ -141,3 +141,34 @@ it('says why a running card of your own cannot be deleted', async () => {
   await click('Yes, delete it')
   expect((await screen.findByRole('alert')).textContent).toBe('This card is in your stack now. Finish it first.')
 })
+
+it('filters by category, days, difficulty and who made the card (D75)', async () => {
+  await dispatch({ type: 'saveOwn', challenge: own })
+  await dispatch({ type: 'planCard', week: '2027-02-01', challengeId: 'lib:read', level: 'own', ownAmount: { text: '45 minutes', target: 45, unit: 'minutes' } })
+  await openCards()
+  const pick = async (group: string, name: string) =>
+    user.click(within(await screen.findByRole('group', { name: group })).getByRole('radio', { name }))
+  const shown = () => [...document.querySelectorAll('.cd-row b')].map((b) => b.textContent)
+
+  await user.click(await screen.findByText('Filter'))
+  await pick('Category', 'Mind')
+  await pick('Difficulty', 'Hard')
+  expect(shown()).toEqual(['Prayer session', 'More quiet time outside'])
+  screen.getByText('2 cards found')
+  screen.getByText('Filter (2 on)')
+  // Both filters and the search count.
+  await user.type(screen.getByLabelText('Search the cards'), 'prayer')
+  expect(shown()).toEqual(['Prayer session'])
+  await user.clear(screen.getByLabelText('Search the cards'))
+
+  await click('Clear the filter')
+  await pick('Days', '4 days a week')
+  expect(shown()).toEqual(['Practise guitar', 'Work out', 'Strength training'])
+  await pick('Made by', 'You')
+  expect(shown()).toEqual(['Practise guitar'])
+  await click('Clear the filter')
+  await pick('Made by', 'Adapted by you')
+  expect(shown()).toEqual(['Read'])
+  await pick('Difficulty', 'Hard')
+  screen.getByText('No card matches. Clear the filter, or write your own.')
+})

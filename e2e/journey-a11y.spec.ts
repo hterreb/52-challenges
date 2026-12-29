@@ -54,6 +54,9 @@ test('set-up and planning are readable for everyone', async ({ page }) => {
   await tap(page, 'Yes, I’m 18 or over')
   await fine(page, 'topics')
   await tap(page, 'Next')
+  await fine(page, 'before the first card')
+  await tap(page, 'Plan my year')
+  await expect(page.getByRole('button', { name: 'Use this plan' })).toBeVisible()
   await fine(page, 'plan')
   await page.getByRole('button', { name: /Week 1 · / }).click()
   await fine(page, 'week')
@@ -106,6 +109,8 @@ test('the running week, the other tabs and settings are readable for everyone', 
 
   await tab(page, 'Cards')
   await fine(page, 'cards')
+  await page.getByText('Filter', { exact: true }).click()
+  await fine(page, 'cards with the filter open')
   await page.getByRole('button', { name: /Meditate \d/ }).click()
   await fine(page, 'one card')
   await inFront(page, 'Plan this card')
@@ -115,7 +120,7 @@ test('the running week, the other tabs and settings are readable for everyone', 
 
   await tab(page, 'Year')
   await fine(page, 'year')
-  await page.getByText('Impressum').click()
+  await page.getByText('Legal notice (Impressum)').click()
   await expect(page.getByText('Example Street 1')).toBeVisible()
   await fine(page, 'Impressum')
   await tap(page, 'Settings')
@@ -185,6 +190,8 @@ test('set-up, planning, a check-in and the review work with the keyboard alone',
   await keys(page, button('Yes, I’m 18 or over'))
   await keys(page, page.getByRole('checkbox', { name: 'Alcohol' }), 'Space')
   await keys(page, button('Next'))
+  await keys(page, button('Plan my year'))
+  await expect(button('Use this plan')).toBeVisible()
 
   await keys(page, button(/Week 1 · /))
   await keys(page, front(page).getByRole('button', { name: 'Choose a card' }))

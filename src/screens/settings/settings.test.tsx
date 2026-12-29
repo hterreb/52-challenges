@@ -42,12 +42,12 @@ it('shows the Impressum from the build in the Year view and in Settings, and not
   const { unmount } = render(<App />)
   await click('Year')
   await screen.findByRole('button', { name: 'Settings' })
-  expect(screen.queryByText('Impressum')).toBeNull()
+  expect(screen.queryByText('Legal notice (Impressum)')).toBeNull()
   unmount()
 
   vi.stubEnv('VITE_IMPRINT', 'Anna Example\r\nExample Street 1\n12345 Example Town\nhello@example.com\n')
   await openSettings()
-  expect(screen.getAllByText('Impressum')).toHaveLength(2)
+  expect(screen.getAllByText('Legal notice (Impressum)')).toHaveLength(2)
   for (const address of document.querySelectorAll('.st-imprint address')) {
     expect([...address.children].map((line) => line.textContent)).toEqual([
       'Anna Example', 'Example Street 1', '12345 Example Town', 'hello@example.com',

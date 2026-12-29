@@ -49,12 +49,13 @@ export const tab = (page: Page, name: 'Today' | 'Cards' | 'Year') =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click()
 export const h1 = (page: Page) => page.getByRole('heading', { level: 1 })
 
-/** The first three screens: age, topics, and the plan, which is filled already. */
+/** The first four screens: age, topics, reminders and error reports, and the plan, which is filled already. */
 export async function setUp(page: Page, when = at(1, 1, '08:00'), leaveOut: string[] = []) {
   await visit(page, when)
   await tap(page, 'Yes, I’m 18 or over')
   for (const topic of leaveOut) await page.getByRole('checkbox', { name: topic }).uncheck()
   await tap(page, 'Next')
+  await tap(page, 'Plan my year')
   await expect(page.getByRole('dialog', { name: 'Plan your year' }).getByRole('listitem')).toHaveCount(52)
 }
 

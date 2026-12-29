@@ -276,7 +276,19 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
       const card = plan.pick(id, { not, beside })
       need(card, 'noOtherCard')
       if (run) leaveWeek(run)
-      plan.put(id, { ...card, joins, skipped: not })
+      // The person asked for another card, so this one counts as chosen (D74). Not one with a safety check: chance picked it,
+      // so it needs an answer or “Keep this card” first (D73).
+      const chosen = !m.safetyKinds(card).length || undefined
+      plan.put(id, { ...card, ...(chosen && { chosen }), joins, skipped: not })
+      break
+    }
+
+    case 'keepWeek': {
+      setUp()
+      needOpenWeek(command.week)
+      const week = plan.week(command.week)
+      need(week, 'invalidDates')
+      plan.put(week.id, { ...week, chosen: true })
       break
     }
 

@@ -107,7 +107,7 @@ After a pause, safety checks are asked again before the card continues **[D32]**
 ### The year
 
 - The Year view shows a calendar year with 52 or 53 weeks, and how many are left. A switch shows next year, which you can plan at any time. Every week has one place, including repeats and pauses, so extending never puts you “behind”. **[D22, D63]**
-- The year is planned in set-up. Weeks you leave open get a recommended card, picked at random. The Year view shows every coming card: a filled icon if you chose it, an outline if it is recommended. You can swap or move it before it starts. In its own week you can swap it, or choose another one, until the first check-in, and after that with a boon. **[D23, D62, D63]**
+- The year is planned in set-up. Weeks you leave open get a recommended card, picked at random. The Year view shows every coming card: a filled icon if you chose, swapped or kept it, an outline if it is recommended. You can keep, swap or move it before it starts. In its own week you can swap it, or choose another one, until the first check-in, and after that with a boon. **[D23, D62, D63]**
 - A past week shows its icon and how it ended: full, covered, light, not finished or paused. A finished week has a tick. A strip stands for each older card that ran in the same week, and a ribbon with a K marks the week a card became a habit. **[D64, D70]**
 - A random card never has a hidden topic, or a food or fasting clash. The suits stay even, saved cards come first, and no card comes twice while others are left. **[D24]**
 - If a planned card has a safety check, the app asks the check before its Monday and names the risk. **[D24, D73]** A random one starts only after a yes. Without an answer, another card takes the week, and the random one is saved for later. **[D73]** One you planned yourself is asked about once more. Without an answer for two weeks, the card is saved for later and the app stops asking. **[D55]**
@@ -139,7 +139,7 @@ I found no app that joins weekly challenges, earned pauses and step-by-step stac
 
 | # | Feature | It works when |
 | --- | --- | --- |
-| 1 | **Set-up:** confirm 18 or over, choose topics to leave out, plan your year | A new person sees their first card within four screens, with no account. The plan is already filled, so nobody has to choose anything |
+| 1 | **Set-up:** confirm 18 or over, choose topics to leave out, turn on reminders and error reports if you want them, plan your year **[D76]** | A new person sees their first card within four screens, with no account. The plan is already filled, so nobody has to choose anything |
 | 2 | **Year plan:** choose, swap, move, hide, or write your own **[D23]** | A hidden challenge never comes back unless it is unhidden in Settings |
 | 3 | **Amounts:** light, standard, or your own number. The active days a week stay the same **[D30]** | You can drop to light mid-week without losing days already done |
 | 4 | **Cue:** “I’ll do it after…” “Go without” cards have none, except those that count in the morning **[D39]** | The cue shows on the card and sets the reminder time. Without a cue, the reminder comes at the evening time |

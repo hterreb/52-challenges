@@ -42,6 +42,19 @@ function Row({ name, label, state }: { name: SheetName; label: string; state?: s
   )
 }
 
+/** “Send error reports” (D56). Off until the person ticks it. Nothing where the build cannot report. */
+export function ErrorReports({ on, onProblem }: { on?: boolean; onProblem: (problem?: string) => void }) {
+  if (!canReportErrors()) return null
+  return (
+    <CheckRow
+      label="Send error reports"
+      hint="Says where the app broke. No names and nothing you wrote."
+      checked={!!on}
+      onChange={(e) => void setErrorReports(e.target.checked).then(() => onProblem(), () => onProblem(NOT_SAVED))}
+    />
+  )
+}
+
 function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
   const { goTo, toast } = useNav()
   const [problem, setProblem] = useState<string>()
@@ -120,16 +133,7 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
         <Row name="reminders" label="Reminders" state={device.reminders.on ? 'On' : 'Off'} />
         {SECOND_RELEASE && <Row name="sync" label="Private sync" state={device.sync ? 'On' : 'Off'} />}
         <Row name="usage" label="Usage counts" state={device.usageConsent ? 'On' : 'Off'} />
-        {canReportErrors() && (
-          <CheckRow
-            label="Send error reports"
-            hint="Says where the app broke. No names and nothing you wrote."
-            checked={!!device.errorReports}
-            onChange={(e) =>
-              void setErrorReports(e.target.checked).then(() => setProblem(undefined), () => setProblem(NOT_SAVED))
-            }
-          />
-        )}
+        <ErrorReports on={device.errorReports} onProblem={setProblem} />
       </section>
 
       <Backup startOn={startOn}>
