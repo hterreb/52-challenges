@@ -119,10 +119,10 @@ function CardArt({ id, suit, title }: Face) {
   if (!icon) {
     return (
       <g className="ui-art-own">
-        <text x="9" y="17.5" textAnchor="middle">
+        <text x="10.3" y="16" textAnchor="middle">
           {[...title.trim()][0]?.toUpperCase()}
         </text>
-        <g transform="translate(15 14.4) scale(.42)">
+        <g transform="translate(11.6 11.6) scale(.52)">
           <SuitShape suit={suit} />
         </g>
       </g>
@@ -156,8 +156,8 @@ const CELL_WORDS: Record<YearCell['state'], string> = {
   before: 'Before you started',
   full: 'Full week',
   covered: 'Week covered',
-  short: 'Short week',
-  empty: 'Empty',
+  short: 'Not finished',
+  empty: 'Not finished',
   paused: 'Paused',
   review: 'To look back on',
   now: 'This week',
@@ -171,16 +171,19 @@ export const weekWords = ({ state, light, chosen, challenge }: Look) => {
   return CELL_WORDS[state]
 }
 
-/** Each kind of week has a shape of its own, not only a colour (D64). */
-function MiniWeek({ state, challenge, light, chosen }: Look) {
+/** Each kind of week has a shape of its own, not only a colour (D64). Finished: a tick. Not finished: an X (D70). */
+function MiniWeek({ state, challenge, light, chosen, others = [], kept = [] }: Look) {
   if (state === 'before') return <svg className="ui-mini" viewBox="0 0 40 52" aria-hidden="true" />
-  const kind = state === 'open' && chosen ? 'chosen' : state
-  const card = <rect className="ui-mini-card" x="1.5" y="1.5" width="37" height="49" rx="6" />
+  const kind = state === 'open' && chosen ? 'chosen' : state === 'empty' ? 'short' : state
+  // Each older card shows a strip above the newest one, as on Today.
+  const strips = kind === 'paused' ? [] : [...others].reverse()
+  const top = strips.length * 5
+  const rect = { x: 1.5, y: 1.5 + top, width: 37, height: 49 - top, rx: 6 }
   const face = (
     <>
-      {card}
-      {challenge && kind !== 'paused' && kind !== 'empty' && (
-        <g transform={`translate(7 ${kind === 'short' ? 8 : 13}) scale(1.083)`}>
+      <rect className="ui-mini-card" {...rect} />
+      {challenge && kind !== 'paused' && (
+        <g className="ui-mini-art" transform={`translate(5 ${11 + top * 0.3}) scale(1.25)`}>
           <CardArt {...challenge} />
         </g>
       )}
@@ -188,28 +191,46 @@ function MiniWeek({ state, challenge, light, chosen }: Look) {
   )
   return (
     <svg className={`ui-mini ui-mini--${kind}${challenge ? ` ui-suit-${challenge.suit}` : ''}`} viewBox="0 0 40 52" aria-hidden="true">
+      {top > 0 && (
+        <>
+          <g className="ui-mini-strips">
+            {strips.map((suit, i) => (
+              <rect key={i} className={`ui-suit-${suit}`} x="1.5" y={1.5 + i * 5} width="37" height="20" rx="6" />
+            ))}
+          </g>
+          <rect className="ui-mini-gap" {...rect} />
+        </>
+      )}
       {light ? (
         <>
           <g className="ui-mini-light" clipPath="url(#ui-week-upper)">
             {face}
           </g>
           <g clipPath="url(#ui-week-lower)">{face}</g>
-          <rect className="ui-mini-frame" x="1.5" y="1.5" width="37" height="49" rx="6" />
+          <rect className="ui-mini-frame" {...rect} />
         </>
       ) : (
         face
       )}
-      {kind === 'short' && (
-        <>
-          <path className="ui-mini-bar" d="M8 43.5H32" />
-          <path className="ui-mini-bar ui-mini-bar--done" d="M8 43.5H21" />
-        </>
+      {(kind === 'full' || kind === 'covered') && (
+        <g className="ui-mini-tick">
+          <circle cx="35" cy="47" r="6.8" />
+          <path d="M31.8 47.2L34.2 49.6L38.3 44.6" />
+        </g>
       )}
+      {kind === 'short' && <path className="ui-mini-x" d="M9 15L31 37M31 15L9 37" />}
       {kind === 'paused' && <path className="ui-mini-pause" d="M15 19V33M25 19V33" />}
-      {kind === 'empty' && <path className="ui-mini-none" d="M15 26H25" />}
       {kind === 'covered' && (
-        <g transform="translate(20 -1) scale(.8)">
+        <g transform={`translate(23 ${top - 4}) scale(.8)`}>
           <SealShape held />
+        </g>
+      )}
+      {kept[0] && (
+        <g className={`ui-mini-ribbon ui-suit-${kept[0].suit}`}>
+          <path d="M.5 -1H14V20L7.25 15.8L.5 20Z" />
+          <text x="7.25" y="11.4" textAnchor="middle">
+            K
+          </text>
         </g>
       )}
     </svg>
@@ -217,19 +238,20 @@ function MiniWeek({ state, challenge, light, chosen }: Look) {
 }
 
 function yearLabel(cells: YearCell[]): string {
-  const count = (s: YearCell['state']) => cells.filter((c) => c.state === s).length
+  const count = (...states: YearCell['state'][]) => cells.filter((c) => states.includes(c.state)).length
   const now = cells.findIndex((c) => c.state === 'now')
-  const parts = [`${count('full')} full`, `${count('covered')} covered`, `${count('short')} short`, `${count('empty')} empty`, `${count('paused')} paused`]
+  const parts = [`${count('full')} full`, `${count('covered')} covered`, `${count('short', 'empty')} not finished`, `${count('paused')} paused`]
   return `Your year: ${parts.join(', ')}${now < 0 ? '' : `, this is week ${now + 1}`}.`
 }
 
 const sample = (id: string, suit: Suit) => ({ id: `lib:${id}`, suit, title: '' })
-const KEY: Look[] = [
+const KEY: (Look & { words?: string })[] = [
   { state: 'full', challenge: sample('walk', 'body') },
   { state: 'covered', challenge: sample('walk', 'body') },
   { state: 'full', light: true, challenge: sample('read', 'mind') },
   { state: 'short', challenge: sample('invite', 'people') },
-  { state: 'empty' },
+  { state: 'full', others: ['body'], challenge: sample('read', 'mind'), words: 'Two or three cards' },
+  { state: 'full', kept: [sample('walk', 'body')], challenge: sample('walk', 'body'), words: 'Habit kept' },
   { state: 'paused' },
   { state: 'review', challenge: sample('read', 'mind') },
   { state: 'now', challenge: sample('read', 'mind') },
@@ -281,10 +303,10 @@ export function YearGrid({ cells, cellLabel, selected, onSelect }: YearGridProps
         })}
       </div>
       <ul className="ui-yearkey">
-        {KEY.map((c) => (
-          <li key={weekWords(c)}>
+        {KEY.map(({ words, ...c }) => (
+          <li key={words ?? weekWords(c)}>
             <MiniWeek {...c} />
-            {weekWords(c)}
+            {words ?? weekWords(c)}
           </li>
         ))}
       </ul>

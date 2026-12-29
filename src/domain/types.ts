@@ -622,6 +622,10 @@ export interface YearCell {
   light?: boolean
   /** Still to come, and the person chose the card (D63). */
   chosen?: boolean
+  /** The suits of the other cards that ran, newest first (D70). */
+  others?: Suit[]
+  /** Cards that are a habit now, and had their last good week here (D70). */
+  kept?: Pick<Challenge, 'id' | 'suit' | 'title'>[]
 }
 
 /** What happened in one week of the year. */

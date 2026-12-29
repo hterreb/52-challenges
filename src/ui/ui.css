@@ -488,6 +488,12 @@ button.ui-strip-info {
   stroke: none;
 }
 .ui-art-own { fill: var(--art); }
+/* The suit stands clear of the letter. */
+.ui-art-own path {
+  stroke: var(--ground);
+  stroke-width: 5;
+  paint-order: stroke;
+}
 .ui-art-own text { font: 800 21px var(--font-title); }
 
 .ui-mini {
@@ -504,10 +510,42 @@ button.ui-strip-info {
 }
 .ui-mini-frame {
   fill: none;
-  stroke: var(--suit, var(--waiting));
-  stroke-width: 2;
+  stroke: var(--suit);
+  stroke-width: 1.8;
 }
-.ui-mini--short .ui-mini-card,
+.ui-mini-tick {
+  fill: var(--card);
+  stroke: var(--suit);
+  stroke-width: 1.6;
+}
+.ui-mini-tick path {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The table shows between two cards. */
+.ui-mini-strips {
+  stroke: var(--table);
+  stroke-width: 1.6;
+}
+.ui-mini-strips rect { fill: var(--suit); }
+.ui-mini-gap {
+  fill: var(--table);
+  stroke: var(--table);
+  stroke-width: 4;
+}
+.ui-mini--short .ui-mini-strips { opacity: 0.45; }
+.ui-mini-ribbon path {
+  fill: var(--suit);
+  stroke: var(--card);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.ui-mini-ribbon text {
+  fill: var(--card);
+  font: 800 11.5px var(--font-title);
+}
 .ui-mini--review .ui-mini-card {
   stroke: var(--art);
   stroke-width: 2;
@@ -517,7 +555,8 @@ button.ui-strip-info {
   stroke: var(--art);
   stroke-width: 5;
 }
-.ui-mini--empty .ui-mini-card,
+.ui-mini--short .ui-mini-card,
+.ui-mini--paused .ui-mini-card,
 .ui-mini--open .ui-mini-card {
   fill: none;
   stroke: var(--waiting);
@@ -533,23 +572,15 @@ button.ui-strip-info {
   stroke-linecap: round;
 }
 .ui-mini--open .ui-art { stroke-width: 1.6; }
-.ui-mini--paused .ui-mini-card {
-  stroke: var(--boon-edge);
-  stroke-width: 2;
-}
-.ui-mini-bar {
-  stroke: var(--rule);
-  stroke-width: 4;
-  stroke-linecap: round;
-}
-.ui-mini-bar--done { stroke: var(--art); }
-.ui-mini-none {
-  stroke: var(--waiting);
-  stroke-width: 2.4;
+.ui-mini--short { --ground: var(--table); }
+.ui-mini--short .ui-mini-art { opacity: 0.35; }
+.ui-mini-x {
+  stroke: var(--ink);
+  stroke-width: 3.4;
   stroke-linecap: round;
 }
 .ui-mini-pause {
-  stroke: var(--boon-edge);
+  stroke: var(--waiting);
   stroke-width: 5;
   stroke-linecap: round;
 }
@@ -981,7 +1012,8 @@ button.ui-strip-info {
 @media (forced-colors: active) {
   /* The shapes tell the weeks apart, so two colours are enough. */
   .ui-cardicon,
-  .ui-mini {
+  .ui-mini,
+  .ui-mini [class*='ui-suit-'] {
     --suit: CanvasText;
     --waiting: CanvasText;
     --boon-edge: CanvasText;

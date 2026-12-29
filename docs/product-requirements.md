@@ -64,9 +64,9 @@ These are the numbers to build from. The reasons are in Part 3.
 | --- | --- | --- |
 | Full week | All seven days checked in, with enough active days | One boon, and it counts as a good week. No boon if you switched to the light version during that week **[D4]** |
 | Covered week | All seven days reached with days that boons cover, or with paused days | It counts as a good week, but earns no boon **[D28, D48, D67]** |
-| Short week | Fewer than seven days | Nothing is taken away. The app offers the light version |
+| Week not finished (short) | Fewer than seven days | Nothing is taken away. The app offers the light version. The Year view shows an X **[D70]** |
 
-Two kinds of week have no result: a week touched by a pause, unless the goal is reached **[D28]**, and a week with no check-in at all, which shows as empty **[D27]**.
+Two kinds of week have no result: a week touched by a pause, unless the goal is reached **[D28]**, and a week with no check-in at all, which the rules call empty **[D27]**. The Year view shows an X for it too **[D70]**.
 
 ### Boons
 
@@ -108,7 +108,7 @@ After a pause, safety checks are asked again before the card continues **[D32]**
 
 - The Year view shows a calendar year with 52 or 53 weeks, and how many are left. A switch shows next year, which you can plan at any time. Every week has one place, including repeats and pauses, so extending never puts you “behind”. **[D22, D63]**
 - The year is planned in set-up. Weeks you leave open get a recommended card, picked at random. The Year view shows every coming card: a filled icon if you chose it, an outline if it is recommended. You can swap or move it before it starts. In its own week you can swap it, or choose another one, until the first check-in, and after that with a boon. **[D23, D62, D63]**
-- A past week shows its icon and how it ended: full, covered, light, short, paused or empty. **[D64]**
+- A past week shows its icon and how it ended: full, covered, light, not finished or paused. A finished week has a tick. A strip stands for each older card that ran in the same week, and a ribbon with a K marks the week a card became a habit. **[D64, D70]**
 - A random card never has a hidden topic, or a food or fasting clash. The suits stay even, saved cards come first, and no card comes twice while others are left. **[D24]**
 - If a planned card has a safety check, the app asks the check before its Monday and names the risk. **[D24, D73]** A random one starts only after a yes. Without an answer, another card takes the week, and the random one is saved for later. **[D73]** One you planned yourself is asked about once more. Without an answer for two weeks, the card is saved for later and the app stops asking. **[D55]**
 - If a card you chose has to make room, it moves to the next week that was filled at random. If no such week is left, it is saved for later. The app says so only the first time. **[D54, D55]**

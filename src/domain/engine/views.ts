@@ -6,7 +6,7 @@ import type {
 import { addDays, daysBetween, firstMonday, weekDays, weekNo, yearOf } from './dates'
 import {
   MAX_ACTIVE, MAX_BOONS, STEADY_WEEKS, WEEK_DAYS,
-  corner, coverLimit, inStack, live, stage, type Model, type Progress,
+  corner, coverLimit, inStack, isGood, live, stage, type Model, type Progress,
 } from './model'
 import { openPlan, runIdOf } from './plan'
 
@@ -334,6 +334,8 @@ export function yearView(m: Model, year?: number): YearView {
   const mondays: LocalDate[] = []
   for (let id = firstMonday(shown); yearOf(id) === shown; id = addDays(id, WEEK_DAYS)) mondays.push(id)
 
+  // Oldest week first, so the last good one stays.
+  const lastGood = new Map(m.rows.filter((rw) => isGood(rw.result)).map((rw) => [rw.runId, rw.weekId]))
   const filled = mondays
     .filter((weekId) => weekId <= m.thisWeek)
     .map((weekId): { cell: YearCell; detail: YearDetail } => {
@@ -351,6 +353,8 @@ export function yearView(m: Model, year?: number): YearView {
           state: weekId < m.firstWeek ? 'before' : waits ? 'review' : state,
           challenge: rows[0] && face(m.challengeOf(m.runOf(rows[0]).challengeId)!),
           light: rows[0]?.level === 'light' && (state === 'full' || state === 'covered'),
+          others: rows.slice(1).map((rw) => m.challengeOf(m.runOf(rw).challengeId)!.suit),
+          kept: rows.map(m.runOf).filter((run) => run.state === 'kept' && lastGood.get(run.id) === weekId).map((run) => face(m.challengeOf(run.challengeId)!)),
         },
         detail: {
           from: weekId,

@@ -13,7 +13,7 @@ export const WEEK_DAYS = 7
 
 export const live = <T extends Synced>(records: T[]) => records.filter((r) => !r.deleted)
 
-const isGood = (result?: WeekResult) => result === 'full' || result === 'covered'
+export const isGood = (result?: WeekResult) => result === 'full' || result === 'covered'
 
 /** What fills a day (D50). */
 type Filled = Extract<Pip, 'done' | 'rest' | 'covered' | 'paused'>

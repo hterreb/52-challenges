@@ -161,18 +161,30 @@ describe('marks', () => {
         cells={[
           { week: '2027-01-04', state: 'full', challenge: card }, { week: '2027-01-11', state: 'paused' },
           { week: '2027-01-18', state: 'now', challenge: card }, { week: '2027-02-01', state: 'open' },
+          { week: '2027-02-08', state: 'short', challenge: card }, { week: '2027-02-15', state: 'empty', challenge: card },
+          { week: '2027-02-22', state: 'covered', challenge: card, others: ['mind', 'people'], kept: [{ id: 'lib:read', suit: 'mind', title: 'Read' }] },
+          { week: '2027-03-01', state: 'full', light: true, challenge: card },
         ]}
       />,
     )
-    expect(screen.getByRole('img', { name: 'Your year: 1 full, 0 covered, 0 short, 0 empty, 1 paused, this is week 3.' })).toBeTruthy()
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Full week', 'Week covered', 'Light week', 'Short week', 'Empty', 'Paused', 'To look back on', 'This week', 'Planned by you', 'Recommended',
+    expect(screen.getByRole('img', { name: 'Your year: 2 full, 1 covered, 2 not finished, 1 paused, this is week 3.' })).toBeTruthy()
+    expect(screen.getAllByRole('listitem').map((li) => li.lastChild!.textContent)).toEqual([
+      'Full week', 'Week covered', 'Light week', 'Not finished', 'Two or three cards', 'Habit kept', 'Paused', 'To look back on', 'This week', 'Planned by you', 'Recommended',
     ])
     // Each kind of week is drawn in its own way, not only in its own colour (D64).
-    const drawn = [...container.querySelectorAll('.ui-yearkey svg')].map((svg) => svg.getAttribute('class')!.replace(/ ui-suit.*/, '') + svg.querySelectorAll('[clip-path]').length)
-    expect(new Set(drawn).size).toBe(10)
+    const parts = ['[clip-path]', '.ui-mini-strips', '.ui-mini-ribbon']
+    const drawn = [...container.querySelectorAll('.ui-yearkey svg')].map((svg) => svg.getAttribute('class')!.replace(/ ui-suit.*/, '') + parts.map((p) => svg.querySelectorAll(p).length))
+    expect(new Set(drawn).size).toBe(11)
+    // A tick for every finished week, an X for every other one that is over (D70).
+    const marks = (mark: string) => [...container.querySelectorAll('.ui-year .ui-mini')].flatMap((svg, i) => (svg.querySelector(mark) ? [i] : []))
+    expect(marks('.ui-mini-tick')).toEqual([0, 6, 7])
+    expect(marks('.ui-mini-x')).toEqual([4, 5])
+    // A strip for each older card, the oldest at the top, and a K in the suit of the habit (D70).
+    expect([...container.querySelectorAll('.ui-year .ui-mini-strips rect')].map((r) => r.getAttribute('class'))).toEqual(['ui-suit-people', 'ui-suit-mind'])
+    expect(container.querySelector('.ui-year .ui-mini-ribbon')!.getAttribute('class')).toContain('ui-suit-mind')
+    expect(marks('.ui-mini-ribbon')).toEqual([6])
     // The month stands over its first week only.
-    expect([...container.querySelectorAll('.ui-year-month')].map((m) => m.textContent)).toEqual(['Jan', '', '', 'Feb'])
+    expect([...container.querySelectorAll('.ui-year-month')].map((m) => m.textContent)).toEqual(['Jan', '', '', 'Feb', '', '', '', 'Mar'])
   })
 
   it('has an icon for every card of the library, and the first letter on an own one (D64)', () => {
