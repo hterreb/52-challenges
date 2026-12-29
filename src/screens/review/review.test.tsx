@@ -273,7 +273,7 @@ describe('weekly review', () => {
       await choose(/^Add next week’s card/)
       await press('Done')
       await sees('Next week: No alcohol')
-      await press('None of these')
+      await press('None of these. I know the risk')
       await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
       expect(await reviewed()).toBe(3)
       await press('Done')

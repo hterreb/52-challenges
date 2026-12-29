@@ -72,7 +72,7 @@ function Questions({ ask, advice, onAdvice, onDone }: {
   // The support and the emergency number depend on the country, so nothing shows before it is known.
   if (!state) return null
   const { country } = state.settings
-  const { challenge, startsOn, kinds } = ask
+  const { challenge, startsOn, kinds, waits } = ask
   const kind = kinds[step]!
   const { blocks } = safetyChecks[kind]
 
@@ -101,8 +101,6 @@ function Questions({ ask, advice, onAdvice, onDone }: {
   const shared = { kind, country, busy, problem: null, running: !startsOn, onPass: pass }
   // A blocking check has put the card away already, so there is only the way out.
   if (advice) return <SafetyAdvice key="advice" {...shared} onOther={blocks ? () => onDone(true) : stop} />
-  // The workout check only advises, so its card starts without an answer too.
-  const waits = kinds.some((k) => k !== 'workout')
   return (
     <SafetyQuestion
       key={kind}

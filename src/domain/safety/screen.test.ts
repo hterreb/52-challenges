@@ -151,7 +151,8 @@ describe('screenOwn', () => {
 
   it('agrees with the library', () => {
     for (const c of library) {
-      expect(screenOwn(c).refusal, c.title).toBeUndefined()
+      // Only our own card may name 16 hours. The same words from a person are refused (D72).
+      expect(screenOwn(c).refusal, c.title).toBe(c.id === 'lib:overnight-fast' ? 'fastTooLong' : undefined)
       // Walking and stretching carry no check, and neither do their words.
       expect(screenOwn(c).safety, c.title).toBe(c.safety)
     }

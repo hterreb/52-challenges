@@ -207,9 +207,9 @@ describe('morning cards (D38)', () => {
     screenOwn: fixtureScreen,
   })
 
-  it('are the five cards about last night', () => {
+  it('are the cards about last night and the start of the day', () => {
     expect(morning).toEqual([
-      'Sleep enough', 'Same bedtime', 'Overnight fast', 'Phone in the first hour', 'Phone in the bedroom',
+      'Sleep enough', 'Same bedtime', 'Overnight fast', 'Phone in the first hour', 'Phone in the last hour', 'Phone in the bedroom', 'Snooze button',
     ])
   })
 
@@ -230,12 +230,13 @@ describe('card details (D40)', () => {
       (['standard', 'light'] as const).flatMap((level) => (c[level].asks ? [`${c.name}, ${level}: ${c[level].asks}`] : [])),
     )
     expect(asked).toEqual([
-      'Sleep enough, light: time',
       'Same bedtime, standard: time',
       'Same bedtime, light: time',
       'Spending over your limit, standard: limit',
       'Pray, standard: prayer',
       'Pray, light: prayer',
+      'Prayer session, standard: prayer',
+      'Prayer session, light: prayer',
     ])
   })
 

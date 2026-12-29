@@ -45,17 +45,17 @@ export function openPlan(m: Model, at = 0) {
   /** Not hidden, not on a hidden topic, and no habit already. */
   const habits = new Set(m.runs.filter((r) => r.state === 'kept' && !m.replaced(r)).map((r) => r.challengeId))
   const wanted = [...byId.values()].filter((c) => !c.topics.some((t) => settings.hiddenTopics.includes(t)) && !habits.has(c.id))
-  /** What chance may pick (D24): it has no safety check either, and does not clash with a habit. */
+  /** What chance may pick (D24): it does not clash with a habit either. */
   const lucky = new Set(wanted.filter((c) => m.fits(c, [])))
-  const isLucky = (card: CardSetup) => lucky.has(byId.get(card.challengeId)!) && !m.safetyKinds(card).length
+  const isLucky = (card: CardSetup) => lucky.has(byId.get(card.challengeId)!)
 
   /** False for a card that is hidden, gone, or, if chance picked it, not allowed any more. Its week is filled again. */
   const usable = (w: PlanWeek) =>
     // A card that had to make room and then started after all has no second turn.
     byId.has(w.challengeId) && !(w.moved && isRunning(w.challengeId)) && (w.chosen || isLucky(w))
   const isUnanswered = (w: PlanWeek) => !w.cleared && m.safetyKinds(w).length > 0
-  /** The workout check only advises, so it keeps no card from starting (D24). */
-  const mustAnswer = (w: PlanWeek) => !w.cleared && m.safetyKinds(w).some((kind) => kind !== 'workout')
+  /** The workout check only advises, so it keeps no card from starting that the person chose (D24). Chance needs a yes (D73). */
+  const mustAnswer = (w: PlanWeek) => !w.cleared && m.safetyKinds(w).some((kind) => !w.chosen || kind !== 'workout')
   const ready = (w: PlanWeek, others: Run[]) => m.fits(byId.get(w.challengeId)!, others) && !mustAnswer(w)
 
   /** Each run once in every year it had a week in, also one that was swapped for a boon (D62). */
@@ -99,17 +99,24 @@ export function openPlan(m: Model, at = 0) {
   const pick = (week: LocalDate, { not = [], beside = [], holes = 1 }: { not?: string[]; beside?: Run[]; holes?: number } = {}) => {
     const count = uses(yearOf(week))
     const rank = (c: Challenge) => (saved.has(c.id) ? -1 : count(c.id))
-    const pool = [...lucky].filter((c) => !not.includes(c.id) && isLucky(savedSetup(c.id)) && m.fits(c, beside))
+    // A card with a safety check needs time for its question, and the app asks only once: from the list, the person takes it (D73).
+    const canAsk = (c: Challenge) => week > thisWeek && !beside.length && !saved.has(c.id)
+    const pool = [...lucky].filter(
+      (c) => !not.includes(c.id) && m.fits(c, beside) && (canAsk(c) || !m.safetyKinds(savedSetup(c.id)).length),
+    )
     const least = Math.min(...pool.map(rank))
     const near = around(week)
     const first = pool.filter((c) => rank(c) === least)
     const most = holes > first.length || first.every((c) => near.includes(c.id)) ? least + 1 : least
     const suits = near.map((id) => id && m.challengeOf(id)?.suit)
     const crowd = (c: Challenge) => suits.filter((suit) => suit === c.suit).length
+    // The suits have different numbers of cards (D71). One with few cards left waits a little longer, to last the whole year.
+    const left = (c: Challenge) => first.filter((x) => x.suit === c.suit).length || 0.5
+    const turn = new Map(pool.map((c) => [c.suit, (crowd(c) + 0.2) / left(c)]))
     const order = (c: Challenge) => hash(`${settings.planSeed}:${week}:${c.id}`)
     const [best] = pool
       .filter((c) => rank(c) <= most)
-      .sort((a, b) => +near.includes(a.id) - +near.includes(b.id) || crowd(a) - crowd(b) || rank(a) - rank(b) || order(a) - order(b))
+      .sort((a, b) => +near.includes(a.id) - +near.includes(b.id) || turn.get(a.suit)! - turn.get(b.suit)! || rank(a) - rank(b) || order(a) - order(b))
     return best && savedSetup(best.id)
   }
 
@@ -148,7 +155,7 @@ export function openPlan(m: Model, at = 0) {
     // No card comes twice in a year while others are left, or close to itself, also after the person moved cards around.
     // The card with the most uses changes first, and of its weeks the latest one.
     const again = () => {
-      const cards = [...lucky].filter((c) => !saved.has(c.id) && isLucky(savedSetup(c.id)))
+      const cards = [...lucky].filter((c) => !saved.has(c.id))
       const years = new Map([...new Set(coming().map((w) => yearOf(w.id)))].map((year) => {
         const count = uses(year)
         return [year, { count, left: Math.min(...cards.map((c) => count(c.id))) }]

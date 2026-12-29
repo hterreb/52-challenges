@@ -23,7 +23,7 @@ const REFUSALS: Partial<Record<Refusal, string>> = {
   habitScoreNeeded: 'Pick a number from 1 to 5 first.',
   habitNotReady: 'It needs a 3 or more to be kept. You can give it more time.',
   needsSafetyCheck: 'That amount needs a safety check. Choose another amount, or finish this card and add it again.',
-  fastTooLong: '12 hours is the longest overnight fast. Choose a shorter one.',
+  fastTooLong: 'A fast you write yourself can be 12 hours at most. Choose a shorter one.',
   notAllowed: 'We can’t save calorie or weight goals. Choose another amount.',
   invalidInput: 'Please give your own amount a few words.',
   unknownRun: 'That card has changed. Please answer again.',
@@ -537,10 +537,10 @@ export function ReviewSheet() {
     const after = nextWith(all)
     const offered = after?.what === 'offer' ? after.card : undefined
     if (!add || !offered) return close(all)
-    // Its safety check comes first (D24). The workout check only advises. Read afresh, because the answer may be a moment old.
+    // Its safety check comes first (D24). Read afresh, because the answer may be a moment old.
     const { askSafety } = engine.todayView(await loadState(), now())
     const ask = askSafety.find((a) => a.startsOn === offered.week && a.challenge.id === offered.challenge.id)
-    if (ask?.kinds.some((kind) => kind !== 'workout')) nav.open('safety', ask.runId)
+    if (ask?.waits) nav.open('safety', ask.runId)
     else await close(all, offered.challenge.id)
   }
 

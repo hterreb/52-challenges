@@ -23,7 +23,7 @@ const SENTENCES: Partial<Record<Refusal, string>> = {
   noOtherCard: 'That’s the only one left for now.',
   needsDetail: 'Add your limit, time or prayer in the card details first.',
   needsSafetyCheck: 'This needs a safety check first, so it can’t be changed here.',
-  fastTooLong: 'A fast can be 12 hours at most.',
+  fastTooLong: 'A fast you write yourself can be 12 hours at most.',
   notAllowed: 'That isn’t something this app can set.',
   invalidInput: 'Something in there doesn’t look right. Have another look.',
 }

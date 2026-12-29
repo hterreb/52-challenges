@@ -252,8 +252,11 @@ function simulate(seed: number) {
       const c = m.challengeOf(w.challengeId)!
       expect(hiddenChallenges, w.id).not.toContain(c.id)
       if (w.chosen) continue
-      expect(m.safetyKinds(w), w.id).toEqual([])
       expect(c.topics.some((t) => hiddenTopics.includes(t)), w.id).toBe(false)
+    }
+    // Chance starts no card with a safety check that had no answer (D73).
+    for (const w of live(s.plan)) {
+      if (w.outcome === 'started' && !w.chosen && !w.cleared) expect(m.safetyKinds(w), w.id).toEqual([])
     }
     for (const { id } of live(s.saved)) expect(open.map((w) => w.challengeId), 'saved and planned').not.toContain(id)
   }

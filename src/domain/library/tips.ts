@@ -45,6 +45,17 @@ export const TIPS: Record<string, Tip> = {
   'lib:takeaway': meals,
   'lib:social-media': blocker,
   'lib:calls-and-texts': blocker,
+  'lib:one-thing': {
+    text: 'Pick one chore for the day, such as the laundry, the post, the dishes or a form. Do nothing else until the timer ends.',
+  },
+  'lib:reflect': {
+    text: 'Three questions to start with. On the last day, ask them about the whole week.',
+    steps: ['What was good?', 'What was hard?', 'What would you like to do differently?'],
+  },
+  'lib:photo-album': {
+    text: 'Take the last year or your last holiday. Sort some photos each day.',
+    steps: ['Choose the year or the trip.', 'Pick the photos you like.', 'Sort them into an album.', 'Share the album with someone.'],
+  },
   'lib:learn': {
     text: 'Blinkist sums up a non-fiction book in about 15 minutes, to read or to listen to.',
     link: { label: 'Open Blinkist', url: 'https://www.blinkist.com' },

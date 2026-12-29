@@ -229,9 +229,9 @@ test('a card asks its safety question again after a pause', async ({ page }) => 
   await reachable(page, 'Answer the safety question')
   await accessible(page)
   await page.getByRole('button', { name: 'Answer the safety question' }).click()
-  await expect(page.getByRole('button', { name: 'None of these' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'None of these. I know the risk' })).toBeVisible()
   await accessible(page)
-  await page.getByRole('button', { name: 'None of these' }).click()
+  await page.getByRole('button', { name: 'None of these. I know the risk' }).click()
   await expect(page.getByRole('button', { name: 'Done for today' })).toBeVisible()
 })
 

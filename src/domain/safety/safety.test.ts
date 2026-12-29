@@ -78,12 +78,12 @@ describe('safety checks', () => {
     expect(advice?.emergency?.body).toMatch(/seizure/)
   })
 
-  it('names everyone who should not fast, and the 12-hour limit', () => {
+  it('names everyone who should not fast, and the 16-hour limit (D72)', () => {
     const text = safetyChecks.fasting.items.join(' ')
-    for (const word of ['under 18', 'pregnant', 'breastfeeding', 'diabetes', 'underweight', 'eating disorder']) {
+    for (const word of ['under 18', 'pregnant', 'breastfeeding', 'diabetes', 'underweight', 'eating disorder', 'medicine']) {
       expect(text).toContain(word)
     }
-    expect(safetyChecks.fasting.limits[0]).toMatch(/^12 hours/)
+    expect(safetyChecks.fasting.limits[0]).toMatch(/^16 hours/)
   })
 
   it('shows only a stop-smoking service for smoking', () => {

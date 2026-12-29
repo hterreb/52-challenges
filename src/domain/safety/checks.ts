@@ -27,7 +27,7 @@ export interface SafetyCheck {
   sources: { label: string; url: string }[]
 }
 
-const answers = { none: 'None of these', some: 'Yes, or I’m not sure' }
+const answers = { none: 'None of these. I know the risk', some: 'Yes, or I’m not sure' }
 const putAway = 'We’ve put this card away. You can bring it back in Settings after you’ve had advice.'
 
 export const safetyChecks: Record<SafetyKind, SafetyCheck> = {
@@ -85,6 +85,7 @@ export const safetyChecks: Record<SafetyKind, SafetyCheck> = {
       'You are under 18',
       'You are pregnant or breastfeeding',
       'You have diabetes',
+      'You take medicine for blood pressure, or medicine that needs food',
       'You are underweight',
       'You have had an eating disorder',
     ],
@@ -96,7 +97,10 @@ export const safetyChecks: Record<SafetyKind, SafetyCheck> = {
       after: putAway,
     },
     blocks: true,
-    limits: ['12 hours is the most. There is no longer setting.'],
+    limits: [
+      '16 hours is the most, and 12 in the light version. There is no longer setting.',
+      'Stop and eat if you feel dizzy, faint or unwell.',
+    ],
     support: 'eating',
     sources: [
       {
@@ -113,6 +117,7 @@ export const safetyChecks: Record<SafetyKind, SafetyCheck> = {
     title: 'Before you work out',
     intro: 'Do any of these apply to you?',
     items: ['You haven’t exercised for some time', 'You have a medical condition'],
+    footnote: 'Too much too soon can cause an injury. Your answer isn’t saved.',
     answers,
     advice: {
       title: 'Speak to a doctor first',

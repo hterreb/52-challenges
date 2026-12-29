@@ -208,6 +208,8 @@ export function read(state: AppState, library: Challenge[], screen: typeof scree
     const { id: runId, level, endedOn } = run
     const amount = amountFor(challengeOf(run.challengeId)!, run)
     const weekIds = new Set(usedWeeks.get(runId))
+    // The days of the card it took over from count too (D62), also if it was stopped before its first check-in.
+    if (run.takesOver && usedWeeks.get(run.takesOver)?.has(run.startedOn)) weekIds.add(run.startedOn)
     for (let id = run.startedOn; id <= thisWeek && (!endedOn || addDays(id, WEEK_DAYS) <= endedOn); id = addDays(id, WEEK_DAYS)) {
       weekIds.add(id)
     }

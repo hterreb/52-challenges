@@ -49,7 +49,7 @@ it('every library challenge can be run for a full week and earns a boon', () => 
   }
 })
 
-it('brings a new card every week of the year by itself, in all suits and without a safety check', () => {
+it('brings a new card every week of the year by itself, in all suits, and starts none with a safety check that had no answer (D73)', () => {
   const game = play(engine.initialState(at(1)))
   game.run({ type: 'completeSetup', hiddenTopics: ['alcohol', 'money'], country: 'GB', seed: 1 }, at(1))
   const suits: Suit[] = []

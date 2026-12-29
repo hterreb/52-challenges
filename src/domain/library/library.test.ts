@@ -54,7 +54,7 @@ describe('library', () => {
       food: c.food,
       note: c.note,
     }))
-    expect(specRows()).toHaveLength(52)
+    expect(specRows()).toHaveLength(81)
     expect(data).toEqual(specRows())
   })
 
@@ -89,8 +89,8 @@ describe('library', () => {
   })
 
   it('has unique ids and short, unique titles', () => {
-    expect(new Set(library.map((c) => c.id)).size).toBe(52)
-    expect(new Set(library.map((c) => c.title)).size).toBe(52)
+    expect(new Set(library.map((c) => c.id)).size).toBe(library.length)
+    expect(new Set(library.map((c) => c.title)).size).toBe(library.length)
     for (const c of library) {
       expect(c.id).toMatch(/^lib:[a-z-]+$/)
       expect(c.title.length, c.title).toBeLessThanOrEqual(28)
@@ -102,7 +102,7 @@ describe('library', () => {
 
   it('opens go-without challenges in the evening, unless they are known in the morning', () => {
     const morning = library.filter((c) => c.suit === 'without' && !c.evening).map((c) => c.name)
-    expect(morning).toEqual(['Phone in the first hour', 'Phone in the bedroom'])
+    expect(morning).toEqual(['Phone in the first hour', 'Phone in the last hour', 'Phone in the bedroom', 'Snooze button'])
     expect(library.filter((c) => c.suit !== 'without' && c.evening)).toEqual([])
   })
 

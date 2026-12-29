@@ -570,6 +570,8 @@ export interface SafetyAsk {
   startsOn?: LocalDate
   /** The checks to show, one after the other. An own amount can bring one of its own (D8). */
   kinds: SafetyKind[]
+  /** The card waits for the answer. Not if the check only advises and the person chose the card (D24, D73). */
+  waits: boolean
 }
 
 export interface TodayView {

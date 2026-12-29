@@ -270,6 +270,14 @@ describe('planning a card', () => {
     await isPlanned({ challengeId: 'lib:pray', detail: 'Compline' })
   })
 
+  it('suggests a limit for the spending card (D71)', async () => {
+    await amountFor('lib:spending')
+    expect(screen.getByText(/Easy: €20 or \$20 a day\. Hard: 10\. Extreme: 0\./)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Your limit'), { target: { value: '0' } })
+    await tap('Put it in week 1')
+    await isPlanned({ challengeId: 'lib:spending', detail: '0' })
+  })
+
   it('asks no “after what?” for a card that is checked in the evening', async () => {
     await amountFor('lib:alcohol')
     expect(screen.queryByText('I’ll do it after…')).toBeNull()
@@ -309,7 +317,7 @@ describe('safety checks for a planned card (D24)', () => {
     await askFromToday()
     await heading('Before Monday', 2)
     expect(await screen.findByText(/Without an answer by Monday, another card takes the week/)).toBeTruthy()
-    const answers = ['None of these', 'Yes, or I’m not sure'].map((name) => screen.getByRole('button', { name }))
+    const answers = ['None of these. I know the risk', 'Yes, or I’m not sure'].map((name) => screen.getByRole('button', { name }))
     expect(new Set(answers.map((b) => b.className)).size).toBe(1)
     fireEvent.click(answers[0]!)
     await isPlanned({ challengeId: id, cleared: true })
@@ -331,7 +339,7 @@ describe('safety checks for a planned card (D24)', () => {
     await tap('Answer the safety question')
     await heading('Before you start', 2)
     screen.getByText('Your first check-in waits for the answer.')
-    await tap('None of these')
+    await tap('None of these. I know the risk')
     await screen.findByRole('button', { name: 'Done for today' })
   })
 

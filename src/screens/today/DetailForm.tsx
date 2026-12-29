@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CardView, DetailKind } from '../../domain/types'
 import { Button, Field, Notice } from '../../ui'
-import { DETAIL_LABELS } from '../cards/text'
+import { DETAIL_LABELS, LIMIT_HINT } from '../cards/text'
 import { useActions } from './actions'
 
 const SAVE: Record<DetailKind, string> = { limit: 'Save limit', time: 'Save time', prayer: 'Save' }
@@ -33,6 +33,7 @@ export function DetailForm({ card, kind, solid }: { card: CardView; kind: Detail
       <Field
         label={kind === 'time' ? QUESTIONS.time : DETAIL_LABELS[kind]}
         type={kind === 'time' ? 'time' : 'text'}
+        hint={kind === 'limit' ? LIMIT_HINT : undefined}
         value={detail}
         maxLength={100}
         onChange={(e) => setDetail(e.target.value)}

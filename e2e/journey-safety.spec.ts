@@ -64,7 +64,7 @@ test('a card chosen in its own week waits for the answer before the first check-
   await expect(page.getByRole('button', { name: 'Done for today' })).toHaveCount(0)
   await ask(page).click()
   await expect(page.getByText('Your first check-in waits for the answer.')).toBeVisible()
-  await tap(page, 'None of these')
+  await tap(page, 'None of these. I know the risk')
   await closed(page)
   await tap(page, 'Done for today')
   await expect(page.getByText('Done. 1 of')).toBeVisible()
@@ -87,7 +87,7 @@ test('“None of these” lets the card start, and the answer itself is not kept
   page.on('console', (m) => said.push(m.text()))
   await chosenFor1(page, 'No alcohol')
   await ask(page).click()
-  await tap(page, 'None of these')
+  await tap(page, 'None of these. I know the risk')
   await closed(page)
   await visit(page, at(1, 1))
   await expect(page.getByRole('img', { name: /No alcohol/ })).toBeVisible()
@@ -154,17 +154,33 @@ test('your own card with a fasting word gets the same check, and a 16-hour fast 
   expect(stored.match(ANSWER)?.[0]).toBeUndefined()
 })
 
-test('chance never gives a card with a safety check, also after many swaps (D24)', async ({ page }) => {
+test('chance can plan a card with a safety check, but it does not start without an answer (D73)', async ({ page }) => {
+  test.slow()
   await setUp(page, at(0, 6, '09:00'))
-  await page.getByRole('button', { name: /Week 2 · / }).click()
-  const week = page.getByRole('dialog', { name: 'Week 2', exact: true })
-  const card = week.getByRole('img').first()
-  for (let i = 0; i < 15; i++) {
-    const was = (await card.getAttribute('aria-label'))!
-    expect(was).not.toMatch(/alcohol|fast|smoke/i)
-    await week.getByRole('button', { name: 'Swap for another card' }).click()
-    await expect(card).not.toHaveAttribute('aria-label', was)
+  await page.getByRole('button', { name: /Week 1 · / }).click()
+  const card = page.getByRole('dialog', { name: 'Week 1', exact: true }).getByRole('img').first()
+  const risky = /No alcohol|Overnight fast|Smoke-free and vape-free|Work out|Strength training/
+  let label = (await card.getAttribute('aria-label'))!
+  for (let i = 0; i < 85 && !risky.test(label); i++) {
+    await tap(page, 'Swap for another card')
+    await expect(card).not.toHaveAttribute('aria-label', label)
+    label = (await card.getAttribute('aria-label'))!
   }
+  const [title] = label.match(risky)!
+  await expect(page.getByRole('dialog').last().getByText('There’s a short question before it starts')).toBeVisible()
   await tap(page, 'Done')
-  expect((await planTitles(page)).join()).not.toMatch(/No alcohol|Overnight fast|Smoke-free/)
+  await usePlan(page)
+
+  await expect(page.getByText(`Next week: ${title}`)).toBeVisible()
+  await ask(page).click()
+  await expect(page.getByRole('dialog').getByRole('button', { name: /I know the risk|Take this card/ })).toBeVisible()
+  await tap(page, 'Ask me later')
+  await closed(page)
+
+  // Another card runs, and the app asks no more.
+  await visit(page, at(1, 1))
+  await expect(page.getByRole('img', { name: /^Week 1\./ })).toBeVisible()
+  await expect(page.getByRole('img', { name: new RegExp(title!) })).toHaveCount(0)
+  await checkInAll(page)
+  await expect(ask(page)).toHaveCount(0)
 })

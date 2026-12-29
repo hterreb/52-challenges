@@ -7,7 +7,7 @@
 **In this document**
 
 1. Product requirements
-2. Challenge library (all 52)
+2. Challenge library
 3. Habit research
 
 The screens, colours and components are in the companion file, `design-guide.html`.
@@ -55,7 +55,7 @@ These are the numbers to build from. The reasons are in Part 3.
 - Each challenge has a task on all seven days. Workouts have four, with three rest days. The light version has five, with the weekend off, unless its text says otherwise. You check in rest days and days off too, and you can take them on any day. **[D50, D60]**
 - You can check in for today, and for every past day of a week until you answer its review. **[D47]**
 - “Go without” challenges can only be checked in from 8 pm, or a time you choose, because the day has to be mostly over. **[D58]**
-- Sleep, bedtime, fasting, phone in the bedroom and phone in the first hour count for the day you wake up, and can be checked in from the morning on. **[D38]**
+- Sleep, bedtime, fasting, the snooze button, phone in the bedroom, and phone in the first and the last hour count for the day you wake up, and can be checked in from the morning on. **[D38]**
 - “Not today” offers to go lighter, pause, or leave it. It saves nothing by itself. **[D36]**
 
 ### How a week ends
@@ -109,8 +109,8 @@ After a pause, safety checks are asked again before the card continues **[D32]**
 - The Year view shows a calendar year with 52 or 53 weeks, and how many are left. A switch shows next year, which you can plan at any time. Every week has one place, including repeats and pauses, so extending never puts you “behind”. **[D22, D63]**
 - The year is planned in set-up. Weeks you leave open get a recommended card, picked at random. The Year view shows every coming card: a filled icon if you chose it, an outline if it is recommended. You can swap or move it before it starts. In its own week you can swap it, or choose another one, until the first check-in, and after that with a boon. **[D23, D62, D63]**
 - A past week shows its icon and how it ended: full, covered, light, short, paused or empty. **[D64]**
-- A random card never has a safety check, a hidden topic, or a food or fasting clash. The suits stay even, saved cards come first, and no card comes twice while others are left. **[D24]**
-- If you planned a card with a safety check yourself, the app asks the check before its Monday. **[D24]** Without an answer for two weeks, the card is saved for later and the app stops asking. **[D55]**
+- A random card never has a hidden topic, or a food or fasting clash. The suits stay even, saved cards come first, and no card comes twice while others are left. **[D24]**
+- If a planned card has a safety check, the app asks the check before its Monday and names the risk. **[D24, D73]** A random one starts only after a yes. Without an answer, another card takes the week, and the random one is saved for later. **[D73]** One you planned yourself is asked about once more. Without an answer for two weeks, the card is saved for later and the app stops asking. **[D55]**
 - If a card you chose has to make room, it moves to the next week that was filled at random. If no such week is left, it is saved for later. The app says so only the first time. **[D54, D55]**
 - The version that was online on 28 December 2026 was a preview. The first version with these rules clears the preview’s data on the phone and starts with set-up. It doesn’t load backup files of the preview, and says so. **[D53]**
 
@@ -188,7 +188,7 @@ Some challenges can hurt some people. These rules are part of the first release,
 | --- | --- | --- |
 | No alcohol | Ask about withdrawal symptoms such as shaking, sweating, a racing heartbeat or seeing things. If yes, don’t start it. Say to get medical help before stopping, and link to local support | Show the warning again on days 1 to 3 of every alcohol week **[D19]** |
 | Smoke-free and vape-free | Link to a local stop-smoking service | Patches, gum and other stop-smoking medicines don’t break the week. Boons can pause it but not cover a day, because the goal is 28 smoke-free days in a row. That is four good weeks in a row of the standard version. The review says so once, and paused weeks don’t break the row **[D7, D31]** |
-| 12-hour overnight fast | Don’t offer it if you are under 18, pregnant, breastfeeding, diabetic, underweight, or have had an eating disorder | 12 hours is the maximum. No longer setting exists. Your own challenges that mention fasting get the same check, and one that names more than 12 hours can’t be saved **[D8]** |
+| 16-hour overnight fast **[D72]** | Don’t offer it if you are under 18, pregnant, breastfeeding, diabetic, underweight, take medicine for blood pressure or medicine that needs food, or have had an eating disorder | 16 hours is the maximum, and 12 in the light version. No longer setting exists. The check says to stop and eat if you feel dizzy, faint or unwell. Your own challenges that mention fasting get the same check, and one that names more than 12 hours can’t be saved **[D8]** |
 | Food challenges | A “hide food challenges” choice in set-up, with no reason asked | No calories, weight, body measurements or before-and-after photos anywhere |
 | Workouts | Suggest speaking to a doctor first if you haven’t exercised for some time or have a medical condition | Four workouts and three rest days a week, also for your own workout cards **[D30, D50]**. Extra sessions earn nothing. The check gives advice and doesn’t block the card |
 
@@ -270,7 +270,7 @@ There is no baseline yet, so set targets after the first test group. Track:
 
 # Part 2. Challenge library
 
-There are 13 challenges in each suit. **Days** is how many active days a week the standard version has. The rest of the seven are rest days or days off **[D50]**. A light version has five, with the weekend off. Workouts and “Four …” have four, “One this week” for takeaway has six, and smoke-free has seven. **[D60]** Spending, bedtime and prayer cards ask for your limit or time. **[D40]** **Check** marks the ones with a safety check, and **Food** marks the ones that can’t run together.
+There are 81 challenges: 21 in Body, and 20 in each of the other suits. **[D71]** **Days** is how many active days a week the standard version has. The rest of the seven are rest days or days off **[D50]**. A light version has five, with the weekend off. Workouts and “Four …” have four, “One this week” for takeaway has six, and smoke-free has seven. **[D60]** Spending, bedtime and prayer cards ask for your limit or time. **[D40]** **Check** marks the ones with a safety check, and **Food** marks the ones that can’t run together.
 
 ## Body
 
@@ -280,7 +280,7 @@ There are 13 challenges in each suit. **Days** is how many active days a week th
 | Work out | 30 minutes | 15 minutes | 4 | Check |
 | Strength | 10 minutes | 5 minutes | 4 | Check |
 | Morning stretch | 10 minutes | 3 minutes | 7 | |
-| Sleep enough | 7 hours or more | In bed by a set time | 7 | |
+| Sleep enough | 8 hours or more | 7 hours or more | 7 | |
 | Same bedtime | Within 30 minutes | Within an hour | 7 | |
 | Take the stairs | Every time you can | Once a day | 7 | |
 | Cook dinner | Every evening | Four evenings | 7 | |
@@ -288,7 +288,15 @@ There are 13 challenges in each suit. **Days** is how many active days a week th
 | Vegetables | At two meals | At one meal | 7 | |
 | Mediterranean-style eating | Two meals a day | One meal a day | 7 | Food |
 | Water with meals | Every meal | Two meals | 7 | |
-| Overnight fast | 12 hours, such as 7 pm to 7 am | No snacks after dinner | 7 | Check, Food |
+| Overnight fast | 16 hours, such as 7 pm to 11 am | 12 hours, such as 7 pm to 7 am | 7 | Check, Food |
+| Walk or cycle short trips | Every short trip | One trip a day | 7 | |
+| Get up every hour | Every hour you sit | Three times a day | 7 | |
+| Dance | 15 minutes | One song | 7 | |
+| Practise your balance | 5 minutes | 2 minutes | 7 | |
+| Floss your teeth | Once a day | Five days a week | 7 | |
+| Morning daylight | 15 minutes outside | 5 minutes outside | 7 | |
+| Watch the sunset | 15 minutes outside | 5 minutes outside | 7 | |
+| Midday rest | 20 minutes | 10 minutes | 7 | |
 
 ## Go without
 
@@ -301,30 +309,44 @@ There are 13 challenges in each suit. **Days** is how many active days a week th
 | Takeaway | None | One this week | 7 | |
 | Social media | None | 30 minutes a day | 7 | |
 | Phone in the first hour | None | None for 20 minutes | 7 | |
+| Phone in the last hour | None | None for 20 minutes | 7 | |
 | Phone beyond calls and texts | All day | After 8 pm | 7 | |
 | Phone in the bedroom | None | Out of reach of the bed | 7 | |
 | TV and streaming | None | One episode a day | 7 | |
 | Games and consoles | None | One hour a day | 7 | |
 | Spending over your limit | You set the daily amount | Write down what you spend | 7 | |
-| Impulse buys | None | Wait 24 hours before buying | 7 | |
+| Non-essential buys | Food, health and basics only | Wait 24 hours before buying | 7 | |
+| Snooze button | None | One snooze | 7 | |
+| Headphones | None | None outside | 7 | |
+| News | None | Once a day | 7 | |
+| Single-use items | None | No bottles or bags | 7 | |
+| Work in the evening | None after 6 pm | None after 8 pm | 7 | |
+| Negativity | None | None before noon | 7 | |
 
 ## Mind
 
 | Challenge | Standard | Light | Days | Notes |
 | --- | --- | --- | --- | --- |
 | Meditate | 13 minutes | 5 minutes | 7 | Suggest eight weeks |
-| Pray | At a set time each day | One short prayer | 7 | |
+| Pray | 15 minutes | One short prayer | 7 | |
+| Prayer session | One hour | 30 minutes | 7 | |
 | Gratitude journal | Three good things | One good thing | 7 | One active day a week after week 1 **[D40]** |
 | Breathing break | 5 minutes | 1 minute | 7 | |
 | Journal | One page | Three lines | 7 | |
 | Read | 20 minutes | Five pages | 7 | |
-| One thing at a time | 30 minutes | 10 minutes | 7 | |
-| Quiet time outside | 15 minutes, no headphones | 5 minutes | 7 | |
+| One chore at a time | 30 minutes | 10 minutes | 7 | |
+| Look back on your day | 30 minutes | 10 minutes | 7 | |
+| Quiet time outside | 30 minutes, no headphones | 15 minutes | 7 | |
+| More quiet time outside | 60 minutes, no headphones | 30 minutes | 7 | |
 | Learn something | 15 minutes | 5 minutes | 7 | |
-| Make something | 20 minutes | 10 minutes | 7 | |
-| Tidy | 10 minutes | One surface | 7 | |
-| Screen-free wind-down | 30 minutes before bed | 10 minutes | 7 | |
+| Write a poem or a song | 20 minutes | 10 minutes | 7 | |
+| Paint or draw | 20 minutes | 10 minutes | 7 | |
+| Repair or craft something | 20 minutes | 10 minutes | 7 | |
+| Quick tidy up | 15 minutes | One surface | 7 | |
+| Tidy up | 30 minutes | One room | 7 | |
+| Screen-free wind-down | 60 minutes before bed | 30 minutes | 7 | |
 | Name your mood | Two sentences | One word | 7 | |
+| Draw your day or mood | One drawing | A quick doodle | 7 | |
 
 ## People and plans
 
@@ -338,11 +360,18 @@ There are 13 challenges in each suit. **Days** is how many active days a week th
 | Plan tomorrow tonight | Three things | One thing | 7 | |
 | Plan an outing | One small step a day | Five steps this week | 7 | **[D61]** |
 | Share a memory | A photo or a story a day | Five days a week | 7 | **[D61]** |
+| Photo album | 20 minutes | 10 minutes | 7 | |
 | Invite someone | One invitation a day | Five days a week | 7 | |
 | Thank someone | Say it or call | Send a text | 7 | |
 | Do a favour | One a day | Five days a week | 7 | |
 | Phones away at the table | Every shared meal | One meal a day | 7 | |
 | Say hello to someone new | One person a day | Five days a week | 7 | |
+| Do something you put off | One thing a day | One small thing a day | 7 | |
+| Paperwork | 15 minutes | One letter or form | 7 | |
+| Go somewhere new | One new place a day | One new street or route | 7 | |
+| Give something away | One thing a day | Five days a week | 7 | |
+| Look after your street | Pick up litter for 10 minutes | Pick up one thing | 7 | |
+| Give a compliment | One a day | Five days a week | 7 | |
 
 ---
 

@@ -1,9 +1,9 @@
-/** The year plan: D22 to D26, D28, D34, D37, D49, D52, D54 and D55. */
+/** The year plan: D22 to D26, D28, D34, D37, D49, D52, D54, D55 and D73. */
 import { describe, expect, it } from 'vitest'
 import { mergeStates } from '../../store/merge'
 import { library } from '../library'
 import { screenOwn } from '../safety'
-import type { AppState, CardSetup, Challenge } from '../types'
+import type { AppState, CardSetup, Challenge, Command } from '../types'
 import { addDays, localDate, mondayOf } from './dates'
 import { at, bigEngine, day, Sim } from './fixtures'
 import { createEngine } from './index'
@@ -32,11 +32,11 @@ const started = (first = 'walk') => {
   if (ask) sim.ok({ type: 'answerSafety', runId: ask.runId, suitable: true })
   return { sim: sim.day(1), walk: `run:${week(1)}:${lib(first)}` }
 }
+/** The real library, with its real words. */
+const real = createEngine({ library, screenOwn })
 const suitsOf = (cards: { challenge: Challenge }[]) => cards.map((c) => c.challenge.suit)
 
 describe('planning the year (D23, D24)', () => {
-  /** The real library, with its real words. */
-  const real = createEngine({ library, screenOwn })
   const setUp = (seed: number, hiddenTopics: Challenge['topics'] = []) => {
     const now = at(day(3))
     const start = real.initialState(now)
@@ -46,21 +46,21 @@ describe('planning the year (D23, D24)', () => {
     return { state, now, coming: real.yearView(state, now).coming }
   }
 
-  it('fills every week to the end of the calendar year, without a safety check or a hidden topic', () => {
+  it('fills every week to the end of the calendar year, without a hidden topic, and asks about each card with a safety check (D73)', () => {
     for (const seed of [1, 2, 3]) {
       const { coming } = setUp(seed, ['prayer', 'money'])
       expect(coming.map((c) => c.week)).toEqual(Array.from({ length: 51 }, (_, i) => week(i + 2)))
       for (const { challenge, needsCheck, canChange } of coming) {
-        expect(challenge.safety, challenge.id).toBeUndefined()
         expect(challenge.topics.some((t) => t === 'prayer' || t === 'money'), challenge.id).toBe(false)
-        expect([needsCheck, canChange]).toEqual([false, true])
+        expect([needsCheck, canChange], challenge.id).toEqual([!!challenge.safety, true])
       }
+      expect(coming.some((c) => c.needsCheck), `seed ${seed}`).toBe(true)
     }
   })
 
   it('uses every card before one comes twice, and no card is far ahead of another', () => {
     const { coming } = setUp(1)
-    const pool = library.filter((c) => !c.safety).map((c) => c.id)
+    const pool = library.map((c) => c.id)
     const times = pool.map((id) => coming.filter((c) => c.challenge.id === id).length)
     expect(Math.max(...times) - Math.min(...times)).toBeLessThanOrEqual(1)
   })
@@ -74,11 +74,22 @@ describe('planning the year (D23, D24)', () => {
   })
 
   it('keeps the suits even over any four weeks, as far as the cards allow', () => {
-    for (const seed of [1, 2, 3]) {
-      const suits = suitsOf(setUp(seed).coming)
-      const windows = Array.from({ length: 49 }, (_, i) => new Set(suits.slice(i, i + 4)).size)
-      expect(Math.min(...windows), `seed ${seed}`).toBeGreaterThanOrEqual(3)
-      expect(windows.filter((n) => n === 4).length, `seed ${seed}`).toBeGreaterThan(40)
+    // With two big topics left out, one suit has few cards. It must not run out in the middle of the year (D71).
+    for (const [hidden, fewest, all] of [[[], 4, 48], [['food'], 4, 48], [['food', 'phones'], 3, 30]] as [Challenge['topics'], number, number][]) {
+      for (const seed of [1, 2, 3]) {
+        const suits = suitsOf(setUp(seed, hidden).coming)
+        const windows = Array.from({ length: suits.length - 3 }, (_, i) => new Set(suits.slice(i, i + 4)).size)
+        const name = `seed ${seed}, without ${hidden.join() || 'nothing'}`
+        expect(Math.min(...windows), name).toBeGreaterThanOrEqual(fewest)
+        expect(windows.filter((n) => n === 4).length, name).toBeGreaterThanOrEqual(all)
+      }
+    }
+  })
+
+  it('has a different card for every week, even without two of the big topics (D71)', () => {
+    for (const hidden of [[], ['food', 'phones'], ['food', 'social'], ['phones', 'social']] as Challenge['topics'][]) {
+      const ids = setUp(1, hidden).coming.map((c) => c.challenge.id)
+      expect(new Set(ids).size, hidden.join()).toBe(ids.length)
     }
   })
 
@@ -778,10 +789,64 @@ describe('a safety check before the start (D24)', () => {
     })
   })
 
+  describe('of a card that chance picked (D73)', () => {
+    /** The first card with a check that chance planned, and the Monday before it. */
+    const byChance = (kind: string) => {
+      for (let seed = 1; seed < 60; seed++) {
+        const now = at(day(1))
+        const start = real.initialState(now)
+        const result = real.reduce(start, { type: 'completeSetup', hiddenTopics: [], country: 'GB', seed }, now)
+        if (!result.ok) throw new Error(result.reason)
+        const state = real.apply(start, result.changes)
+        const card = real.yearView(state, now).coming.find((c) => c.challenge.safety === kind)
+        if (card) return { state, card, id: card.challenge.id, run: `run:${card.week}:${card.challenge.id}`, before: at(addDays(card.week, -7)) }
+      }
+      throw new Error(`no ${kind} by chance`)
+    }
+    const step = (state: AppState, command: Command, now: Date) => {
+      const result = real.reduce(state, command, now)
+      if (!result.ok) throw new Error(result.reason)
+      return real.apply(state, result.changes)
+    }
+    /** Closes every open week, and no card goes on. */
+    const finish = (state: AppState, now: Date) => {
+      const { review } = real.todayView(state, now)
+      if (!review) return state
+      const decisions = review.items.map((i) => ({ runId: i.card.runId, next: 'finish' as const }))
+      return step(state, { type: 'reviewWeek', weeks: review.weeks, decisions }, now)
+    }
+
+    it.each(['alcohol', 'smoking', 'fasting', 'workout'])('%s: starts only after a yes, also if the check only advises', (kind) => {
+      const { state, card, id, run, before } = byChance(kind)
+      expect(real.todayView(state, before).askSafety).toMatchObject([{ runId: run, startsOn: card.week, waits: true }])
+      const said = step(state, { type: 'answerSafety', runId: run, suitable: true }, before)
+      for (const [from, starts] of [[said, true], [state, false]] as const) {
+        const monday = finish(from, at(card.week))
+        const cards = real.todayView(monday, at(card.week)).cards.map((c) => c.challenge)
+        expect(cards).toHaveLength(1)
+        expect(cards[0]!.id === id).toBe(starts)
+        if (!starts) expect(cards[0]!.safety).toBeUndefined()
+      }
+    })
+
+    it('is asked once: without an answer the card waits in the list, and chance leaves it there', () => {
+      const { state, card, id } = byChance('alcohol')
+      let s = finish(state, at(card.week))
+      expect(real.yearView(s, at(card.week)).saved.map((c) => c.challenge.id)).toContain(id)
+      for (let n = 1; n < 20; n++) {
+        const now = at(addDays(card.week, 7 * n))
+        s = finish(s, now)
+        expect(real.yearView(s, now).coming.map((c) => c.challenge.id)).not.toContain(id)
+        expect(real.todayView(s, now).askSafety.map((a) => a.challenge.id)).not.toContain(id)
+      }
+    })
+  })
+
   it('only advises for a workout: the card starts without an answer', () => {
     const { sim, walk } = started()
     plan(sim, 2, 'gym')
     expect(asked(sim)).toEqual([[lib('gym'), week(2)]])
+    expect(sim.view().askSafety[0]!.waits).toBe(false)
     expect(running(on(sim, 2, walk, 'finish'))).toEqual([lib('gym')])
     expect(asked(sim)).toEqual([])
   })

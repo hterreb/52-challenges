@@ -24,7 +24,7 @@ test('a holiday over a week boundary: one boon, and a week that reached its goal
   await visit(page, at(1, 5, '08:00'))
   await pause(page, 'Holiday', at(1, 5), at(2, 2))
   await expect(h1(page)).toHaveText('Paused')
-  await expect(page.getByText('Paused until Tuesday 12 January.')).toBeVisible()
+  await expect(page.getByText('Paused until Tuesday 12 January. No reminders until then')).toBeVisible()
   await boons(page, 0)
 
   await visit(page, at(2, 2))
@@ -81,12 +81,12 @@ test('a health pause: free, ended early, then the safety question and the light 
   await visit(page, at(1, 4, '20:30'))
   await tap(page, 'Answer the safety question')
   await expect(page.getByRole('dialog', { name: 'Welcome back' })).toBeVisible()
-  await tap(page, 'None of these')
+  await tap(page, 'None of these. I know the risk')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
-  await expect(page.getByText('A lighter first week helps: No snacks after dinner. This week then earns no boon.')).toBeVisible()
+  await expect(page.getByText('A lighter first week helps: 12 hours, such as 7 pm to 7 am. This week then earns no boon.')).toBeVisible()
   await tap(page, 'Go lighter')
-  await expect(page.getByRole('img', { name: /No snacks after dinner/ })).toBeVisible()
+  await expect(page.getByRole('img', { name: /12 hours, such as 7 pm to 7 am/ })).toBeVisible()
   await checkInAll(page)
 })
 

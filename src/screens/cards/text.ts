@@ -9,6 +9,9 @@ export const SUITS: Suit[] = ['body', 'without', 'mind', 'people']
 /** The words for the detail a card asks for (D40). */
 export const DETAIL_LABELS: Record<DetailKind, string> = { limit: 'Your limit', time: 'Your bedtime', prayer: 'Which prayer' }
 
+/** A limit to start from (D71). */
+export const LIMIT_HINT = 'Easy: €20 or $20 a day. Hard: 10. Extreme: 0.'
+
 /** The kind of detail any amount of this challenge asks for. */
 export const detailKind = ({ standard, light }: Challenge) => standard.asks ?? light.asks
 

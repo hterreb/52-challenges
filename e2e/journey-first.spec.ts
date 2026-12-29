@@ -20,7 +20,8 @@ test('on a Monday: the card is on the fourth screen, and a check-in is one tap f
 
 test('on a Wednesday: the first card waits for Monday', async ({ page }) => {
   await setUp(page, at(0, 3, '09:00'))
-  const [first] = await planTitles(page)
+  // Chosen, because a card that chance picked may ask its safety question first (D73).
+  await planWeek(page, 1, 'Go for a walk')
   await usePlan(page)
   await expect(h1(page)).toHaveText('Starts Monday')
   await expect(page.getByText('Your first card starts on Monday 4 January.')).toBeVisible()
@@ -28,19 +29,17 @@ test('on a Wednesday: the first card waits for Monday', async ({ page }) => {
 
   await visit(page, at(1, 1, '20:00'))
   await expect(h1(page)).toHaveText('Monday')
-  await expect(page.getByRole('img', { name: new RegExp(`^Week 1\\. ${first}\\b`) })).toBeVisible()
+  await expect(page.getByRole('img', { name: /^Week 1\. Go for a walk\b/ })).toBeVisible()
   await tap(page, 'Done for today')
   await expect(page.getByText('Done. 1 of')).toBeVisible()
 })
 
-test('a plan left to chance: 52 cards, and no card twice while others are left', async ({ page }) => {
+test('a plan left to chance: 52 cards, and none of them twice', async ({ page }) => {
   await setUp(page)
   const titles = await planTitles(page)
   expect(titles).toHaveLength(52)
-  // Nothing comes back before the other cards have had their turn.
-  const firstRepeat = titles.findIndex((t, i) => titles.indexOf(t) < i)
-  expect(firstRepeat, 'weeks before a card repeats').toBeGreaterThanOrEqual(35)
-  for (const risky of ['No alcohol', 'Overnight fast', 'Smoke-free and vape-free']) expect(titles).not.toContain(risky)
+  // There are more cards for chance than weeks (D71), so nothing comes back.
+  expect(new Set(titles).size).toBe(52)
 })
 
 test('set up on a Monday, the card that runs already can be swapped or chosen until its first check-in (D23)', async ({ page }) => {
@@ -64,7 +63,7 @@ test('set up on a Monday, the card that runs already can be swapped or chosen un
 
 test('a plan chosen week by week keeps every choice', async ({ page }) => {
   await setUp(page, at(0, 3, '09:00'))
-  const wanted = ['Go for a walk', 'Meditate', 'Write a journal', 'Tidy up', 'Eat vegetables', 'No impulse buys']
+  const wanted = ['Go for a walk', 'Meditate', 'Write a journal', 'Tidy up', 'Eat vegetables', 'Buy only the essentials']
   for (const [i, title] of wanted.entries()) await planWeek(page, i + 1, title)
   expect((await planTitles(page)).slice(0, wanted.length)).toEqual(wanted)
   await usePlan(page)

@@ -159,7 +159,7 @@ test('a step of a sheet starts at its top, and the message leaves the answers fr
   await expect(message).toBeVisible()
   await sheet.getByRole('button', { name: 'Answer the safety question' }).click()
   const question = page.getByRole('dialog').last()
-  for (const name of ['None of these', 'Yes, or I’m not sure', 'Ask me later', 'Close']) {
+  for (const name of ['None of these. I know the risk', 'Yes, or I’m not sure', 'Ask me later', 'Close']) {
     const button = (await question.getByRole('button', { name }).boundingBox())!
     const said = (await message.boundingBox())!
     const apart =

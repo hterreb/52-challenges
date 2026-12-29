@@ -66,7 +66,7 @@ export async function usePlan(page: Page) {
 /** Answers the safety question of a card, and waits for the sheet to be gone. */
 export async function passSafety(page: Page) {
   await tap(page, 'Answer the safety question')
-  await tap(page, 'None of these')
+  await tap(page, 'None of these. I know the risk')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 

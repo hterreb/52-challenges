@@ -39,7 +39,7 @@ export function SafetyQuestion({ kind, suit, country, busy, problem, onPass, onS
           ))}
         </ul>
       )}
-      {!running && check.footnote && <p className="ui-quiet">{check.footnote}</p>}
+      {!running && check.footnote && <p>{check.footnote}</p>}
       {about.note && <p className="ui-quiet">{about.note}</p>}
       {check.limits.map((limit) => (
         <p key={limit} className="ui-quiet">

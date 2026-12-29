@@ -167,6 +167,23 @@ describe('swapping a card for a boon (D62)', () => {
     expect(sim.boons).toBe(0)
   })
 
+  it('keeps the days before the second swap if two phones swap the same card in different weeks', () => {
+    const { sim, old } = onWednesday()
+    const start = sim.state
+    sim.ok(swap(old, 'read'))
+    const first = sim.state
+    // The other phone went on with the old card, and swapped it a week later.
+    sim.state = start
+    sim.check(old, 3, 4, 5, 6, 7)
+    sim.day(8).review()
+    sim.check(old, 8, 9)
+    sim.day(10).ok(swap(old, 'stretch'))
+    const state = mergeStates(first, sim.state)
+    const m = read(state, fixtureLibrary, fixtureScreen, sim.now)
+    const row = m.rowOn(runOf('stretch', 8), day(8))
+    expect(row && m.progress(row).days.slice(0, 2)).toEqual(['done', 'done'])
+  })
+
   it('reads a run that says it took over from itself', () => {
     const { sim, old } = onWednesday()
     const run = sim.state.runs.find((r) => r.id === old)!

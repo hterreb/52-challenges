@@ -49,7 +49,7 @@ export function refusalSentence(reason: Refusal): string {
     case 'tooManyWorkoutDays':
       return 'A workout card has four active days at most.'
     case 'fastTooLong':
-      return 'A fast can be 12 hours at most.'
+      return 'A fast you write yourself can be 12 hours at most.'
     case 'notAllowed':
       return 'This one can’t be saved.'
     case 'invalidInput':
@@ -102,11 +102,11 @@ export function Refused({ reason, country }: { reason: Refusal | 'notSaved'; cou
   if (reason === 'notAllowed' || reason === 'fastTooLong') {
     return (
       <div className="ch-box" role="alert">
-        <b>{reason === 'notAllowed' ? 'We can’t save this one' : '12 hours is the most'}</b>
+        <b>{reason === 'notAllowed' ? 'We can’t save this one' : '12 hours is the most for a fast of your own'}</b>
         <p>
           {reason === 'notAllowed'
             ? 'We never set a goal for weight, calories or body measurements. You could write about something you’d like to do instead.'
-            : 'Longer fasts can be dangerous, so there is no setting for them.'}
+            : 'Longer fasts can be dangerous, so you can’t set one yourself.'}
         </p>
         <p>If food or your body is on your mind a lot, it can help to talk to someone.</p>
         <Support country={country} kind="eating" />

@@ -140,7 +140,7 @@ test('a free slot offers next week’s card, with its safety question first', as
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Next week: No alcohol' })).toBeVisible()
   await checkPage(page, 'review-offer-safety')
-  await page.getByRole('button', { name: 'None of these' }).click()
+  await page.getByRole('button', { name: 'None of these. I know the risk' }).click()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Full week. You earned a boon.')
   await page.goto('/?now=2027-02-01T20:00')

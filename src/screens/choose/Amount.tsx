@@ -5,7 +5,7 @@ import { yearOf } from '../../domain/engine/dates'
 import type { Amount, CardSetup, Challenge, Cue, Level, OwnAmount, Refusal } from '../../domain/types'
 import { dispatch, loadState, now } from '../../store'
 import { Button, ChoiceGroup, ChoiceRow, Field, NumberStepper } from '../../ui'
-import { amountText, DETAIL_LABELS } from '../cards/text'
+import { amountText, DETAIL_LABELS, LIMIT_HINT } from '../cards/text'
 import { CuePicker, draftOf, toCue, type CueDraft } from './CuePicker'
 import { longDate, Refused, refusalSentence } from './text'
 import type { Plan } from './usePlan'
@@ -109,7 +109,7 @@ export function AmountStep({ plan, week, challenge, initialCue, onBack, onDone, 
         <Field
           label={amount.asks === 'time' ? 'What time is your bedtime?' : DETAIL_LABELS[amount.asks]}
           type={amount.asks === 'time' ? 'time' : 'text'}
-          hint="You can add this later. Only you see it, and it stays on your phone."
+          hint={`${amount.asks === 'limit' ? `${LIMIT_HINT} ` : ''}You can add this later. Only you see it, and it stays on your phone.`}
           value={detail}
           maxLength={100}
           onChange={(e) => setDetail(e.target.value)}
