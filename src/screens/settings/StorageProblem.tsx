@@ -2,24 +2,14 @@
 import { Component, useState, type ReactNode } from 'react'
 import { reportError } from '../../monitoring'
 import { useUpdate } from '../../pwa'
-import { loadDevice, useDevice, type StorageProblem } from '../../store'
+import type { StorageProblem } from '../../store'
 import { Button, Screen } from '../../ui'
-import { FILE_WARNING, saveBackup } from './Backup'
+import { SaveBackup } from './Backup'
 import { ENTRY_LEFT, Erase } from './Erase'
 import { t } from '../../i18n'
 
 export function StorageProblemScreen({ problem }: { problem: StorageProblem }) {
-  const last = useDevice()?.lastBackupAt
-  const [message, setMessage] = useState<string>()
   const full = problem === 'full'
-
-  async function save() {
-    try {
-      if (await saveBackup(last)) setMessage(t('Your backup file is ready.'))
-    } catch {
-      setMessage(t('The backup file couldn’t be made either.'))
-    }
-  }
 
   return (
     <Screen title={t('Your phone can’t save')}>
@@ -38,13 +28,7 @@ export function StorageProblemScreen({ problem }: { problem: StorageProblem }) {
         </>
       )}
       <Button onClick={() => location.reload()}>{t('Try again')}</Button>
-      {full && (
-        <Button variant="outline" onClick={() => void save()}>
-          {t('Save a backup')}
-        </Button>
-      )}
-      {full && <p className="ui-quiet">{t(FILE_WARNING)}</p>}
-      <p role="status">{message}</p>
+      {full && <SaveBackup variant="outline" />}
     </Screen>
   )
 }
@@ -54,24 +38,12 @@ function CrashScreen() {
   const { apply } = useUpdate()
   const [message, setMessage] = useState<string>()
 
-  async function save() {
-    try {
-      // Read here: the screen that crashed cannot be trusted to have it.
-      if (await saveBackup((await loadDevice()).lastBackupAt)) setMessage(t('Your backup file is ready.'))
-    } catch {
-      setMessage(t('The backup file couldn’t be made. Reload the app and try again.'))
-    }
-  }
-
   return (
     <Screen title={t('Something went wrong')}>
       <p>{t('The app hit a fault and can’t show this screen. It isn’t anything you did.')}</p>
       <p>{t('Your data is still on this phone. Reloading usually helps, and you can save a backup file first.')}</p>
       <Button onClick={apply}>{t('Reload')}</Button>
-      <Button variant="outline" onClick={() => void save()}>
-        {t('Save a backup')}
-      </Button>
-      <p className="ui-quiet">{t(FILE_WARNING)}</p>
+      <SaveBackup variant="outline" />
       <p role="status">{message}</p>
       <p>{t('If it keeps happening, you can erase everything and start again.')}</p>
       <Erase onErased={(removed) => (removed ? apply() : setMessage(t(ENTRY_LEFT)))} />

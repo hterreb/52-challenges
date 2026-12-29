@@ -2,10 +2,11 @@
 
 > summary: Rules that were settled after the first draft of the spec, with the reason for each.
 > They win over `product-requirements.md` and `design-guide.html` where those are unclear.
-> IDs (D1 to D79) are stable. Code comments and tests refer to them.
+> IDs (D1 to D86) are stable. Code comments and tests refer to them.
 > D22 to D50 come from the spec audit on 28 December 2026. Where they differ from D1 to D21, they win.
 > D58 to D65 come from the first test on a phone on 28 December 2026. Where they differ from older ones, they win.
-> Replaced: D1 and D2 in full, the 28-day count in D7 (see D31), the noon limit in D10 (see D47), and the 52 weeks from the first Monday in D23 and D49 (see D63). All others still apply.
+> D80 to D86 are the answers of the owner on 29 December 2026 to a review of D74 to D79. Where they differ from older ones, they win.
+> Replaced: D43 and D77 in full, the legal gate in D14 and D78 and the 400 copies in D78 (see D80 and D81), D1 and D2 in full, the 28-day count in D7 (see D31), the noon limit in D10 (see D47), and the 52 weeks from the first Monday in D23 and D49 (see D63). All others still apply.
 
 | ID | Decision | Why |
 | --- | --- | --- |
@@ -86,6 +87,13 @@
 | D77 | A backup is a text file (`.txt`) with the same content as before. Files that end in `.json` still load. | Browsers do not share `.json` files, so the phone could only download it. As text, the share menu can offer Google Drive, iCloud and mail. |
 | D78 | Private sync (D14) is finished and has its own switch, `PRIVATE_SYNC` in `src/config.ts`. It stays off, like `SYNC_ENABLED` on the server, until the legal review is done, and it no longer waits for the people list and the outings (this changes D43). The privacy text has a section on it, shown only when the switch is on. “Erase everything” deletes the copy on the server first, and says so. If the server cannot be reached, nothing is erased, because the code to delete the copy would be gone. Someone who wants to erase only this phone turns sync off first. An answer that arrives after erasing writes nothing back. The server holds at most 400 copies, so that sync can never use up the space that reminders need. | The security review of 28 December 2026 found these three faults. The owner asked for sync on 29 December 2026. |
 | D79 | The app speaks English and German. It starts in the first language of the phone that it knows, or else in English. The first screen and Settings can change it. The choice stays on this phone and is not part of a backup. What the app stores stays English, such as a card, an amount or a ready-made cue, and is translated where it is shown. Words that a person wrote are never translated. A German text uses “du” and »…« as quotation marks, because the fonts have no others. The words in a person’s own card are checked in both languages, whatever the language of the app (D8). The people list and the outings are not translated while they are hidden (D43). This replaces “more languages” in D18. | The owner asked for it on 29 December 2026. |
+| D80 | Private sync, the people list and the outing planner are released, in English and in German. `PRIVATE_SYNC` and `SYNC_ENABLED` are on. Sync stays off on each phone until the person turns it on and agrees. The consent and the privacy text name people, phone numbers and outings. The legal review stays open, but nothing waits for it any more. This replaces D43 and the gates in D14 and D78. | The owner decided it: the data is encrypted on the phone, and only the person has the key. |
+| D81 | The server has no limit on the number of copies, only on the size of the database: a new copy is refused above 400 MB, a change to an existing copy above 450 MB. Each person has one copy. A new version replaces the old one, and a copy that no phone has used for 12 months is deleted. This replaces the 400 copies in D78. | The owner asked if the old copy could be overwritten. It always was: 400 was the number of people. The free plan has 500 MB, and the reminders need a part of it. |
+| D82 | When a swap brings a card with a safety check, the check comes at once: keep the card, or swap it again. “None of these” keeps the card for that week. If the week is next week, the answer counts as the safety check. For a later week, the question comes again in the week before (D24). Leaving without an answer keeps the card in the plan, and the question open. This changes D74. | The owner asked for it. A risk is easier to judge when the card appears. |
+| D83 | After a review with a good week, a small window says what the week brought and how many good weeks are left until another card fits. Today and the review do not say it any more. The window does not come when a card was kept as a habit in the same review. The hints on people and outings are in the card details, not on Today. The names to pick from take one row. | Today has to fit on one screen (D59), in German too. |
+| D84 | A backup file is encrypted with a password that the person chooses, and ends in `.52b`. The key comes from the password with PBKDF2 (SHA-256, 600,000 rounds), and the content is locked with AES-256-GCM. The password has at least 10 characters. The app asks for it twice, before the first backup. The phone keeps the key, not the password, so later backups need no typing. Nobody can reset the password. Files from before still load. Chrome and its relatives share only endings they know, so a shared file there is called `.52b.txt`. Both names load. This replaces D77. | The owner asked for an encrypted file with its own ending. A backup holds the journal, and it often lies in a cloud drive. |
+| D85 | A direct backup to Google Drive is planned, not built (`roadmap.md`). | The owner chose “Plan it”. |
+| D86 | “Dance” is medium, not easy (D75). German words: Mind is “Geist”, People and plans is “Beziehungen und Pläne”, and Look back is “Reflektieren”. The list of people is called “Kontakte”. The German safety texts are shown before a clinician has read them. | The owner chose it in the review. |
 
 ## Open, and only a person can close them
 
@@ -93,5 +101,5 @@
 2. Five people try the card and boon screens.
 3. A small group tests on real iPhones and Android phones.
 4. The trademark check for “52 Chaser” (D16) and the logo (D51).
-5. A legal review of sync and of the privacy text, in English and in German. After it, sync can be switched on (`deploy.md`, “Private sync”).
+5. A legal review of sync and of the privacy text, in English and in German. Sync is on since D80. Encrypted data that belongs to one person is still personal data under the GDPR.
 6. The launch countries. Partner links (D65) are one way for the app to make money. Someone has to join each partner programme first.

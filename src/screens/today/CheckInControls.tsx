@@ -3,8 +3,6 @@ import type { CardView, LocalDate } from '../../domain/types'
 import { useNav } from '../../nav'
 import { useAppState } from '../../store'
 import { Button, ChipGroup, Field, NumberStepper, TextArea } from '../../ui'
-import { SECOND_RELEASE } from '../../config'
-import { PersonSuggestion } from '../people'
 import { useActions, type Entry } from './actions'
 import { Timer } from './Timer'
 import { t, tr } from '../../i18n'
@@ -71,11 +69,13 @@ export function CheckInControls({ card, date, short }: { card: CardView; date: L
   if (checkType === 'person') {
     return (
       <div className="ui-stackv">
-        {names.length > 0 && <ChipGroup legend={t('Your people')} hideLegend options={names} value={person} onChange={setPerson} />}
+        {names.length > 0 && (
+          <div className="td-names">
+            <ChipGroup legend={t('Your people')} hideLegend options={names} value={person} onChange={setPerson} />
+          </div>
+        )}
         <Field label={t('Who was it? (you can leave this empty)')} value={person} onChange={(e) => setPerson(e.target.value)} />
         {button({ person: person.trim() || undefined })}
-        {/* Under the button, so that checking in stays one tap. */}
-        {SECOND_RELEASE && <PersonSuggestion challengeId={card.challenge.id} onPick={setPerson} />}
       </div>
     )
   }

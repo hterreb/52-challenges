@@ -11,7 +11,7 @@ const APP = 'fifty-two sync v1'
 /** Sizes the content is padded to, so that its size says little. The last one stays within MAX_SYNC_DATA. */
 const BUCKETS = [32, 64, 128, 256, 512, 730].map((kib) => kib * 1024)
 
-const utf8 = (text: string) => new TextEncoder().encode(text)
+export const utf8 = (text: string) => new TextEncoder().encode(text)
 
 export function toBase64(bytes: Uint8Array): string {
   let binary = ''
@@ -19,7 +19,7 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
-const fromBase64 = (text: string): Uint8Array<ArrayBuffer> =>
+export const fromBase64 = (text: string): Uint8Array<ArrayBuffer> =>
   Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (char) => char.charCodeAt(0))
 
 const base64url = (bytes: Uint8Array) => toBase64(bytes).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
@@ -73,7 +73,7 @@ export async function deriveKeys(code: string): Promise<SyncKeys> {
 /** The version is part of the seal: a blob cannot be passed off as another version or for another ID. */
 const aad = (id: string, version: number) => utf8(`${APP}:${id}:${version}`)
 
-async function pipe(bytes: Uint8Array<ArrayBuffer>, stream: CompressionStream | DecompressionStream) {
+export async function pipe(bytes: Uint8Array<ArrayBuffer>, stream: CompressionStream | DecompressionStream) {
   return new Uint8Array(await new Response(new Response(bytes).body!.pipeThrough(stream)).arrayBuffer())
 }
 

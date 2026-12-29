@@ -5,19 +5,17 @@ import type { CardView, TodayView } from '../../domain/types'
 import { useNav } from '../../nav'
 import { LONGEST_HOLIDAY } from '../../net/reminders'
 import { BoonBalance, Button, Card, CardStrip, GoodWeekTrack, Notice, Screen, Stack } from '../../ui'
-import { SECOND_RELEASE } from '../../config'
-import { OutingHint } from '../people'
 import { useActions } from './actions'
 import { CheckInControls } from './CheckInControls'
 import { DetailAsk } from './DetailForm'
 import { DETAIL_LABELS } from '../cards/text'
-import { inWords, longDate, restWord, restWords, weekday, whereTo } from './format'
+import { longDate, restWord, restWords, weekday, whereTo } from './format'
 import { KeptChecks } from './KeptChecks'
 import { loadClosed, saveClosed } from './local'
 import { OpenDays, openDays } from './OpenDays'
 import { ReviewEntry } from './ReviewEntry'
 import { SafetyNotice } from './Safety'
-import { t, tn, tr } from '../../i18n'
+import { t, tr } from '../../i18n'
 import './today.css'
 
 export { RunSheet } from './RunSheet'
@@ -260,17 +258,9 @@ export function TodayScreen({ today }: { today: TodayView }) {
         front && (
           <>
             <TodayActions key={front.runId} card={front} today={today} />
-            {SECOND_RELEASE && <OutingHint challengeId={front.challenge.id} />}
             {front.challenge.safety === 'smoking' && <p className="ui-quiet td-say">{tr(safetyChecks.smoking.limits[0]!)}</p>}
           </>
         )
-      )}
-      {!paused && today.goodWeeksToAdd !== undefined && (
-        <p className="ui-quiet td-say">
-          {today.cards.length > 1
-            ? tn(today.goodWeeksToAdd, 'One more good week with your newest card and you can add another.', '{n} more good weeks with your newest card and you can add another.', { n: inWords(today.goodWeeksToAdd), d: today.goodWeeksToAdd })
-            : tn(today.goodWeeksToAdd, 'One more good week with this card and you can add another.', '{n} more good weeks with this card and you can add another.', { n: inWords(today.goodWeeksToAdd), d: today.goodWeeksToAdd })}
-        </p>
       )}
     </Screen>
   )

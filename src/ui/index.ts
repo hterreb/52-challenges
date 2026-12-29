@@ -32,7 +32,7 @@
  * Layout and messages
  *   Screen       { title; right?; children }           renders <main> with the h1
  *   BottomBar    { current: Tab; onSelect(tab) }       Tab = 'today' | 'cards' | 'year'
- *   Sheet        { title; right?; onClose(); children } full-screen dialog, open while mounted
+ *   Sheet        { title; right?; small?; onClose(); children } full-screen dialog, or a small window; open while mounted
  *   Notice       { title; children?; actions?: Button[] }
  *   Badge        { children }                          a chip that is not tappable
  *   Toast        { message?: string; onDone() }        keep it mounted; it calls onDone after 4 s

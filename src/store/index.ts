@@ -2,7 +2,7 @@ import Dexie, { liveQuery, type Subscription } from 'dexie'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { engine } from '../domain/engine'
-import type { AppState, BoonsView, Command, DeviceSettings, ReduceResult, TodayView, YearView } from '../domain/types'
+import type { AppState, BackupLock, BoonsView, Command, DeviceSettings, ReduceResult, TodayView, YearView } from '../domain/types'
 import * as backup from './backup'
 import { now } from './clock'
 import * as store from './db'
@@ -12,7 +12,7 @@ import { currentLanguage } from '../i18n'
 
 export { now } from './clock'
 export { loadDevice, loadState } from './db'
-export { MAX_BACKUP_BYTES, readBackup, type BackupContents, type BackupProblem, type RestoreResult } from './backup'
+export { MAX_BACKUP_BYTES, newLock, readBackup, type BackupContents, type BackupProblem, type RestoreResult } from './backup'
 export { mergeStates } from './merge'
 
 /* ---------- Storage problems ---------- */
@@ -94,15 +94,15 @@ export function saveDevice(patch: Partial<DeviceSettings>): Promise<void> {
   return save(() => store.saveDevice(patch))
 }
 
-export function createBackup(): Promise<{ filename: string; blob: Blob }> {
-  return backup.createBackup().catch((error) => {
+export function createBackup(lock: BackupLock): Promise<{ filename: string; blob: Blob }> {
+  return backup.createBackup(lock).catch((error) => {
     noteProblem(error)
     throw error
   })
 }
 
-export async function restoreBackup(file: Blob): Promise<backup.RestoreResult> {
-  const result = await save(() => backup.restoreBackup(file))
+export async function restoreBackup(file: Blob, opener?: string | BackupLock): Promise<backup.RestoreResult> {
+  const result = await save(() => backup.restoreBackup(file, opener))
   if (result.ok) keepStorage()
   return result
 }

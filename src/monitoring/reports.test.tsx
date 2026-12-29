@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { App } from '../App'
-import { createBackup, dispatch, eraseEverything, loadDevice } from '../store'
+import { createBackup, dispatch, eraseEverything, loadDevice, newLock, readBackup } from '../store'
 import { canReportErrors, reportError, setErrorReports, startErrorReports } from '.'
 
 const loaded = vi.hoisted(() => vi.fn())
@@ -60,7 +60,10 @@ it('shows the switch, off, next to the usage counts; it is not part of a backup'
   await user.click(box)
   await waitFor(async () => expect((await loadDevice()).errorReports).toBe(true))
   await vi.waitFor(() => expect(loaded).toHaveBeenCalled())
-  expect(await (await createBackup()).blob.text()).not.toContain('errorReports')
+  const lock = await newLock('four small words')
+  const read = await readBackup((await createBackup(lock)).blob, lock)
+  expect(read.ok).toBe(true)
+  expect(JSON.stringify(read)).not.toContain('errorReports')
 })
 
 it('sends a report to our own server with no message, breadcrumb, query, hash, extra or variable', async () => {

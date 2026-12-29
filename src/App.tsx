@@ -8,7 +8,7 @@ import { CardSheet, CardsScreen } from './screens/cards'
 import { ChooseScreen, ChooseSheet, OwnSheet, SwapSheet, WaitingScreen, WeekSheet } from './screens/choose'
 import { RemindersSheet, SyncSheet, UsageSheet } from './screens/connect'
 import { OutingsSheet, PeopleSheet } from './screens/people'
-import { ReviewSheet } from './screens/review'
+import { GoodWeekSheet, ReviewSheet } from './screens/review'
 import { CrashGuard, PrivacySheet, SettingsSheet, StorageProblemScreen, SupportSheet } from './screens/settings'
 import { PlanSheet, SetupFlow } from './screens/setup'
 import { DaySheet, KeptChecks, NotTodaySheet, ReviewEntry, RunSheet, SafetyNotice, SafetySheet, TodayScreen } from './screens/today'
@@ -89,6 +89,8 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <SavedSheet />
     case 'swap':
       return <SwapSheet runId={param!} />
+    case 'goodWeek':
+      return <GoodWeekSheet param={param!} />
   }
 }
 

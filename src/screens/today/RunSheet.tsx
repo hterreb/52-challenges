@@ -7,6 +7,7 @@ import { countSwap } from '../../net'
 import { useToday } from '../../store'
 import { Button, Card, ChoiceGroup, ChoiceRow, Field, Notice, NumberStepper, Sheet } from '../../ui'
 import { detailKind } from '../cards/text'
+import { OutingHint, PersonSuggestion } from '../people'
 import { useActions } from './actions'
 import { DetailForm } from './DetailForm'
 import { longDate } from './format'
@@ -143,6 +144,8 @@ export function RunSheet({ runId }: { runId?: string }) {
         <>
           <Card card={card} />
           {card.leaving && <p>{t('This is its last week.')}</p>}
+          <PersonSuggestion challengeId={card.challenge.id} />
+          <OutingHint challengeId={card.challenge.id} />
           {card.canSwap && (
             <Button variant="outline" onClick={swap}>
               {t('Swap for another card')}

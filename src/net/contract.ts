@@ -64,10 +64,11 @@ export interface ReminderCreated {
 /** Longest `data` string, in characters. */
 export const MAX_SYNC_DATA = 1_000_000
 /**
- * The free plan has 500 MB for the whole database, and reminders need theirs. With a paid plan, raise this.
- * ponytail: one network can still take the free places. If that happens, count new copies for each network and day.
+ * How full the whole database may be, in bytes: for a new copy, and for a change to one that is there (D81). The free plan
+ * has 500 MB, and reminders need theirs. With a paid plan, raise both.
+ * ponytail: one network can still fill the room. If that happens, count new copies for each network and day.
  */
-export const MAX_SYNC_COPIES = 400
+export const SYNC_ROOM = { create: 400_000_000, change: 450_000_000 }
 /** A blob that nobody reads or writes for this long is deleted. */
 export const SYNC_EXPIRY_MONTHS = 12
 
@@ -75,7 +76,7 @@ export const SYNC_EXPIRY_MONTHS = 12
  * `/api/sync/:syncId`. The phone derives both values from the sync code.
  * syncId: 22 to 64 base64url characters. Bearer token: 43 to 64 base64url characters.
  * A wrong token answers 403 `forbidden`. When sync is off, GET and PUT answer
- * 503 `sync_off`; DELETE still works. When there is no room for a new copy, PUT answers 507 `full`.
+ * 503 `sync_off`; DELETE still works. When the database is full, PUT answers 507 `full`.
  */
 
 /** `GET`. 404 `not_found` when nothing is stored. */

@@ -98,20 +98,17 @@ describe('people', () => {
     await waitFor(async () => expect((await loadState()).people).toMatchObject([{ name: 'Ana Diaz', phone: '0151 234' }]))
   })
 
-  it('suggests a person on a person check-in only, and hands the name back', async () => {
+  it('suggests a person for a card with a person only', async () => {
     await dispatch({ type: 'savePerson', person: { name: 'Ana', kind: 'friend', phone: '0151 234' } })
-    const onPick = vi.fn()
     const view = render(
       <NavProvider>
-        <PersonSuggestion challengeId="lib:friend" onPick={onPick} />
-        <PersonSuggestion challengeId="lib:relative" onPick={onPick} />
-        <PersonSuggestion challengeId="lib:walk" onPick={onPick} />
+        <PersonSuggestion challengeId="lib:friend" />
+        <PersonSuggestion challengeId="lib:relative" />
+        <PersonSuggestion challengeId="lib:walk" />
       </NavProvider>,
     )
-    const user = userEvent.setup()
-    await user.click(await button('Choose Ana'))
-    expect(onPick).toHaveBeenCalledWith('Ana')
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Choose Ana', 'Add a relative to get a suggestion'])
+    await screen.findByText('You could get in touch with Ana')
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Add a relative to get a suggestion'])
     expect(view.container.querySelector('a')!.getAttribute('href')).toBe('tel:0151234')
   })
 })

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { AppState } from '../domain/types'
 import { dispatch, eraseEverything, exportForSync, loadDevice, loadState } from '../store'
 import { fakeServer } from '../test/server'
-import { MAX_SYNC_COPIES } from './contract'
+import { SYNC_ROOM } from './contract'
 import { decrypt, deriveKeys, encrypt, newCode } from './crypto'
 import { eraseWithReminders } from './reminders'
 import { CopyLeft, deleteFromServer, disableSync, enableSync, noteChange, syncNow } from './sync'
@@ -222,19 +222,13 @@ describe('private sync', () => {
     expect(await stored()).toEqual([])
   })
 
-  it('says when the server has no room (D78)', async () => {
+  it('says when the server has no room, and sends as soon as there is some (D81)', async () => {
     await setUp()
-    await server.DB.prepare(
-      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${MAX_SYNC_COPIES})
-       INSERT INTO sync SELECT 'made-up-' || i, 'x', 1, 'x', 0 FROM n`,
-    ).run()
-    expect(await enableSync()).toBe('full')
-    expect(await stored()).toHaveLength(MAX_SYNC_COPIES)
-    // It goes out as soon as there is room.
-    await server.DB.prepare('DELETE FROM sync WHERE id = ?').bind('made-up-1').run()
+    const { create } = SYNC_ROOM
+    SYNC_ROOM.create = 0
+    expect(await enableSync().finally(() => (SYNC_ROOM.create = create))).toBe('full')
+    expect(await stored()).toEqual([])
     expect(await syncNow()).toBeUndefined()
-    // A copy that is there can still be written.
-    await addPerson('Ana')
-    expect(await syncNow()).toBeUndefined()
+    expect(await stored()).toHaveLength(1)
   })
 })

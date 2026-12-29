@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { APP_DESCRIPTION, APP_NAME, PRIVATE_SYNC, SECOND_RELEASE } from '../../config'
+import { APP_DESCRIPTION, APP_NAME, PRIVATE_SYNC } from '../../config'
 import { countries } from '../../domain/safety'
 import type { AppState, DeviceSettings, Topic } from '../../domain/types'
 import { canReportErrors, setErrorReports } from '../../monitoring'
@@ -84,8 +84,8 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
     <>
       {problem && <p role="alert">{problem}</p>}
       <section className="ui-stackv" aria-label={t('People and support')}>
-        {SECOND_RELEASE && <Row name="people" label={t('People')} />}
-        {SECOND_RELEASE && <Row name="outings" label={t('Outings')} />}
+        <Row name="people" label={t('People')} />
+        <Row name="outings" label={t('Outings')} />
         <Row name="support" label={t('Support')} state={countryName(country)} />
       </section>
 

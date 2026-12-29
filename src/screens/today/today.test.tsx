@@ -544,11 +544,11 @@ const today = () => {
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
 }
 describe('the stack', () => {
-  it('says how many good weeks are left', async () => {
+  it('leaves out how many good weeks are left: the window after a good week says it (D83)', async () => {
     await take('lib:walk')
     render(<App />)
-    await says(/Four more good weeks with this card and you can add another/)
-    none('Add a card')
+    await screen.findByRole('button', { name: 'Done for today' })
+    expect(screen.queryByText(/more good week/)).toBeNull()
   })
 
   it('puts the newest card in front and brings a strip forward with its own controls', async () => {

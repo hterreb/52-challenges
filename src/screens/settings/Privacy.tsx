@@ -11,7 +11,7 @@ export function SyncPrivacy() {
     <>
       <h3>{t('Private sync, only if you agree')}</h3>
       <p>
-        {t('Your phone locks a copy of your data with a code that only you have, and sends the locked copy to our server. We can’t open it. It holds your challenges, check-ins, journal, names, pauses and settings, so it can say something about your health or beliefs. The settings that belong to this phone only are not in it.')}
+        {t('Your phone locks a copy of your data with a code that only you have, and sends the locked copy to our server. We can’t open it. It holds your challenges, check-ins, journal, people with their phone numbers, outings, pauses and settings, so it can say something about your health or beliefs. The settings that belong to this phone only are not in it.')}
       </p>
       <p>{t('The server stores these things:')}</p>
       <ul>
@@ -35,12 +35,12 @@ export function PrivacySheet() {
 
       <h3>{t('On this phone')}</h3>
       <p>
-        {t('Your challenges, check-ins, journal entries, any names you write down, your pauses and your settings. The app doesn’t add a password or encryption of its own, so anyone who can open your phone can read them.')}
+        {t('Your challenges, check-ins, journal entries, the people and phone numbers you add, your outings, your pauses and your settings. The app doesn’t add a password or encryption of its own, so anyone who can open your phone can read them.')}
       </p>
 
       <h3>{t('Backup files you save')}</h3>
       <p>
-        {t('A backup file holds all of that, apart from the settings that belong to this phone only, such as theme and reminders. It isn’t encrypted. Keep it somewhere only you can reach.')}
+        {t('A backup file holds all of that, apart from the settings that belong to this phone only, such as theme and reminders. It is encrypted with your backup password. The app keeps a key made from the password on this phone, so that you don’t have to type it each time, but not the password. Files from before 29 December 2026 aren’t encrypted.')}
       </p>
 
       <h3>{t('Reminders, only if you turn them on')}</h3>

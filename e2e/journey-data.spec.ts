@@ -1,11 +1,11 @@
 /**
- * What happens to the data: backup and restore (D53), offline, what leaves the device, two tabs at once, and that the
- * first release has no way into the second one (D43).
+ * What happens to the data: a locked backup and restore (D53, D84), offline, what leaves the device, two tabs at once,
+ * and two phones in step through the real server (D80).
  */
 import { readFile } from 'node:fs/promises'
 import type { BrowserContext, Page } from '@playwright/test'
 import {
-  at, boons, checkInAll, expect, giveBoon, h1, phoneOnly, playDays, startWith, tab, tap, test, visit, watchConsole,
+  at, boons, checkInAll, expect, giveBoon, h1, PASSWORD, phoneOnly, playDays, saveBackup, startWith, tab, tap, test, visit, watchConsole,
 } from './journey'
 
 phoneOnly()
@@ -26,7 +26,7 @@ async function screens(page: Page) {
 }
 
 const load = (page: Page, name: string, text: string) =>
-  page.getByLabel('Backup file').setInputFiles({ name, mimeType: name.endsWith('.txt') ? 'text/plain' : 'application/json', buffer: Buffer.from(text) })
+  page.getByLabel('Backup file').setInputFiles({ name, mimeType: '', buffer: Buffer.from(text) })
 
 test('a backup from one phone gives the same screens on a fresh one, and a bad file changes nothing', async ({
   page, browser, baseURL, consoleErrors,
@@ -35,9 +35,12 @@ test('a backup from one phone gives the same screens on a fresh one, and a bad f
   await playDays(page, 1, [1, 3])
   const before = await screens(page)
   await tap(page, 'Settings')
-  const [download] = await Promise.all([page.waitForEvent('download'), tap(page, 'Save a backup')])
-  expect(download.suggestedFilename()).toBe('52-chaser-backup-2027-01-06.txt')
+  const download = await saveBackup(page)
+  expect(download.suggestedFilename()).toBe('52-chaser-backup-2027-01-06.52b')
   const file = await readFile(await download.path(), 'utf8')
+  // Nothing in it can be read (D84).
+  expect(Object.keys(JSON.parse(file)).sort()).toEqual(['app', 'data', 'format', 'iv', 'salt'])
+  expect(file).not.toMatch(/walk|checkIns|2027/)
 
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, locale: 'en-GB', timezoneId: 'Europe/London' })
   const other = await context.newPage()
@@ -46,7 +49,7 @@ test('a backup from one phone gives the same screens on a fresh one, and a bad f
   await tap(other, 'Yes, I’m 18 or over')
 
   const damaged = JSON.parse(file)
-  damaged.data.checkIns[0].date = 'yesterday'
+  damaged.iv = 7
   for (const [text, message] of [
     [file.slice(0, file.length / 2), 'That file couldn’t be read.'],
     [JSON.stringify(damaged), 'Parts of that file are damaged, so nothing was loaded.'],
@@ -63,10 +66,15 @@ test('a backup from one phone gives the same screens on a fresh one, and a bad f
   await expect(h1(other)).toHaveText('Are you 18 or over?')
   await tap(other, 'Yes, I’m 18 or over')
 
-  await load(other, 'backup.txt', file)
+  await load(other, '52-chaser-backup-2027-01-06.52b', file)
+  await other.getByLabel('Its password').fill('four small worms')
+  await tap(other, 'Open the file')
+  await expect(other.getByRole('alert')).toContainText('That password doesn’t open this file.')
+  await other.getByLabel('Its password').fill(PASSWORD)
+  await tap(other, 'Open the file')
   await expect(other.getByText('This backup was made on 6 January 2027.')).toBeVisible()
   await expect(other.getByRole('listitem').filter({ hasText: '2 check-ins' })).toBeVisible()
-  // The first release has no people and no outings, so it does not count them (D43).
+  // There are no people and no outings in it, so they are not named.
   await expect(other.getByText(/\d+ (people|person|outing)/)).toHaveCount(0)
   await tap(other, 'Replace with this backup')
   await expect(other.getByRole('status')).toHaveText('Your backup is loaded.')
@@ -132,13 +140,13 @@ test('without consent nothing is sent: only the app’s own files are read', asy
   await tap(page, 'Hide this card')
   await tap(page, 'Close')
   await settings(page)
-  for (const sheet of [/^Support/, /^Reminders/, /^Usage counts/, /^Privacy/]) {
+  for (const sheet of [/^Support/, /^People/, /^Outings/, /^Reminders/, /^Usage counts/, /^Private sync/, /^Privacy/]) {
     await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: sheet }).click()
     await expect(page.getByRole('dialog').last().getByRole('heading').first()).toBeVisible()
     await page.getByRole('dialog').last().getByRole('button', { name: 'Close' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(1)
   }
-  await tap(page, 'Save a backup')
+  await saveBackup(page)
   await visit(page, at(2, 1))
   await page.waitForLoadState('networkidle')
 
@@ -215,31 +223,42 @@ test('two tabs cannot spend one boon twice', async ({ page, context, consoleErro
   expect(card.match(/covered/g), card).toHaveLength(1)
 })
 
-test('the first release has no way to people, outings or sync (D43)', async ({ page }) => {
-  await startWith(page, 'One friend a day')
-  const gone = async (where: string) => {
-    for (const name of [/^(People|Outings)$/, /sync/i, /from your (list|people)/i, /add (a )?(person|outing)/i]) {
-      await expect(page.getByRole('button', { name }), where).toHaveCount(0)
-      await expect(page.getByRole('link', { name }), where).toHaveCount(0)
-    }
-  }
-  await gone('Today, on a card with a person')
-  await tap(page, 'Card details')
-  await gone('card details')
-  await tap(page, 'Close')
-  await tab(page, 'Cards')
-  await page.getByRole('button', { name: /Plan an outing/ }).click()
-  await gone('an outing card')
-  await tap(page, 'Close')
+test('two phones stay in step through the real server, which cannot read a word (D80)', async ({ page, browser, baseURL, consoleErrors }) => {
+  const bodies: string[] = []
+  page.on('request', (r) => void (r.url().includes('/api/sync/') && bodies.push(r.postData() ?? '')))
+  await startWith(page, 'Go for a walk')
   await settings(page)
-  await gone('Settings')
-  await page.getByRole('dialog').getByRole('button', { name: /^Privacy/ }).click()
-  await expect(page.getByRole('dialog').last()).not.toContainText(/private sync|people list|outing planner/i)
+  await tap(page, 'People')
+  await tap(page, 'Add a person')
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Alexandra')
+  await tap(page, 'Save')
+  await expect(page.getByText('Alexandra').first()).toBeVisible()
+  await visit(page, at(1, 1), '&sheet=sync')
+  await page.getByRole('checkbox', { name: /I agree/ }).check()
+  await tap(page, 'Turn on sync')
+  await expect(page.getByText(/Last synced/)).toBeVisible()
+  await tap(page, 'Show my code')
+  const code = (await page.getByLabel('Your code').locator('span').allInnerTexts()).join('-')
+  expect(bodies.join('')).toMatch(/"data":"/)
+  expect(bodies.join('')).not.toMatch(/Alexandra|walk/)
 
-  for (const address of ['/people', '/outings', '/sync', '/#sync', `/?now=${at(1, 1)}&tab=people`]) {
-    await page.goto(address)
-    await expect(h1(page), address).toBeVisible()
-    await expect(page.getByRole('dialog'), address).toHaveCount(0)
-    await gone(address)
-  }
+  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, locale: 'en-GB', timezoneId: 'Europe/London' })
+  const other = await context.newPage()
+  watchConsole(other, consoleErrors)
+  await visit(other, at(1, 1, '08:00'))
+  await visit(other, at(1, 1), '&sheet=sync')
+  await other.getByRole('checkbox', { name: /I agree/ }).check()
+  await other.getByLabel('Code from your other phone').fill(code)
+  await tap(other, 'Use this code')
+  await expect(other.getByText(/Last synced/)).toBeVisible()
+  await visit(other, at(1, 1), '&sheet=people')
+  await expect(other.getByText('Alexandra').first()).toBeVisible()
+
+  await visit(page, at(1, 1), '&sheet=sync')
+  await tap(page, 'Delete from the server')
+  await tap(page, 'Yes, delete it')
+  await expect(page.getByRole('button', { name: 'Turn on sync' })).toBeVisible()
+  await context.close()
+  // The browser reports “no copy there yet” as an error. Nothing else may be wrong.
+  expect(consoleErrors.splice(0).filter((line) => !line.includes('404'))).toEqual([])
 })

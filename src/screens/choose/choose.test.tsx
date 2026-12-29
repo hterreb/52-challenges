@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Challenge } from '../../domain/types'
+import type { Challenge, SafetyKind } from '../../domain/types'
 import { engine } from '../../domain/engine'
 import { NavProvider, useNav } from '../../nav'
 import { App } from '../../App'
@@ -111,6 +111,66 @@ describe('a week of the plan', () => {
     await tap('Swap for another card')
     await waitFor(() => expect(shown()).not.toBe(first))
     expect((await planned()).challengeId).not.toBe(challengeId)
+  })
+
+  describe('a swap that brings a safety check asks it at once (D82)', () => {
+    const FAR = '2027-03-01'
+    /** Swaps until chance brings a card with this check, and leaves its question open. */
+    const swapUntil = async (monday: string, kind: SafetyKind) => {
+      show(<WeekSheet week={monday} />)
+      for (let n = 0; n < 90; n++) {
+        const before = (await weekOf(monday)).challengeId
+        await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Swap for another card' }).disabled).toBe(false))
+        await tap('Swap for another card')
+        await waitFor(async () => expect((await weekOf(monday)).challengeId).not.toBe(before))
+        const { challengeId } = await weekOf(monday)
+        const card = library.find((c) => c.id === challengeId)
+        if (card?.safety) await screen.findByText(safetyChecks[card.safety].intro)
+        if (card?.safety === kind) return card
+      }
+      throw new Error(`Chance never brought ${kind}.`)
+    }
+
+    it('keeps the card after “none of these”, and asks again in the week before', async () => {
+      const card = await swapUntil(FAR, 'fasting')
+      screen.getByRole('heading', { name: card.title })
+      screen.getByText('We ask again in the week before it starts.')
+      expect((await weekOf(FAR)).chosen).toBeUndefined()
+      await tap('None of these. I know the risk')
+      await isPlanned({ challengeId: card.id, chosen: true }, FAR)
+      expect((await weekOf(FAR)).cleared).toBeUndefined()
+      await screen.findByText('There’s a short safety check before its Monday.')
+    })
+
+    it('needs no second question in the week before it starts', async () => {
+      const card = await swapUntil(MONDAY, 'fasting')
+      expect(screen.queryByText(/We ask again/)).toBeNull()
+      await tap('None of these. I know the risk')
+      await isPlanned({ challengeId: card.id, chosen: true, cleared: true })
+      await waitFor(() => expect(shown()).toBe(card.title))
+      expect(screen.queryByText(/short question/)).toBeNull()
+    })
+
+    it('puts the card away after “yes”, gives the advice, and shows what came instead', async () => {
+      const card = await swapUntil(FAR, 'alcohol')
+      await tap('Yes, or I’m not sure')
+      await heading('Talk to a doctor first', 2)
+      await waitFor(async () => expect((await loadState()).settings.hiddenChallenges).toEqual([card.id]))
+      await tap('Choose another card')
+      const { challengeId } = await weekOf(FAR)
+      const instead = library.find((c) => c.id === challengeId)
+      if (instead?.safety) await screen.findByText(safetyChecks[instead.safety].intro)
+      else await waitFor(() => expect(shown()).toBe(instead!.title))
+    })
+
+    it('only advises for a workout, and the card can still be kept', async () => {
+      const card = await swapUntil(FAR, 'workout')
+      await tap('Yes, or I’m not sure')
+      await heading('Speak to a doctor first', 2)
+      await tap('Take this card')
+      await isPlanned({ challengeId: card.id, chosen: true }, FAR)
+      expect((await loadState()).settings.hiddenChallenges).toEqual([])
+    })
   })
 
   it('takes a card from the library for this week', async () => {

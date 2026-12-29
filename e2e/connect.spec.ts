@@ -54,7 +54,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('sync: consent first, then a code, then off the server', async ({ page }) => {
-  // A small stand-in for the server, which has sync switched off in the preview.
+  // A small stand-in for the server. journey-data.spec.ts uses the real one.
   let stored: { version: number; data: string } | undefined
   const requests: string[] = []
   await page.route('**/api/**', async (route) => {
@@ -81,13 +81,6 @@ test('sync: consent first, then a code, then off the server', async ({ page }) =
   await page.getByRole('button', { name: 'Yes, delete it' }).click()
   await expect(page.getByRole('button', { name: 'Turn on sync' })).toBeVisible()
   expect(stored).toBeUndefined()
-})
-
-test('sync: the real preview server says it is switched off', async ({ page }) => {
-  await open(page, 'sync')
-  await page.getByRole('checkbox').check()
-  await page.getByRole('button', { name: 'Turn on sync' }).click()
-  await expect(page.getByRole('alert')).toContainText('sync switched off')
 })
 
 test('usage counts: off until agreed', async ({ page }) => {

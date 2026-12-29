@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { applySync, createBackup, dispatch, eraseEverything, exportForSync, loadDevice, loadState, restoreBackup, saveDevice } from '.'
+import { applySync, createBackup, dispatch, eraseEverything, exportForSync, loadDevice, loadState, newLock, readBackup, restoreBackup, saveDevice } from '.'
 import { db, loadStored, replaceStored, TABLES } from './db'
 import { emptyState, fullState } from './testData'
 
@@ -7,8 +7,10 @@ vi.mock('../domain/engine', async () => ({ engine: (await import('./testData')).
 
 const seed = () => db.transaction('rw', TABLES, () => replaceStored(fullState()))
 const file = (content: unknown) => new Blob([typeof content === 'string' ? content : JSON.stringify(content)])
+const PASSWORD = 'four small words'
+/** A file from before D84, which is also what lies inside a locked one. */
 const backupOf = async (edit: (json: any) => void = () => {}) => {
-  const json = JSON.parse(await (await createBackup()).blob.text())
+  const json = JSON.parse(JSON.stringify({ app: 'fifty-two', format: 3, createdAt: new Date().toISOString(), data: await loadStored() }))
   edit(json)
   return file(json)
 }
@@ -71,18 +73,58 @@ describe('backup', () => {
     await seed()
     await saveDevice({ theme: 'dark', sync: { consentAt: 1, code: 'secret-code' } })
     const before = await loadStored()
-    const { filename, blob } = await createBackup()
-    expect(filename).toMatch(/^52-chaser-backup-\d{4}-\d\d-\d\d\.txt$/)
-    const text = await blob.text()
-    expect(text).not.toContain('secret-code')
-    const json = JSON.parse(text)
-    expect(json).toMatchObject({ app: 'fifty-two', format: 3, createdAt: expect.any(String) })
-    expect(Object.keys(json.data).sort()).toEqual([...TABLES].sort())
+    const { filename, blob } = await createBackup(await newLock(PASSWORD))
+    expect(filename).toMatch(/^52-chaser-backup-\d{4}-\d\d-\d\d\.52b$/)
+    const read = await readBackup(blob, PASSWORD)
+    expect(read).toMatchObject({ ok: true, createdAt: expect.any(String) })
+    expect(JSON.stringify(read)).not.toContain('secret-code')
+    expect(Object.keys((read as any).data).sort()).toEqual([...TABLES].sort())
     expect((await loadDevice()).lastBackupAt).toBeGreaterThan(0)
 
     await eraseEverything()
-    expect(await restoreBackup(file(text))).toEqual({ ok: true })
+    expect(await restoreBackup(blob, PASSWORD)).toEqual({ ok: true })
     expect(await loadStored()).toEqual(before)
+  })
+
+  it('locks the file: without the password it says nothing, and no change goes unseen (D84)', async () => {
+    await seed()
+    const { blob } = await createBackup(await newLock(PASSWORD))
+    const outside = JSON.parse(await blob.text())
+    expect(Object.keys(outside).sort()).toEqual(['app', 'data', 'format', 'iv', 'salt'])
+    expect(await readBackup(blob)).toEqual({ ok: false, reason: 'locked' })
+    expect(await restoreBackup(blob, 'four small word')).toEqual({ ok: false, reason: 'wrongPassword' })
+    // One other letter somewhere in the middle.
+    const at = outside.data.length >> 1
+    const data = outside.data.slice(0, at) + (outside.data[at] === 'A' ? 'B' : 'A') + outside.data.slice(at + 1)
+    expect((await readBackup(file({ ...outside, data }), PASSWORD)).ok).toBe(false)
+    expect(await readBackup(file({ ...outside, iv: 1 }), PASSWORD)).toEqual({ ok: false, reason: 'damaged' })
+    expect(await readBackup(file({ ...outside, salt: '?' }), PASSWORD)).toEqual({ ok: false, reason: 'damaged' })
+  })
+
+  it('makes another file each time, from the same password too', async () => {
+    const [one, two] = [await newLock(PASSWORD), await newLock(PASSWORD)]
+    expect(one.key).not.toBe(two.key)
+    const texts = [await createBackup(one), await createBackup(one)].map(({ blob }) => blob.text())
+    expect(await texts[0]).not.toBe(await texts[1])
+  })
+
+  it('opens the files of this phone without the password, and a new phone takes over the lock (D84)', async () => {
+    const lock = await newLock(PASSWORD)
+    await saveDevice({ backupLock: lock })
+    await setUp()
+    const { blob } = await createBackup(lock)
+    expect(await readBackup(blob)).toMatchObject({ ok: true })
+    // The key opens the files, so it must not be in one.
+    expect(JSON.stringify(await readBackup(blob, PASSWORD).then((r) => r.ok && r.data))).not.toContain(lock.key)
+    await eraseEverything()
+    expect(await readBackup(blob)).toEqual({ ok: false, reason: 'locked' })
+    await restoreBackup(blob, PASSWORD)
+    expect((await loadDevice()).backupLock).toEqual(lock)
+    // A phone that has a password of its own keeps it.
+    const own = await newLock('another few words')
+    await saveDevice({ backupLock: own })
+    await restoreBackup(blob, PASSWORD)
+    expect((await loadDevice()).backupLock).toEqual(own)
   })
 
   it('can restore a backup made before set-up', async () => {
@@ -176,7 +218,8 @@ describe('backup', () => {
     ['notABackup', '[]'],
     ['notABackup', '{"app":"other","format":1}'],
     ['preview', '{"app":"fifty-two","format":1,"data":{"settings":{}}}'],
-    ['newerFormat', '{"app":"fifty-two","format":4}'],
+    ['newerFormat', '{"app":"fifty-two","format":5}'],
+    ['damaged', '{"app":"fifty-two","format":4}'],
     ['damaged', '{"app":"fifty-two","format":0.5}'],
   ])('refuses as %s: %s', async (reason, content) => {
     await seed()
@@ -208,7 +251,7 @@ describe('backup', () => {
   it('still hands out the file when the phone is full', async () => {
     await seed()
     vi.spyOn(db.Table.prototype, 'put').mockRejectedValue(new DOMException('full', 'QuotaExceededError'))
-    expect((await createBackup()).blob.size).toBeGreaterThan(100)
+    expect((await createBackup(await newLock(PASSWORD))).blob.size).toBeGreaterThan(100)
   })
 })
 

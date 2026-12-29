@@ -65,7 +65,7 @@ test('a first week, all in German', async ({ page }) => {
   await onlyGerman(page, 'de-done')
   await visit(page, at(2, 1))
   await onlyGerman(page, 'de-review-waiting')
-  await tap(page, /Zurückblicken/)
+  await tap(page, 'Reflektieren')
   await onlyGerman(page, 'de-review')
 })
 
@@ -84,6 +84,7 @@ test('every sheet, in German', async ({ page }) => {
   const sheets = [
     'boons', 'own', 'support', 'usage', 'reminders', 'saved', 'sync', `safety&param=${run}`, `run&param=${run}`, `swap&param=${run}`,
     `notToday&param=${run}`, 'card&param=lib:morning-stretch', 'card&param=lib:overnight-fast', 'week&param=2027-03-01',
+    'people', 'people&param=new', 'outings', 'outings&param=new', 'goodWeek&param=1:1', 'goodWeek&param=2:0', 'privacy',
   ]
   for (const sheet of sheets) {
     await visit(page, at(1, 3), `&sheet=${sheet}`)

@@ -65,7 +65,7 @@ export function SyncSheet() {
           <p className="ui-quiet">{t('You get a long code instead of an account. If you lose it, nobody can get it back.')}</p>
           <CheckRow
             label={t('I agree to a locked copy of my data on the server')}
-            hint={t('It includes my challenges, journal and friends’ names, and can reveal my religious faith and my health.')}
+            hint={t('It includes my challenges, my journal, and the names and phone numbers of my people, and can reveal my religious faith and my health.')}
             checked={agreed}
             onChange={(e) => setAgreed(e.target.checked)}
           />

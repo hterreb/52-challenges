@@ -112,3 +112,18 @@
 .ui-body:has(.td-dense) > .ui-notice {
   padding-block: var(--space-2);
 }
+/* However many people there are, their names take one row, and the good weeks make room for it (D59). */
+.td-names .ui-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  min-width: 0;
+  /* Room for the focus ring, which the scrolling would cut off. */
+  margin: calc(-1 * var(--space-2));
+  padding: var(--space-2);
+}
+.td-names .ui-chip {
+  flex: none;
+}
+.ui-body:has(.td-names) > .ui-track {
+  display: none;
+}

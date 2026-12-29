@@ -69,6 +69,13 @@ async function checkPage(page: Page, name: string) {
   await page.setViewportSize({ width: 390, height: 844 })
 }
 
+/** The small window after a good week (D83). */
+async function goodWeek(page: Page, boon = 'You earned a boon.') {
+  const popup = page.getByRole('dialog', { name: 'That was a good week' })
+  await expect(popup).toContainText(boon)
+  return popup
+}
+
 /** Opens the review from its entry on Today. The open days of this week come first there. */
 async function look(page: Page) {
   const leave = page.getByRole('button', { name: /^Leave (it|them)$/ })
@@ -92,7 +99,10 @@ test('a full week is reviewed while the next one runs', async ({ page }) => {
   await checkPage(page, 'review-amount')
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Keep going' }).click()
-  await expect(page.getByRole('status')).toHaveText('Full week. You earned a boon.')
+  const popup = await goodWeek(page)
+  await expect(popup).toContainText('Three more good weeks with Go for a walk, and you can add another card.')
+  await checkPage(page, 'review-good-week')
+  await popup.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Monday')
   await expect(page.getByText('Last week is ready')).toBeHidden()
@@ -156,7 +166,7 @@ test('three weeks are answered together', async ({ page }) => {
   await page.getByRole('button', { name: 'Show the days' }).click()
   await checkPage(page, 'review-days')
   await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText('Weeks closed.')
+  await goodWeek(page)
 })
 
 test('full week motion runs, and not with reduced motion', async ({ page }) => {

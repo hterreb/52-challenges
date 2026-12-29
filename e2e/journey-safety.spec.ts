@@ -1,7 +1,7 @@
 /** Safety checks (D8, D24, D54, D55), and that no answer is kept anywhere. */
 import type { Page } from '@playwright/test'
 import {
-  answerReview, at, checkInAll, everythingStored, expect, h1, openReview, phoneOnly, planTitles, planWeek, setUp, tab, tap, test, usePlan, visit,
+  answerReview, at, axe, checkInAll, everythingStored, expect, h1, openReview, phoneOnly, planTitles, planWeek, setUp, tab, tap, test, usePlan, visit,
 } from './journey'
 
 phoneOnly()
@@ -158,17 +158,19 @@ test('chance can plan a card with a safety check, but it does not start without 
   test.slow()
   await setUp(page, at(0, 6, '09:00'))
   await page.getByRole('button', { name: /Week 1 · / }).click()
-  const card = page.getByRole('dialog', { name: 'Week 1', exact: true }).getByRole('img').first()
-  const risky = /No alcohol|Overnight fast|Smoke-free and vape-free|Work out|Strength training/
-  let label = (await card.getAttribute('aria-label'))!
-  for (let i = 0; i < 85 && !risky.test(label); i++) {
+  const week = page.getByRole('dialog', { name: 'Week 1', exact: true })
+  const answer = week.getByRole('button', { name: /I know the risk|Take this card/ })
+  for (let i = 0; i < 85 && !(await answer.isVisible()); i++) {
+    const before = await week.innerText()
     await tap(page, 'Swap for another card')
-    await expect(card).not.toHaveAttribute('aria-label', label)
-    label = (await card.getAttribute('aria-label'))!
+    await expect.poll(() => week.innerText()).not.toBe(before)
   }
-  const [title] = label.match(risky)!
-  await expect(page.getByRole('dialog').last().getByText('There’s a short question before it starts')).toBeVisible()
-  await tap(page, 'Done')
+  // The swap asks at once (D82). Leaving without an answer keeps the card in the plan, and the question open.
+  await expect(answer).toBeVisible()
+  const title = await week.getByRole('heading', { level: 3 }).innerText()
+  await axe(page, 'the check after a swap')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/swap-check.png` })
+  await week.getByRole('button', { name: 'Close' }).click()
   await usePlan(page)
 
   await expect(page.getByText(`Next week: ${title}`)).toBeVisible()
@@ -180,7 +182,7 @@ test('chance can plan a card with a safety check, but it does not start without 
   // Another card runs, and the app asks no more.
   await visit(page, at(1, 1))
   await expect(page.getByRole('img', { name: /^Week 1\./ })).toBeVisible()
-  await expect(page.getByRole('img', { name: new RegExp(title!) })).toHaveCount(0)
+  await expect(page.getByRole('img', { name: new RegExp(title) })).toHaveCount(0)
   await checkInAll(page)
   await expect(ask(page)).toHaveCount(0)
 })

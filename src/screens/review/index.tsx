@@ -17,6 +17,8 @@ import { BADGES } from '../year/badges'
 import { t, tn, tr, type Text } from '../../i18n'
 import './review.css'
 
+export { GoodWeekSheet } from './GoodWeek'
+
 const REFUSALS: Partial<Record<Refusal, Text>> = {
   weekNotOver: 'This week isn’t over yet.',
   reviewChanged: 'Something changed in the meantime. Please look once more.',
@@ -215,7 +217,6 @@ function ResultNote({ item, today }: { item: ReviewItem; today: TodayView }) {
           {missedSomething && <p>{t('Nothing is taken away.')}{stillCount(goodWeeksAfter)}</p>}
           {weeks.some((w) => w.boonsFull) && <p>{t(BOONS_FULL)}</p>}
           {item.becomesSteady && <p>{t('This one’s steady.')}{newest && ` ${stack.length === 1 ? t('You can add a second card.') : t('You can add a third card.')}`}</p>}
-          {newest && goodWeeksAfter > card.goodWeeks && goodWeeksAfter === 3 && <p>{t('One more good week and you can add a card.')}</p>}
           {item.suggestEightWeeks && <p>{t('In one study, the benefits of meditation showed at eight weeks, not four.')}</p>}
         </div>
       </div>
@@ -526,7 +527,11 @@ export function ReviewSheet() {
       return setProblem(failed)
     }
     const kept = decisions.some((d) => d.next === 'keep')
-    const won = items.flatMap((i) => i.weeks).filter((w) => w.earnsBoon).length
+    const done = items.flatMap((i) => i.weeks)
+    const won = done.filter((w) => w.earnsBoon).length
+    const good = new Set(done.filter((w) => w.result === 'full' || w.result === 'covered').map((w) => w.weekId)).size
+    // Read afresh: the answers decide which card counts from now on.
+    if (!kept && good && engine.todayView(await loadState(), now()).goodWeeksToAdd) return nav.replace('goodWeek', `${good}:${won}`)
     const closed = several ? t('Weeks closed.') : !won ? t('Week closed.') : tn(won, 'Full week. You earned a boon.', 'Full week. You earned {n} boons.', { n: inWords(won).toLowerCase() })
     nav.toast(kept ? t('This one’s kept. We’ll ask about it once a week.') : closed)
     nav.close()

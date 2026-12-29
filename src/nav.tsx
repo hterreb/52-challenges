@@ -6,7 +6,7 @@ import { Toast, type Tab } from './ui'
 export type SheetName =
   | 'boons' | 'choose' | 'own' | 'settings' | 'support' | 'privacy'
   | 'people' | 'outings' | 'reminders' | 'sync' | 'usage' | 'card' | 'run' | 'review' | 'safety'
-  | 'notToday' | 'day' | 'week' | 'plan' | 'saved' | 'swap'
+  | 'notToday' | 'day' | 'week' | 'plan' | 'saved' | 'swap' | 'goodWeek'
 
 export interface OpenSheet {
   name: SheetName

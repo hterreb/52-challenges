@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { createBackup, dispatch, eraseEverything, loadState, restoreBackup } from '../../store'
+import { createBackup, dispatch, eraseEverything, loadState, newLock, restoreBackup } from '../../store'
 import type { AppState, Command, Suit } from '../types'
 import { setClock } from '../../test/clock'
 import { engine } from '.'
@@ -90,9 +90,10 @@ it('a backup of real use restores to the same state', async () => {
   expect(await dispatch({ type: 'checkIn', runId: runs[0].id, date: day, person: 'Sam' })).toMatchObject({ ok: true })
 
   const before = await loadState()
-  const { blob } = await createBackup()
+  const lock = await newLock('four small words')
+  const { blob } = await createBackup(lock)
   await eraseEverything()
   expect(await loadState()).toMatchObject({ runs: [], plan: [] })
-  expect(await restoreBackup(blob)).toEqual({ ok: true })
+  expect(await restoreBackup(blob, lock)).toEqual({ ok: true })
   expect(await loadState()).toEqual(before)
 })

@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'react'
 import { addDays, localDate } from '../../domain/engine/dates'
-import type { AppState, Instant } from '../../domain/types'
+import type { AppState, BackupLock, Instant } from '../../domain/types'
 import { useNav } from '../../nav'
 import {
-  createBackup, readBackup, restoreBackup, saveDevice, useDevice, useNow,
+  createBackup, loadDevice, newLock, readBackup, restoreBackup, saveDevice, useDevice, useNow,
   type BackupContents, type BackupProblem,
 } from '../../store'
 import { useInstall } from '../../pwa'
-import { Button, Notice } from '../../ui'
+import { Button, Field, Notice } from '../../ui'
 import { MoveToApp } from '../setup/Install'
 import { locale, t, tn, type Text } from '../../i18n'
 import './settings.css'
@@ -19,18 +19,22 @@ const REFUSALS: Record<BackupProblem, Text> = {
   preview: 'This file comes from the preview of the app, which stored its data in another way. It can’t be loaded.',
   newerFormat: 'That backup was made by a newer version of the app. Update the app, then load it again.',
   damaged: 'Parts of that file are damaged, so nothing was loaded. Try another backup.',
+  locked: 'That file is locked with a password.',
+  wrongPassword: 'That password doesn’t open this file.',
 }
 const UNCHANGED: Text = 'What’s on your phone hasn’t changed.'
 const unchanged = (reason: Text) => `${t(reason)} ${t(UNCHANGED)}`
 
-export const FILE_WARNING: Text = 'Anyone who has the file can read it, journal entries too.'
+const SHORTEST_PASSWORD = 10
 
 const day = (at: Instant) =>
   new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).format(at)
 
 /** Share sheet where files can be shared, otherwise a download. False if the person closed the share sheet. */
 async function handOver(blob: Blob, filename: string): Promise<boolean> {
-  const file = new File([blob], filename, { type: blob.type })
+  // Chrome and its relatives share only endings they know, and say so only after the tap. So there the file ends in .txt (D84).
+  const shared = 'userAgentData' in navigator ? `${filename}.txt` : filename
+  const file = new File([blob], shared, { type: blob.type })
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] })
@@ -48,12 +52,111 @@ async function handOver(blob: Blob, filename: string): Promise<boolean> {
   return true
 }
 
-export async function saveBackup(lastBackupAt?: Instant): Promise<boolean> {
-  const { blob, filename } = await createBackup()
-  const saved = await handOver(blob, filename)
-  // Nothing left the app, so the date of the last backup stays as it was.
-  if (!saved) await saveDevice({ lastBackupAt }).catch(() => {})
-  return saved
+/** Makes the lock for the backup files. Asked twice, because nobody can reset it. */
+function ChoosePassword({ onLock, onCancel }: { onLock: (lock: BackupLock) => void; onCancel: () => void }) {
+  const [first, setFirst] = useState('')
+  const [again, setAgain] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string>()
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault()
+    if (first.length < SHORTEST_PASSWORD) return setProblem(t('Use at least {n} characters.', { n: SHORTEST_PASSWORD }))
+    if (first !== again) return setProblem(t('The two passwords aren’t the same.'))
+    setProblem(undefined)
+    setBusy(true)
+    try {
+      const lock = await newLock(first)
+      // A full phone cannot keep it, but must still be able to hand out the file.
+      await saveDevice({ backupLock: lock }).catch(() => {})
+      onLock(lock)
+    } catch {
+      setProblem(t('That did not work. Please try again.'))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="ui-stackv" noValidate onSubmit={(e) => void submit(e)}>
+      <b>{t('Choose a password for your backups')}</b>
+      <p>{t('It locks the file, so only you can open it. Nobody can reset it, not even us. Keep it in your password manager, or write it down.')}</p>
+      <Field
+        label={t('Password')}
+        hint={t('At least {n} characters. Three or four words are easy to remember.', { n: SHORTEST_PASSWORD })}
+        type="password"
+        autoComplete="new-password"
+        value={first}
+        onChange={(e) => setFirst(e.target.value)}
+      />
+      <Field label={t('The same password again')} type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+      {problem && <p role="alert">{problem}</p>}
+      <Button type="submit" disabled={busy}>
+        {t('Use this password')}
+      </Button>
+      <Button variant="quiet" onClick={onCancel}>
+        {t('Cancel')}
+      </Button>
+    </form>
+  )
+}
+
+/**
+ * “Save a backup”. The first time it asks for a password. Saving takes a second tap then, because the share sheet opens only
+ * right after one. `canChange` offers another password.
+ */
+export function SaveBackup({ variant, canChange }: { variant?: 'outline'; canChange?: boolean }) {
+  const [asking, setAsking] = useState(false)
+  // Newer than the one on the phone, or the only one if the phone cannot save.
+  const [chosen, setChosen] = useState<BackupLock>()
+  const [message, setMessage] = useState<string>()
+
+  async function save() {
+    setMessage(undefined)
+    try {
+      const device = await loadDevice()
+      const lock = chosen ?? device.backupLock
+      if (!lock) return setAsking(true)
+      const { blob, filename } = await createBackup(lock)
+      if (await handOver(blob, filename)) return setMessage(t('Your backup file is ready. Keep it somewhere safe.'))
+      // Nothing left the app, so the date of the last backup stays as it was.
+      await saveDevice({ lastBackupAt: device.lastBackupAt }).catch(() => {})
+    } catch {
+      setMessage(t('The backup file couldn’t be made. Please try again.'))
+    }
+  }
+
+  if (asking) {
+    return (
+      <ChoosePassword
+        onCancel={() => setAsking(false)}
+        onLock={(lock) => {
+          setChosen(lock)
+          setAsking(false)
+          setMessage(t('Your password is set. Now save your backup.'))
+        }}
+      />
+    )
+  }
+  return (
+    <>
+      <Button variant={variant} onClick={() => void save()}>
+        {t('Save a backup')}
+      </Button>
+      <p className="ui-quiet">{t('The file is locked with your backup password. If you forget it, nobody can open the file.')}</p>
+      <p role="status">{message}</p>
+      {canChange && (
+        <Button
+          variant="quiet"
+          onClick={() => {
+            setMessage(undefined)
+            setAsking(true)
+          }}
+        >
+          {t('Change the backup password')}
+        </Button>
+      )}
+    </>
+  )
 }
 
 function summary(data: AppState) {
@@ -64,7 +167,7 @@ function summary(data: AppState) {
     count(data.runs.filter((r) => r.state !== 'finished'), '1 card on the go or kept', '{n} cards on the go or kept'),
     count(data.checkIns, '1 check-in', '{n} check-ins'),
     count(data.own, '1 card of your own', '{n} cards of your own'),
-    // Parts of a later release show only where the file holds some (D43).
+    // Not everyone uses these, so they show only where the file holds some.
     ...[count(data.people, '1 person', '{n} people'), count(data.outings, '1 outing', '{n} outings')].filter((line) => !line.startsWith('0 ')),
   ]
 }
@@ -91,15 +194,20 @@ export function LoadBackup() {
   const { goTo, toast } = useNav()
   const input = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<Pending>()
+  const [locked, setLocked] = useState<File>()
+  const [password, setPassword] = useState('')
   const [problem, setProblem] = useState<string>()
 
-  async function choose(file: File) {
+  async function choose(file: File, typed?: string) {
     setProblem(undefined)
     setPending(undefined)
     try {
-      const contents = await readBackup(file)
+      const contents = await readBackup(file, typed)
+      const closed = !contents.ok && (contents.reason === 'locked' || contents.reason === 'wrongPassword')
+      setLocked(closed ? file : undefined)
+      if (!closed) setPassword('')
       if (contents.ok) setPending({ file, contents })
-      else setProblem(unchanged(REFUSALS[contents.reason]))
+      else if (contents.reason !== 'locked') setProblem(unchanged(REFUSALS[contents.reason]))
     } catch {
       setProblem(unchanged(REFUSALS.unreadable))
     }
@@ -107,7 +215,7 @@ export function LoadBackup() {
 
   async function replace() {
     try {
-      const result = await restoreBackup(pending!.file)
+      const result = await restoreBackup(pending!.file, pending!.contents.lock)
       if (!result.ok) {
         setProblem(unchanged(REFUSALS[result.reason]))
         setPending(undefined)
@@ -130,7 +238,6 @@ export function LoadBackup() {
         ref={input}
         className="ui-sr"
         type="file"
-        accept="text/plain,.txt,application/json,.json"
         aria-label={t('Backup file')}
         tabIndex={-1}
         onChange={(e) => {
@@ -139,6 +246,28 @@ export function LoadBackup() {
           if (file) void choose(file)
         }}
       />
+      {locked && (
+        <form
+          className="ui-stackv"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void choose(locked, password)
+          }}
+        >
+          <b>{t('This file is locked')}</b>
+          <Field
+            label={t('Its password')}
+            hint={t('The one you chose when you saved it.')}
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <Button type="submit" variant="outline" disabled={!password}>
+            {t('Open the file')}
+          </Button>
+        </form>
+      )}
       {pending && (
         <Notice
           title={t('Replace what’s on this phone?')}
@@ -168,7 +297,6 @@ export function LoadBackup() {
 export function Backup({ startOn, children }: { startOn?: string; children: ReactNode }) {
   const device = useDevice()
   const at = useNow()
-  const [message, setMessage] = useState<string>()
   const { state: install } = useInstall()
   const kept = useProtected(install === 'installed')
   const last = device?.lastBackupAt
@@ -176,25 +304,14 @@ export function Backup({ startOn, children }: { startOn?: string; children: Reac
   const since = last ? localDate(new Date(last)) : startOn
   const old = since !== undefined && addDays(since, 30) < localDate(at)
 
-  async function save() {
-    setMessage(undefined)
-    try {
-      if (await saveBackup(last)) setMessage(t('Your backup file is ready. Keep it somewhere safe.'))
-    } catch {
-      setMessage(t('The backup file couldn’t be made. Please try again.'))
-    }
-  }
-
   return (
     <>
       <section className="ui-stackv" aria-labelledby="st-backup">
         <h3 id="st-backup">{t('Backup')}</h3>
-        <p>{t('Everything stays on this phone. A backup file brings it to a new one. You can keep it in Google Drive, iCloud or anywhere you like.')}</p>
+        <p>{t('A backup file brings everything to a new phone. You can keep it in Google Drive, iCloud or anywhere you like.')}</p>
         <p>{last ? t('Last backup: {date}.', { date: day(last) }) : t('No backup yet.')}</p>
         {old && <p className="ui-quiet">{t('It’s been more than 30 days. A new one only takes a moment.')}</p>}
-        <Button onClick={() => void save()}>{t('Save a backup')}</Button>
-        <p className="ui-quiet">{t(FILE_WARNING)}</p>
-        <p role="status">{message}</p>
+        <SaveBackup canChange={!!device?.backupLock} />
         <LoadBackup />
         {kept !== undefined && (
           <p>{kept ? t('This phone protects the app’s data.') : t('This phone may clear the app’s data if it runs out of space.')}</p>

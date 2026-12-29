@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import config from '../wrangler.jsonc?raw'
-import { MAX_SYNC_DATA, MAX_USAGE_ENTRIES, USAGE_COUNTERS, USAGE_KEYS } from '../src/net/contract'
+import { PRIVATE_SYNC } from '../src/config'
+import { MAX_SYNC_DATA, MAX_USAGE_ENTRIES, SYNC_ROOM, USAGE_COUNTERS, USAGE_KEYS } from '../src/net/contract'
 import worker from './index'
 import { network, type Env } from './http'
 import { call, ctx, NO_LIMITS, testEnv } from './test-env'
@@ -83,8 +84,32 @@ describe('sync', () => {
     }
   })
 
-  it('is off in the committed configuration', () => {
-    expect(config).toContain('"SYNC_ENABLED": "false"')
+  it('is on in the committed configuration, together with the switch of the app (D80)', () => {
+    expect(PRIVATE_SYNC).toBe(true)
+    expect(config).toContain('"SYNC_ENABLED": "true"')
+  })
+
+  it('keeps one copy for each person: a new one replaces the old one (D81)', async () => {
+    for (let version = 0; version < 5; version++) await put(version, `YQ${version}`)
+    expect(await env.DB.prepare('SELECT version, data FROM sync').all()).toMatchObject({ results: [{ version: 5, data: 'YQ4' }] })
+  })
+
+  it('takes no new copy when the database is nearly full, but changes to one that is there (D81)', async () => {
+    const { create, change } = SYNC_ROOM
+    const other = () => call(env, 'PUT', `/api/sync/${'o'.repeat(32)}`, { token: TOKEN, body: { version: 0, data: 'YQ' } })
+    await put(0)
+    try {
+      // What the database reports is real: a few tables are more than no bytes at all.
+      SYNC_ROOM.create = 0
+      expect(await other()).toMatchObject({ status: 507, body: { error: 'full' } })
+      expect((await put(1)).status).toBe(200)
+      SYNC_ROOM.change = 0
+      expect(await put(2)).toMatchObject({ status: 507, body: { error: 'full' } })
+      expect((await get()).status).toBe(200)
+    } finally {
+      Object.assign(SYNC_ROOM, { create, change })
+    }
+    expect((await other()).status).toBe(200)
   })
 
   it('deletes blobs that were not used for twelve months', async () => {

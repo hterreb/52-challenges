@@ -6,15 +6,16 @@ import { useNav } from '../../nav'
 import { useAppState, useNow } from '../../store'
 import { Button, ChipGroup, Field, Notice, Sheet } from '../../ui'
 import { CallText, DeleteButton, ErrorText, dayText, useSave } from './shared'
+import { t, type Text } from '../../i18n'
 
-const KINDS: { value: Person['kind']; label: string }[] = [
+const KINDS: { value: Person['kind']; label: Text }[] = [
   { value: 'friend', label: 'Friend' },
   { value: 'relative', label: 'Relative' },
   { value: 'other', label: 'Other' },
 ]
 
 export const lastText = (last: LocalDate | undefined, today: LocalDate) =>
-  last ? `Last in a check-in on ${dayText(last, today)}.` : 'Not in a check-in yet.'
+  last ? t('Last in a check-in on {day}.', { day: dayText(last, today) }) : t('Not in a check-in yet.')
 
 /** The browser's own contact picker. Only some Android browsers have it. */
 interface Contacts {
@@ -28,7 +29,7 @@ export function PeopleSheet({ edit }: { edit?: string }) {
   const state = useAppState()
   const person = state?.people.find((p) => p.id === edit)
   return (
-    <Sheet title={edit === 'new' ? 'Add a person' : edit ? 'Edit person' : 'People'} onClose={close}>
+    <Sheet title={edit === 'new' ? t('Add a person') : edit ? t('Edit person') : t('People')} onClose={close}>
       {state && (edit ? (edit === 'new' || person) && <PersonForm person={person} /> : <List state={state} />)}
     </Sheet>
   )
@@ -44,29 +45,29 @@ function List({ state }: { state: AppState }) {
     <>
       {suggestion && (
         <Notice
-          title={`Today you could get in touch with ${suggestion.person.name}`}
+          title={t('Today you could get in touch with {name}', { name: suggestion.person.name })}
           actions={dialable(suggestion.person.phone) && <CallText person={suggestion.person} />}
         >
           {lastText(suggestion.last, today)}
         </Notice>
       )}
-      {!people.length && <p>Add the people you’d like to keep in touch with. Their names stay on this phone.</p>}
+      {!people.length && <p>{t('Add the people you’d like to keep in touch with. They stay on this phone, unless you turn on private sync.')}</p>}
       <ul className="pp-list">
         {people.map((p) => (
           <li key={p.id} className="pp-item">
             <button type="button" className="pp-name" aria-expanded={shown === p.id} onClick={() => setShown(shown === p.id ? undefined : p.id)}>
               <b>{p.name}</b>
-              <span className="ui-quiet">{KINDS.find((k) => k.value === p.kind)!.label}</span>
+              <span className="ui-quiet">{t(KINDS.find((k) => k.value === p.kind)!.label)}</span>
             </button>
             {shown === p.id && (
               <>
                 {!dialable(p.phone) && (
-                  <p>{p.phone ? 'This number can’t be used to call or text. Choose Edit to check it.' : 'To call or text from here, choose Edit and add a phone number.'}</p>
+                  <p>{p.phone ? t('This number can’t be used to call or text. Choose Edit to check it.') : t('To call or text from here, choose Edit and add a phone number.')}</p>
                 )}
                 <div className="ui-actions">
                   <CallText person={p} />
-                  <Button variant="outline" aria-label={`Edit ${p.name}`} onClick={() => open('people', p.id)}>
-                    Edit
+                  <Button variant="outline" aria-label={t('Edit {name}', { name: p.name })} onClick={() => open('people', p.id)}>
+                    {t('Edit')}
                   </Button>
                 </div>
               </>
@@ -75,7 +76,7 @@ function List({ state }: { state: AppState }) {
         ))}
       </ul>
       <div className="ui-grow" />
-      <Button onClick={() => open('people', 'new')}>Add a person</Button>
+      <Button onClick={() => open('people', 'new')}>{t('Add a person')}</Button>
     </>
   )
 }
@@ -96,7 +97,7 @@ function PersonForm({ person }: { person?: Person }) {
       if (contact?.name?.[0]) setName(contact.name[0])
       if (contact?.tel?.[0]) setPhone(contact.tel[0])
     } catch {
-      setError('Your contacts could not be opened. You can type the name instead.')
+      setError(t('Your contacts could not be opened. You can type the name instead.'))
     }
   }
 
@@ -107,23 +108,23 @@ function PersonForm({ person }: { person?: Person }) {
       onSubmit={(e) => {
         e.preventDefault()
         const number = phone.trim()
-        if (number && !dialable(number)) return setError('Check the phone number. Use digits, spaces and + only, or leave it empty.')
+        if (number && !dialable(number)) return setError(t('Check the phone number. Use digits, spaces and + only, or leave it empty.'))
         save({ type: 'savePerson', id: person?.id, person: { name, kind, phone: number || undefined } }, close)
       }}
     >
       {picker && (
         <div>
           <Button variant="outline" onClick={pick}>
-            Pick from contacts
+            {t('Pick from contacts')}
           </Button>
-          <p className="ui-hint">Only the one you pick is copied. Nothing is uploaded.</p>
+          <p className="ui-hint">{t('Only the one you pick is copied.')}</p>
         </div>
       )}
-      <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-      <ChipGroup legend="Who are they?" options={KINDS} value={kind} onChange={setKind} />
-      <Field label="Phone number (optional)" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" />
+      <Field label={t('Name')} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+      <ChipGroup legend={t('Who are they?')} options={KINDS.map((k) => ({ ...k, label: t(k.label) }))} value={kind} onChange={setKind} />
+      <Field label={t('Phone number (optional)')} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" />
       <ErrorText>{error}</ErrorText>
-      <Button type="submit">Save</Button>
+      <Button type="submit">{t('Save')}</Button>
       {person && <DeleteButton what={person.name} onDelete={() => save({ type: 'deletePerson', id: person.id }, close)} />}
     </form>
   )

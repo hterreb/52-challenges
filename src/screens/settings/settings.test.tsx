@@ -1,14 +1,13 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
-import { PRIVATE_SYNC, THEME_COLOR, THEME_COLOR_DARK } from '../../config'
+import { THEME_COLOR, THEME_COLOR_DARK } from '../../config'
 import { db } from '../../store/db'
-import { createBackup, dispatch, eraseEverything, loadDevice, loadState, now, saveDevice } from '../../store'
+import { createBackup, dispatch, eraseEverything, loadDevice, loadState, newLock, now, saveDevice } from '../../store'
 import { StorageProblemScreen, SupportSheet } from '.'
 import { NavProvider } from '../../nav'
 import { newCode } from '../../net/crypto'
-import { SyncPrivacy } from './Privacy'
 
 const user = userEvent.setup()
 const click = async (name: string | RegExp) => user.click(await screen.findByRole('button', { name }))
@@ -20,6 +19,7 @@ const openSettings = async () => {
 }
 const load = async (content: string) =>
   user.upload(await screen.findByLabelText('Backup file'), new File([content], 'b.json', { type: 'application/json' }))
+const PASSWORD = 'four small words'
 const setUp = () => dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
 
 beforeEach(async () => {
@@ -51,17 +51,22 @@ it('changes the language at once, and keeps it (D79)', async () => {
   expect(document.documentElement.lang).toBe('en')
 })
 
-it('describes private sync in the privacy text only where sync is offered (D78)', async () => {
-  const { unmount } = render(<SyncPrivacy />)
-  screen.getByRole('heading', { name: 'Private sync, only if you agree' })
-  screen.getByText(/no phone has used for 12 months/)
-  unmount()
+it('offers private sync, off, and describes it in the privacy text (D80)', async () => {
   await openSettings()
-  expect(PRIVATE_SYNC).toBe(false)
-  expect(screen.queryByRole('button', { name: /Private sync/ })).toBeNull()
+  expect(screen.getByRole('button', { name: /Private sync/ }).textContent).toBe('Private syncOff')
   await click('Privacy')
-  await screen.findByRole('heading', { name: 'Usage counts, only if you agree' })
-  expect(screen.queryByRole('heading', { name: /Private sync/ })).toBeNull()
+  await screen.findByRole('heading', { name: 'Private sync, only if you agree' })
+  screen.getByText(/no phone has used for 12 months/)
+})
+
+it('opens the people list and the outings from Settings (D80)', async () => {
+  await openSettings()
+  await click('Outings')
+  const outings = await screen.findByRole('dialog', { name: 'Outings' })
+  fireEvent.click(within(outings).getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Outings' })).toBeNull())
+  await click('People')
+  await screen.findByRole('dialog', { name: 'People' })
 })
 
 it('shows the Impressum from the build in the Year view and in Settings, and nothing without one (D66)', async () => {
@@ -150,9 +155,9 @@ it('erasing leaves nothing behind: stored records, screen memory, push, badge an
   vi.unstubAllGlobals()
 })
 
-it('says next to saving that anyone with the file can read it', async () => {
+it('says next to saving that a forgotten password cannot be replaced (D84)', async () => {
   await openSettings()
-  screen.getByText('Anyone who has the file can read it, journal entries too.')
+  screen.getByText('The file is locked with your backup password. If you forget it, nobody can open the file.')
 })
 
 it.each([
@@ -252,14 +257,21 @@ it('keeps the data when the person changes their mind', async () => {
 
 it('shows what a file holds before anything is replaced', async () => {
   await dispatch({ type: 'savePerson', person: { name: 'Sam', kind: 'friend' } })
-  const text = await (await createBackup()).blob.text()
+  const text = await (await createBackup(await newLock(PASSWORD))).blob.text()
   await dispatch({ type: 'savePerson', person: { name: 'Alex', kind: 'friend' } })
   await openSettings()
 
   await load(text)
+  // The file is locked (D84). A wrong password changes nothing, and can be corrected.
+  await user.type(await screen.findByLabelText('Its password'), 'something else')
+  await click('Open the file')
+  expect((await screen.findByRole('alert')).textContent).toBe('That password doesn’t open this file. What’s on your phone hasn’t changed.')
+  await user.clear(screen.getByLabelText('Its password'))
+  await user.type(screen.getByLabelText('Its password'), PASSWORD)
+  await click('Open the file')
   const notice = await screen.findByRole('region', { name: 'Replace what’s on this phone?' })
   expect(notice.textContent).toContain('1 person')
-  // What the file holds none of, from a later release, is not named (D43).
+  // What the file holds none of is not named.
   expect(notice.textContent).not.toContain('outing')
   expect((await loadState()).people).toHaveLength(2)
 
@@ -287,14 +299,48 @@ it('downloads a backup where files cannot be shared, and notes the date', async 
   await openSettings()
   screen.getByText('No backup yet.')
   await click('Save a backup')
+  // The first time it asks for a password, twice (D84).
+  const [first, again] = [await screen.findByLabelText('Password'), screen.getByLabelText('The same password again')]
+  await user.type(first, 'too short')
+  await click('Use this password')
+  screen.getByText('Use at least 10 characters.')
+  await user.type(first, ' no more')
+  await user.type(again, 'too short no mone')
+  await click('Use this password')
+  screen.getByText('The two passwords aren’t the same.')
+  expect((await loadDevice()).backupLock).toBeUndefined()
+  await user.clear(again)
+  await user.type(again, 'too short no more')
+  await click('Use this password')
+  await screen.findByText('Your password is set. Now save your backup.')
+  expect(clicked).not.toHaveBeenCalled()
+  // The password itself is not kept.
+  expect(JSON.stringify(await loadDevice())).not.toContain('too short')
+  await click('Save a backup')
   await screen.findByText(/^Last backup: /)
   expect(clicked).toHaveBeenCalledOnce()
+  expect((clicked.mock.contexts[0] as HTMLAnchorElement).download).toMatch(/\.52b$/)
   clicked.mockRestore()
+})
+
+it('shares the file as .52b, or with .txt behind it where the browser shares only endings it knows (D84)', async () => {
+  const share = vi.fn(async (_: { files: File[] }) => {})
+  Object.assign(navigator, { canShare: () => true, share })
+  await saveDevice({ backupLock: await newLock(PASSWORD) })
+  await openSettings()
+  await click('Save a backup')
+  await screen.findByText(/file is ready/)
+  Object.assign(navigator, { userAgentData: {} })
+  await click('Save a backup')
+  await waitFor(() => expect(share).toHaveBeenCalledTimes(2))
+  expect(share.mock.calls.map(([{ files }]) => files[0]!.name.replace(/\d{4}-\d\d-\d\d/, 'day'))).toEqual(['52-chaser-backup-day.52b', '52-chaser-backup-day.52b.txt'])
+  for (const name of ['canShare', 'share', 'userAgentData']) delete (navigator as unknown as Record<string, unknown>)[name]
 })
 
 it('keeps the old date when the share sheet is closed', async () => {
   const share = vi.fn(() => Promise.reject(new DOMException('closed', 'AbortError')))
   Object.assign(navigator, { canShare: () => true, share })
+  await saveDevice({ backupLock: await newLock(PASSWORD) })
   await openSettings()
   await click('Save a backup')
   await waitFor(() => expect(share).toHaveBeenCalled())
@@ -346,9 +392,7 @@ it('has a clear screen for full and for blocked storage', () => {
   screen.getByRole('button', { name: 'Try again' })
 })
 
-it('offers reminders and usage counts, but nothing that waits for the second release', async () => {
+it('offers reminders, usage counts, people, outings and private sync', async () => {
   await openSettings()
-  expect(screen.getByRole('button', { name: /^Reminders/ })).toBeTruthy()
-  expect(screen.getByRole('button', { name: /^Usage counts/ })).toBeTruthy()
-  for (const name of [/^People/, /^Outings/, /^Private sync/]) expect(screen.queryByRole('button', { name })).toBeNull()
+  for (const name of [/^Reminders/, /^Usage counts/, /^People/, /^Outings/, /^Private sync/]) screen.getByRole('button', { name })
 })

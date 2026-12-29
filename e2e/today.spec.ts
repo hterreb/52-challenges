@@ -221,6 +221,33 @@ test('people from the list can be picked without scrolling', async ({ page }) =>
   await noSidewaysScroll(page)
 })
 
+for (const locale of ['en-GB', 'de-DE']) {
+  test.describe(locale, () => {
+    test.use({ locale })
+    for (const [name, card, people] of [
+      ['a plain card', 'lib:walk', false], ['an outing', 'lib:book-outing', false],
+      ['an empty people list', 'lib:friend', false], ['a long people list', 'lib:friend', true],
+    ] as const) {
+      test(`Today does not scroll with ${name} (D59, D83)`, async ({ page }) => {
+        await open(page, [card], at(1), (state) => {
+          for (const [i, name] of (people ? ['Alexandra', 'Benedikt', 'Charlotte', 'Dominik', 'Eleonora'] : []).entries()) {
+            state.people.push({ id: `person:${i}`, updatedAt: 1, name, kind: 'friend', phone: '+442079460958' })
+          }
+        })
+        await expect(page.getByRole('navigation')).toBeVisible()
+        await page.evaluate(() => document.fonts.ready)
+        if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/today-${name.replaceAll(' ', '-')}-${locale}.png` })
+        const over = await page.evaluate(() => document.scrollingElement!.scrollHeight - innerHeight)
+        expect(over).toBeLessThanOrEqual(0)
+        if (!people) return
+        // The last name is reached with the keyboard or by moving the row.
+        await page.getByRole('radio', { name: 'Eleonora' }).check()
+        await expect(page.getByRole('textbox')).toHaveValue('Eleonora')
+      })
+    }
+  })
+}
+
 test('a card asks its safety question again after a pause', async ({ page }) => {
   await open(page, ['lib:overnight-fast'], at(4), (state) => {
     state.pauses.push({ id: 'pause:x', updatedAt: 1, kind: 'health', from: '2027-01-05', backOn: '2027-01-06' })

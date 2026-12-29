@@ -47,7 +47,12 @@ describe('weekly review', () => {
     await press('Keep going')
     await waitFor(async () => expect(await reviewed()).toBe(1))
     expect(await balance()).toBe(2)
-    await sees('Full week. You earned a boon.')
+    // Said in a small window, and not on Today (D83).
+    const popup = await screen.findByRole('dialog', { name: 'That was a good week' })
+    within(popup).getByText('You earned a boon.')
+    within(popup).getByText('Three more good weeks with Go for a walk, and you can add another card.')
+    fireEvent.click(within(popup).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('offers the light version first after a short week, and takes nothing away', async () => {
@@ -61,6 +66,7 @@ describe('weekly review', () => {
     await press('Go lighter')
     // Nothing is checked in yet this week, so the light version counts from this Monday (D52).
     await waitFor(async () => expect((await loadState()).runs[0]!.level).toBe('light'))
+    // No small window after a week that was not finished.
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(engine.todayView(await loadState(), now()).cards[0]!.level).toBe('light')
     expect(await balance()).toBe(1)
@@ -99,7 +105,8 @@ describe('weekly review', () => {
     await screen.findByRole('dialog', { name: 'Week covered' })
     await sees('5 active days and 2 days off. It counts. A week with a paused day earns no boon.')
     await press('Keep going')
-    await sees('Week closed.')
+    // No boon is promised in the small window either.
+    within(await screen.findByRole('dialog', { name: 'That was a good week' })).getByText('It counts.')
     expect(await balance()).toBe(1)
   })
 
@@ -160,7 +167,8 @@ describe('weekly review', () => {
     expect(solid()).toEqual(['Done'])
     expect((screen.getByRole('radio', { name: 'Keep going' }) as HTMLInputElement).checked).toBe(true)
     await press('Done')
-    await sees('Weeks closed.')
+    within(await screen.findByRole('dialog', { name: 'That was a good week' })).getByText('You earned a boon.')
+    await press('Close')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(await reviewed()).toBe(3)
     expect(await balance()).toBe(2)

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
-import { dispatch, loadDevice } from '../../store'
+import { dispatch, eraseEverything, loadDevice } from '../../store'
 import { loadStored } from '../../store/db'
 
 const reportError = vi.hoisted(() => vi.fn())
@@ -33,7 +33,20 @@ vi.mock('../../domain/engine', async (original) => {
   return { engine: { ...engine, catchUp, todayView: () => ({ mode: 'running', cards: [] }) } }
 })
 
-beforeEach(() => {
+/** No password yet: it is asked for first, on this screen too (D84). */
+async function saveWithPassword() {
+  fireEvent.click(screen.getByRole('button', { name: 'Save a backup' }))
+  for (const label of ['Password', 'The same password again']) {
+    fireEvent.change(await screen.findByLabelText(label), { target: { value: 'four small words' } })
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Use this password' }))
+  await screen.findByText('Your password is set. Now save your backup.')
+  fireEvent.click(screen.getByRole('button', { name: 'Save a backup' }))
+  await screen.findByText('Your backup file is ready. Keep it somewhere safe.')
+}
+
+beforeEach(async () => {
+  await eraseEverything()
   reportError.mockClear()
   fault.on = false
 })
@@ -51,9 +64,7 @@ it('shows plain words instead of a white page, and can still save a backup and r
   screen.getByRole('button', { name: 'Reload' })
   screen.getByText(/Your data is still on this phone\./)
   expect(reportError).toHaveBeenCalledWith(new Error('boom'))
-  screen.getByText('Anyone who has the file can read it, journal entries too.')
-  fireEvent.click(screen.getByRole('button', { name: 'Save a backup' }))
-  await screen.findByText('Your backup file is ready.')
+  await saveWithPassword()
   expect(download).toHaveBeenCalledOnce()
   await waitFor(async () => expect((await loadDevice()).lastBackupAt).toBeDefined())
   expect(fetch).not.toHaveBeenCalled()
@@ -69,8 +80,7 @@ it('shows the same screen when the stored data itself makes the engine throw, an
   render(<App />)
   await screen.findByRole('heading', { level: 1, name: 'Something went wrong' })
   expect(reportError).toHaveBeenCalledWith(new TypeError('no such week'))
-  fireEvent.click(screen.getByRole('button', { name: 'Save a backup' }))
-  await screen.findByText('Your backup file is ready.')
+  await saveWithPassword()
   expect(download).toHaveBeenCalledOnce()
 
   fireEvent.click(screen.getByRole('button', { name: 'Erase everything' }))

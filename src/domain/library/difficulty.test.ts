@@ -9,7 +9,7 @@ it('rates every library card, with enough on each level to filter by', () => {
     expect(levels.filter((l) => l === level).length, level).toBeGreaterThanOrEqual(least)
   }
   // A typing mistake in an ID would turn that card into "medium" without a word.
-  expect(levels.filter((l) => l === 'easy')).toHaveLength(25)
+  expect(levels.filter((l) => l === 'easy')).toHaveLength(24)
   expect(levels.filter((l) => l === 'hard')).toHaveLength(15)
 })
 

@@ -58,8 +58,8 @@ export function BottomBar({ current, onSelect }: { current: Tab; onSelect: (tab:
 export const sheetHoldsText = () =>
   [...document.querySelectorAll<HTMLInputElement>('.ui-sheet [data-typed]')].some((field) => field.value.trim() !== '')
 
-/** A full-screen dialog that is open for as long as it is mounted. */
-export function Sheet({ title, right, onClose, children }: { title: string; right?: ReactNode; onClose: () => void; children: ReactNode }) {
+/** A dialog that is open for as long as it is mounted. It fills the screen, or is a small window with `small`. */
+export function Sheet({ title, right, small, onClose, children }: { title: string; right?: ReactNode; small?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   useEffect(() => {
@@ -77,7 +77,7 @@ export function Sheet({ title, right, onClose, children }: { title: string; righ
   return (
     <dialog
       ref={ref}
-      className="ui-sheet"
+      className={small ? 'ui-sheet ui-sheet--small' : 'ui-sheet'}
       aria-labelledby={id}
       onInput={(e) => {
         const field = e.target as HTMLElement

@@ -1,7 +1,7 @@
 import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
-import { createBackup, dispatch, eraseEverything, loadDevice, loadState } from '../../store'
+import { createBackup, dispatch, eraseEverything, loadDevice, loadState, newLock } from '../../store'
 import { setClock } from '../../test/clock'
 
 // The “Generating” screen shows for 1.5 seconds.
@@ -156,11 +156,13 @@ it('shows an Install button when the browser offers it', async () => {
 it('loads a backup on a new phone, instead of the rest of set-up', async () => {
   setClock()
   await dispatch({ type: 'completeSetup', hiddenTopics: ['money'], country: 'GB' })
-  const { blob, filename } = await createBackup()
+  const { blob, filename } = await createBackup(await newLock('four small words'))
   await eraseEverything()
   render(<App />)
   await tap('Yes, I’m 18 or over')
   fireEvent.change(await screen.findByLabelText('Backup file'), { target: { files: [new File([blob], filename)] } })
+  fireEvent.change(await screen.findByLabelText('Its password'), { target: { value: 'four small words' } })
+  await tap('Open the file')
   await tap('Replace with this backup')
   await title('Monday')
   expect((await loadState()).settings.hiddenTopics).toEqual(['money'])

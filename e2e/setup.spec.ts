@@ -21,6 +21,8 @@ async function check(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
+  // The seed of the plan is the time of set-up, so chance brings the same cards on every run.
+  await page.clock.setFixedTime(new Date('2027-01-01T12:00:00Z'))
   // The Content-Security-Policy blocks inline styles, so the large text comes from a file.
   await page.route('**/e2e-large-text.css', (route) => route.fulfill({ contentType: 'text/css', body: 'html { font-size: 200% }' }))
 })

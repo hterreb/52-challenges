@@ -73,14 +73,14 @@ In the Sentry project, turn on “Prevent Storing of IP Addresses” (Settings, 
 
 ## Private sync
 
-Sync is off. Do not turn it on before a legal review (D14). Two switches belong together (D78):
+Sync is on since 29 December 2026 (D80). Two switches belong together:
 
-1. `SYNC_ENABLED` in `wrangler.jsonc`: `"true"` lets the server store copies. The test “is off in the committed configuration” in `worker/api.test.ts` has to change too.
-2. `PRIVATE_SYNC` in `src/config.ts`: `true` shows “Private sync” in the settings and its section in the privacy text. The test “describes private sync in the privacy text only where sync is offered” in `src/screens/settings/settings.test.tsx` has to change too.
+1. `SYNC_ENABLED` in `wrangler.jsonc`: `"true"` lets the server store copies.
+2. `PRIVATE_SYNC` in `src/config.ts`: `true` shows “Private sync” in the settings and its section in the privacy text.
 
-To turn sync off again, set both back. People can still delete their copy.
+To turn sync off, set both to `false` and change the tests that name D80. People can still delete their copy.
 
-The server holds at most 400 copies (`MAX_SYNC_COPIES` in `src/net/contract.ts`), because the free plan has 500 MB for the whole database. With a paid plan, raise the number. If somebody fills the places with made-up copies, delete the ones that were never updated: `DELETE FROM sync WHERE version = 1`. A real phone then makes a new copy after sync is turned off and on again.
+Each person has one copy, and a new version replaces the old one. The free plan has 500 MB for the whole database, so the server refuses a new copy above 400 MB and a change above 450 MB (`SYNC_ROOM` in `src/net/contract.ts`, D81). With a paid plan, raise the numbers. If somebody fills the database with made-up copies, delete the ones that were never updated: `DELETE FROM sync WHERE version = 1`. A real phone then makes a new copy after sync is turned off and on again.
 
 ## What the server stores
 

@@ -2,6 +2,7 @@
 import { APP_NAME } from '../../config'
 import { addDays } from '../../domain/engine/dates'
 import type { Outing } from '../../domain/types'
+import { t } from '../../i18n'
 
 /** Backslash, semicolon, comma and line breaks are escaped; other control characters are dropped. */
 const escape = (text: string) =>
@@ -42,7 +43,7 @@ export function outingIcs({ id, what, date, time, withWhom }: Outing, now: Date)
       ? [`DTSTART:${day(date)}T${time.replace(':', '')}00`, 'DURATION:PT1H']
       : [`DTSTART;VALUE=DATE:${day(date)}`, `DTEND;VALUE=DATE:${day(addDays(date, 1))}`]),
     `SUMMARY:${escape(what)}`,
-    ...(withWhom ? [`DESCRIPTION:${escape(`With ${withWhom}`)}`] : []),
+    ...(withWhom ? [`DESCRIPTION:${escape(t('With {person}', { person: withWhom }))}`] : []),
     'END:VEVENT',
     'END:VCALENDAR',
     '',
@@ -69,5 +70,5 @@ export async function addToCalendar(outing: Outing, now: Date): Promise<string> 
   link.click()
   // Some browsers read the file after the click returns.
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
-  return 'Calendar file saved. Open it to add the outing.'
+  return t('Calendar file saved. Open it to add the outing.')
 }

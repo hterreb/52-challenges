@@ -295,6 +295,12 @@ export interface Change {
 export type SyncProblem = 'off' | 'unreachable' | 'stale' | 'deleted' | 'unreadable' | 'tooLarge' | 'full'
 
 /** Stays on this device: never in a backup, never in sync. */
+/** A key made from the person’s backup password, and the salt it was made with, both base64. The password is kept nowhere. */
+export interface BackupLock {
+  salt: string
+  key: string
+}
+
 export interface DeviceSettings {
   theme: 'system' | 'light' | 'dark'
   /** Missing: the language of the phone (D79). */
@@ -326,6 +332,8 @@ export interface DeviceSettings {
   }
   installSkipped?: boolean
   lastBackupAt?: Instant
+  /** Locks the backup files of this phone (D84). */
+  backupLock?: BackupLock
 }
 
 /* ---------- Commands ---------- */

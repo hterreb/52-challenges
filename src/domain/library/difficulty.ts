@@ -4,7 +4,7 @@ import type { Challenge } from '../types'
 export type Difficulty = 'easy' | 'medium' | 'hard'
 
 const EASY = [
-  'walk', 'morning-stretch', 'stairs', 'water-with-meals', 'dance', 'balance', 'floss', 'morning-light', 'midday-rest',
+  'walk', 'morning-stretch', 'stairs', 'water-with-meals', 'balance', 'floss', 'morning-light', 'midday-rest',
   'takeaway', 'news',
   'pray', 'gratitude', 'breathing', 'read', 'learn', 'tidy', 'mood', 'draw-mood',
   'leave-the-house', 'plan-tomorrow', 'book-outing', 'share-memory', 'thank', 'compliment',

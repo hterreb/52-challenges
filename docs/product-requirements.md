@@ -151,7 +151,7 @@ I found no app that joins weekly challenges, earned pauses and step-by-step stac
 | 10 | **Reminders:** at most one a day per challenge, and one more in the morning if a “Go without” day is still open **[D58]** | Lock-screen text never names the challenge unless you turn that on. No reminder comes once the day is done or during a pause **[D41]** |
 | 11 | **Year view** with an icon for each card **[D63, D64]** | All weeks of a calendar year show at a glance on a phone |
 | 12 | **Safety checks** (below) | A flagged challenge can’t start until its check is answered |
-| 13 | **Backup:** save and load a file, and “Erase everything” **[D45]** | A backup restores everything on a new phone. The app says that anyone who has the file can read it |
+| 13 | **Backup:** save and load a file, and “Erase everything” **[D45]** | A backup restores everything on a new phone. The file is encrypted with a password that the person chooses, and ends in `.52b` **[D84]** |
 | 14 | **Install and offline use** | The app opens and checks in with no connection |
 | 15 | **Tips** on cards: short guides, and links to apps and recipes **[D65]** | Nothing is loaded from another site before a tap. Partner links are marked “Ad” |
 
@@ -168,7 +168,7 @@ Check-in types:
 
 ### Second release
 
-The first release does not show these, even where the code is already written. **[D43]**
+Released on 29 December 2026, in English and in German. **[D80]**
 
 | # | Feature | It works when |
 | --- | --- | --- |
@@ -210,7 +210,8 @@ Everything stays on the phone by default, with no account and no trackers. Partn
 
 | Data | Where it lives |
 | --- | --- |
-| Challenges, check-ins, journal entries, names of friends | On the phone, and in backup files you save |
+| Challenges, check-ins, journal entries, people with their phone numbers, outings | On the phone, and in the encrypted backup files you save **[D84]** |
+| A locked copy of all this | On our server, only if you turn on private sync and agree. Only you have the key **[D80]** |
 | Reminder times, push address, time zone and a “quiet until” date and time | On the reminder server, with no challenge name and no reason for the quiet time **[D41, D44, D58]** |
 | Usage counts | Sent only if you agree, with no names or text |
 | Error reports of the app | Sent to Sentry (EU region) only if you turn on “Send error reports”, off by default, through our own server **[D56]** |
@@ -218,7 +219,7 @@ Everything stays on the phone by default, with no account and no trackers. Partn
 
 An error report holds the kind of error, the place in the code, the app version and the browser. It never holds the error message, an address with an ID, a card, a text, a name or an IP address. The Sentry code is not loaded before you agree, and your phone never contacts Sentry. **[D56]**
 
-This matters because of what the challenges reveal. Praying points to religious belief, and alcohol, smoking, fasting and sleep are health information. The UK regulator treats both as [special category data](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/a-guide-to-lawful-basis/special-category-data), including when they are only inferred. The EU has the same categories. If sync is added, it needs explicit consent and a legal review.
+This matters because of what the challenges reveal. Praying points to religious belief, and alcohol, smoking, fasting and sleep are health information. The UK regulator treats both as [special category data](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/a-guide-to-lawful-basis/special-category-data), including when they are only inferred. The EU has the same categories. Sync asks for explicit consent. Its legal review is open **[D80]**.
 
 ## Web app limits
 

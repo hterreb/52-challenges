@@ -152,6 +152,9 @@ test('the review and the saved cards are readable for everyone', async ({ page }
   await inFront(page, 'Back')
   await front(page).getByRole('radio', { name: 'Keep going' }).check()
   await inFront(page, 'Keep going')
+  await expect(front(page)).toHaveAccessibleName('That was a good week')
+  await fine(page, 'after a good week')
+  await close(page)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
   await visit(page, at(4, 2))
@@ -214,6 +217,7 @@ test('set-up, planning, a check-in and the review work with the keyboard alone',
   await pick(page, next, next.getByRole('radio', { name: 'Finish it' }))
   await pick(page, next, next.getByRole('radio', { name: 'Keep going' }))
   await keys(page, front(page).getByRole('button', { name: 'Keep going' }))
+  await expect(front(page)).toHaveAccessibleName('That was a good week')
+  await keys(page, front(page).getByRole('button', { name: 'Close' }))
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('status')).toHaveText('Full week. You earned a boon.')
 })

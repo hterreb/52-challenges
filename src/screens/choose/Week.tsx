@@ -1,10 +1,11 @@
-/** One week of the plan: swap, choose, move or hide its card (D23). */
+/** One week of the plan: swap, choose, move or hide its card (D23). A swap that brings a safety check asks it at once (D82). */
 import { useState } from 'react'
 import { engine } from '../../domain/engine'
-import type { CardView, Challenge, Command, LocalDate, PlannedCard, Refusal, Restore } from '../../domain/types'
+import { safetyChecks } from '../../domain/safety'
+import type { CardView, Challenge, Command, LocalDate, PlannedCard, Refusal, Restore, SafetyKind } from '../../domain/types'
 import { useNav } from '../../nav'
-import { countSwap } from '../../net'
-import { dispatch, now } from '../../store'
+import { countSwap, leaveUncounted } from '../../net'
+import { dispatch, loadState, now } from '../../store'
 import { Button, Card, Notice, Sheet } from '../../ui'
 import { AmountStep } from './Amount'
 import { Library } from './Library'
@@ -12,6 +13,7 @@ import { OwnForm } from './OwnForm'
 import type { CueDraft } from './CuePicker'
 import { preview } from './preview'
 import { Rows } from './rows'
+import { SafetyAdvice, SafetyQuestion } from './Safety'
 import { longDate, Refused, shortDate, Step } from './text'
 import { usePlan, type Plan } from './usePlan'
 import { t, tr } from '../../i18n'
@@ -28,6 +30,8 @@ export const putLine = (title: string, week: string, needsCheck: boolean, starte
     .join(' ')
 
 type View = { name: 'week' } | { name: 'move' } | { name: 'library' } | { name: 'own' } | { name: 'amount'; id: string; cue?: CueDraft }
+  /** The card that chance brought, and the checks it needs. Kept here, because a “yes” puts the card away. */
+  | { name: 'check'; challenge: Challenge; kinds: SafetyKind[]; advice?: true }
 
 export function WeekSheet({ week }: { week: LocalDate }) {
   const { close, toast } = useNav()
@@ -38,6 +42,14 @@ export function WeekSheet({ week }: { week: LocalDate }) {
   const planned = plan.coming.find((w) => w.week === week)
   const no = plan.weekNo(week)
   const back = () => setView({ name: 'week' })
+  /** After chance has filled the week: its safety check, if it has one, or else the week. */
+  const showNew = async () => {
+    const state = await loadState()
+    const card = state.plan.find((w) => w.id === week && !w.deleted)
+    const kinds = card && !card.chosen ? engine.safetyKinds(state, card, now()) : []
+    const challenge = engine.allChallenges(state).find((c) => c.id === card?.challengeId)
+    setView(challenge && kinds.length ? { name: 'check', challenge, kinds } : { name: 'week' })
+  }
   const picked = view.name === 'amount' ? engine.allChallenges(plan.state).find((c) => c.id === view.id) : undefined
 
   const title =
@@ -47,12 +59,15 @@ export function WeekSheet({ week }: { week: LocalDate }) {
         ? t('Choose for week {no}', { no })
         : view.name === 'own'
           ? t('Write your own')
-          : ((picked && tr(picked.title)) ?? t('Week {no}', { no }))
+          : view.name === 'check' && view.advice
+            ? tr(safetyChecks[view.kinds[0]!].advice!.title)
+            : ((picked && tr(picked.title)) ?? t('Week {no}', { no }))
 
   return (
     <Sheet title={title} onClose={close}>
       <Step key={view.name}>
-        {view.name === 'week' && <Overview plan={plan} week={week} planned={planned} onView={setView} />}
+        {view.name === 'week' && <Overview plan={plan} week={week} planned={planned} onView={setView} onSwapped={showNew} />}
+        {view.name === 'check' && <Check key={`${view.challenge.id}:${view.kinds.length}`} plan={plan} week={week} view={view} onView={setView} onSwapped={showNew} />}
         {view.name === 'move' && planned && <Move plan={plan} planned={planned} onBack={back} />}
         {view.name === 'library' && (
           <>
@@ -89,7 +104,82 @@ export function WeekSheet({ week }: { week: LocalDate }) {
 
 type Hidden = { challenge: Challenge; restore: Restore }
 
-function Overview({ plan, week, planned, onView }: { plan: Plan; week: LocalDate; planned?: PlannedCard; onView: (view: View) => void }) {
+/** Keep the card that chance brought, or change it, once its risk is named. */
+function Check({ plan, week, view, onView, onSwapped }: {
+  plan: Plan
+  week: LocalDate
+  view: Extract<View, { name: 'check' }>
+  onView: (view: View) => void
+  onSwapped: () => Promise<void>
+}) {
+  const { toast } = useNav()
+  const [problem, setProblem] = useState<Refusal | 'notSaved'>()
+  const [busy, setBusy] = useState(false)
+  const { challenge, kinds: [kind, ...rest] } = view
+  const check = safetyChecks[kind!]
+  const { country } = plan.state.settings
+  // Asked in the week before (D24), so the answer now counts only if that is now.
+  const ask = plan.today.askSafety.find((a) => a.startsOn === week)
+
+  const attempt = async (commands: Command[], then: () => void | Promise<void>) => {
+    setBusy(true)
+    setProblem(undefined)
+    try {
+      for (const command of commands) {
+        const result = await dispatch(command)
+        if (!result.ok) return setProblem(result.reason)
+      }
+      await then()
+    } catch {
+      setProblem('notSaved')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const keep = () => {
+    if (rest.length) return onView({ name: 'check', challenge, kinds: rest })
+    void attempt([{ type: 'keepWeek', week }, ...(ask ? [{ type: 'answerSafety', runId: ask.runId, suitable: true } as const] : [])], () => {
+      toast(ask ? keptLine(challenge.title, plan.weekNo(week)) : putLine(challenge.title, plan.weekNo(week), true))
+      onView({ name: 'week' })
+    })
+  }
+  const swap = () =>
+    void attempt([{ type: 'swapWeek', week }], () => {
+      void countSwap(challenge.id).catch(() => {})
+      return onSwapped()
+    })
+  const some = () => {
+    onView({ ...view, advice: true })
+    if (!check.blocks) return
+    // Before the save, so that the hide is never counted (D44).
+    leaveUncounted(challenge.id)
+    void attempt([{ type: 'hideChallenge', challengeId: challenge.id }], () => {})
+  }
+  const shared = { kind: kind!, country, busy, problem: problem && <Refused reason={problem} country={country} />, onPass: keep }
+  // A blocking check has put the card away already, and the week has another one.
+  if (view.advice) return <SafetyAdvice {...shared} onOther={check.blocks ? () => void onSwapped() : swap} />
+  return (
+    <SafetyQuestion
+      {...shared}
+      suit={challenge.suit}
+      about={{
+        heading: kind === challenge.safety ? tr(challenge.title) : `${tr(challenge.title)}. ${tr(check.title)}`,
+        note: ask ? undefined : t('We ask again in the week before it starts.'),
+        onSwap: swap,
+      }}
+      onOther={swap}
+      onSome={some}
+    />
+  )
+}
+
+function Overview({ plan, week, planned, onView, onSwapped }: {
+  plan: Plan
+  week: LocalDate
+  planned?: PlannedCard
+  onView: (view: View) => void
+  onSwapped: () => Promise<void>
+}) {
   const { close, open, toast } = useNav()
   const [hidden, setHidden] = useState<Hidden>()
   const [problem, setProblem] = useState<Refusal | 'notSaved'>()
@@ -124,6 +214,7 @@ function Overview({ plan, week, planned, onView }: { plan: Plan; week: LocalDate
     if (!(await send({ type: 'swapWeek', week }))) return
     setHidden(undefined)
     void countSwap(card!.challenge.id).catch(() => {})
+    await onSwapped()
   }
   const hide = async () => {
     // What the plan is now, for “Undo”.

@@ -931,6 +931,17 @@ button.ui-strip-info {
   display: flex;
   flex-direction: column;
 }
+.ui-sheet--small {
+  width: min(24rem, 100% - 2 * var(--space-4));
+  height: fit-content;
+  max-height: 90%;
+  margin: auto;
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+.ui-sheet--small::backdrop {
+  background: #0B1026B3;
+}
 .ui-sheet > * {
   width: 100%;
   max-width: 30rem;

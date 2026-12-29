@@ -49,6 +49,19 @@ export const tab = (page: Page, name: 'Today' | 'Cards' | 'Year') =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click()
 export const h1 = (page: Page) => page.getByRole('heading', { level: 1 })
 
+export const PASSWORD = 'four small words'
+/** Saves a backup. The first time, the app asks for a password (D84). Returns the file. */
+export async function saveBackup(page: Page) {
+  const save = page.getByRole('button', { name: 'Save a backup' })
+  await save.click()
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByLabel('The same password again').fill(PASSWORD)
+  await tap(page, 'Use this password')
+  await expect(page.getByText('Your password is set. Now save your backup.')).toBeVisible()
+  const [download] = await Promise.all([page.waitForEvent('download'), save.click()])
+  return download
+}
+
 /** The first four screens: age, topics, reminders and error reports, and the plan, which is filled already. */
 export async function setUp(page: Page, when = at(1, 1, '08:00'), leaveOut: string[] = []) {
   await visit(page, when)
@@ -182,7 +195,9 @@ interface Answers {
  * Answers the review card by card, mostly with “Keep going”, and returns what each page said.
  */
 export async function answerReview(page: Page, { add = false, habit }: Answers = {}) {
-  const sheet = page.getByRole('dialog')
+  // The small window after a good week comes last (D83).
+  const small = page.locator('.ui-sheet--small')
+  const sheet = page.locator('dialog:not(.ui-sheet--small)')
   const pages: string[] = []
   const keep = sheet.getByRole('radio', { name: 'Keep going' })
   const scale = sheet.getByRole('group', { name: /without having to remember/ })
@@ -216,6 +231,11 @@ export async function answerReview(page: Page, { add = false, habit }: Answers =
     await expect
       .poll(async () => (await sheet.count()) === 0 || ((await asking.isVisible()) && (await which()) !== before))
       .toBe(true)
+  }
+  if (await small.count()) {
+    pages.push(await small.innerText())
+    await small.getByRole('button', { name: 'Close' }).click()
+    await expect(small).toHaveCount(0)
   }
   await expect(page.getByRole('button', { name: 'Look back' })).toHaveCount(0)
   return pages

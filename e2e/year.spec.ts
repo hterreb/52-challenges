@@ -1,5 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { saveBackup } from './journey'
 
 test.skip(({ isMobile }) => !isMobile, 'Phone layout')
 
@@ -112,9 +113,14 @@ test('year, a card, settings and a backup round trip', async ({ page }) => {
   await axe(page)
   await fits(page)
 
-  const download = page.waitForEvent('download')
   await settings.getByRole('button', { name: 'Save a backup' }).click()
-  const file = await (await download).path()
+  await settings.getByRole('button', { name: 'Use this password' }).scrollIntoViewIfNeeded()
+  await shot(page, 'backup-password')
+  await axe(page)
+  await fits(page)
+  await settings.getByRole('button', { name: 'Cancel' }).click()
+  // On the phone that made it, the file opens without the password.
+  const file = await (await saveBackup(page)).path()
   await settings.getByLabel('Backup file').setInputFiles(file)
   await expect(settings.getByRole('region', { name: 'Replace what’s on this phone?' })).toContainText('6 weeks')
   await settings.getByRole('button', { name: 'Replace with this backup' }).scrollIntoViewIfNeeded()

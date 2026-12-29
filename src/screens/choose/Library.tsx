@@ -38,7 +38,7 @@ export function Library({ plan, onPick, onOwn }: Props) {
       <ChipGroup
         legend={t('Suit')}
         hideLegend
-        options={[{ value: 'all' as const, label: t('All') }, ...SUITS.map((s) => ({ value: s, label: s === 'people' ? t('People') : t(SUIT_NAMES[s]) }))]}
+        options={[{ value: 'all' as const, label: t('All') }, ...SUITS.map((s) => ({ value: s, label: s === 'people' ? t('People|suit') : t(SUIT_NAMES[s]) }))]}
         value={suit}
         onChange={setSuit}
       />

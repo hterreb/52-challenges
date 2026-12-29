@@ -113,7 +113,7 @@ export function OwnForm({ country, old, onBack, onSaved }: Props) {
               <input type="radio" name="suit" checked={suit === s} onChange={() => setSuit(s)} />
               <span>
                 <SuitIcon suit={s} />
-                {s === 'people' ? t('People') : t(SUIT_NAMES[s])}
+                {s === 'people' ? t('People|suit') : t(SUIT_NAMES[s])}
               </span>
             </label>
           ))}
