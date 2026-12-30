@@ -106,7 +106,7 @@ it('keeps everything from version 3, with the new card and the new evening time 
   expect(card).toMatchObject({ runId: old.runs[0].id, count: 1, challenge: { title: 'Plan an outing' } })
 })
 
-it('removes the people, the outings and the sync code of version 4, and keeps the rest (D91)', async () => {
+it('removes the people, the outings, the sync code and the usage counts of version 4, and keeps the rest (D91, D92)', async () => {
   setClock('2027-01-05')
   expect(await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })).toMatchObject({ ok: true })
   const kept = await loadStored()
@@ -117,7 +117,7 @@ it('removes the people, the outings and the sync code of version 4, and keeps th
   for (const name of TABLES) await before.table(name).bulkPut((name === 'settings' ? [kept.settings] : kept[name]) as object[])
   await before.table('people').put({ id: 'h1', updatedAt: 1, name: 'Sam', kind: 'friend', phone: '000' })
   await before.table('outings').put({ id: 'o1', updatedAt: 1, what: 'Cinema', date: '2027-01-09' })
-  await before.table('device').put({ id: 'device', theme: 'dark', sync: { consentAt: 1, code: 'secret' } })
+  await before.table('device').put({ id: 'device', theme: 'dark', sync: { consentAt: 1, code: 'secret' }, usageConsent: true, usage: { queue: {}, once: [] } })
   before.close()
   await db.open()
   expect(await loadStored()).toEqual(kept)

@@ -5,7 +5,6 @@ import { fail, json, network, type Env } from './http'
 import { vapidOf } from './push'
 import { deleteStale, reminders, sendDue } from './reminders'
 import { sentryOptions } from './sentry'
-import { usage } from './usage'
 
 export type { Env }
 
@@ -17,7 +16,6 @@ async function api(request: Request, env: Env): Promise<Response> {
   const known =
     !rest.length &&
     ((area === 'push-key' && !id && request.method === 'GET') ||
-      (area === 'usage' && !id) ||
       (area === 'errors' && !id) ||
       (area === 'reminders' && id !== '') ||
       (area === 'drive' && (id === 'sign-in' || id === 'refresh')))
@@ -35,7 +33,6 @@ async function api(request: Request, env: Env): Promise<Response> {
     const vapid = vapidOf(env)
     return vapid ? json({ key: vapid.VAPID_PUBLIC_KEY }) : fail(503, 'not_set_up')
   }
-  if (area === 'usage') return usage(request, env)
   if (area === 'errors') return errors(request, env)
   if (area === 'reminders') return reminders(request, env, id)
   return drive(request, env, id)

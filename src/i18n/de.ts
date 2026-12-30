@@ -361,7 +361,7 @@ export const de = {
   'Anyone who sees your phone could read it.': 'Wer dein Handy sieht, könnte ihn lesen.',
   'Turn reminders off': 'Erinnerungen ausschalten',
   'Turn reminders on': 'Erinnerungen einschalten',
-  'Nothing comes once the day is done or during a pause. The server is told only the times, your time zone, where to send the reminder and a date and time to stay quiet until. Your phone writes the words.': 'Wenn der Tag erledigt ist oder in einer Pause kommt nichts. Der Server erfährt nur die Uhrzeiten, deine Zeitzone, wohin die Erinnerung geht und bis wann er still bleiben soll. Den Text schreibt dein Handy.',
+  'Nothing comes once the day is done or during a pause. The server is told only the times, your time zone, where to send the reminder and a date and time to stay quiet until, and keeps them encrypted. Your phone writes the words.': 'Wenn der Tag erledigt ist oder in einer Pause kommt nichts. Der Server erfährt nur die Uhrzeiten, deine Zeitzone, wohin die Erinnerung geht und bis wann er still bleiben soll. Er speichert das verschlüsselt. Den Text schreibt dein Handy.',
   'Read the privacy text': 'Datenschutztext lesen',
 
   // screens/today/OutingSheet.tsx, and Call and Text
@@ -372,6 +372,8 @@ export const de = {
   What: 'Was',
   Date: 'Datum',
   'Time (optional)': 'Uhrzeit (freiwillig)',
+  'Open in Google Calendar': 'In Google Kalender öffnen',
+  'This link sends what, date and time to Google.': 'Dieser Link schickt Was, Datum und Uhrzeit an Google.',
   'Calendar file saved. Open it to add the outing.': 'Die Kalenderdatei ist gespeichert. Öffne sie, um die Unternehmung zu übernehmen.',
   'Yes, delete': 'Ja, löschen',
 
@@ -411,20 +413,6 @@ export const de = {
 
   // screens/connect
   'That did not work. Please try again.': 'Das hat nicht geklappt. Bitte versuch es noch einmal.',
-
-  // screens/connect/UsageSheet.tsx
-  'That your first week was reviewed, and whether it was a good week': 'Dass auf deine erste Woche zurückgeblickt wurde und ob es eine gute Woche war',
-  'That a second week started': 'Dass eine zweite Woche begonnen hat',
-  'That a challenge first became steady, and was first kept': 'Dass eine Challenge zum ersten Mal gefestigt war und zum ersten Mal zur Gewohnheit wurde',
-  'Missed days, with and without a boon, and whether you checked in the next day': 'Ausgelassene Tage, mit und ohne Joker, und ob du am nächsten Tag etwas eingetragen hast',
-  'Which challenges from our list you hid or swapped. Ones you wrote count only as “own”. Cards with a safety check about alcohol or fasting are never counted': 'Welche Challenges aus unserer Liste du ausgeblendet oder getauscht hast. Selbst geschriebene zählen nur als »eigene«. Karten mit einer Sicherheitsfrage zu Alkohol oder Fasten werden nie gezählt',
-  'Usage counts': 'Nutzungszahlen',
-  'You are sharing counts. Thank you.': 'Du teilst Zahlen. Danke dir.',
-  'Counts are off. You can share them to help make the app better.': 'Die Zahlen sind aus. Du kannst sie teilen und so helfen, die App besser zu machen.',
-  'This is the whole list:': 'Das ist die ganze Liste:',
-  'Only numbers are sent, in batches: no name, no text and nothing that says who you are. If you stop, counts not yet sent are thrown away.': 'Es werden nur Zahlen gesendet, gesammelt: kein Name, kein Text und nichts, was sagt, wer du bist. Wenn du aufhörst, werden noch nicht gesendete Zahlen verworfen.',
-  'Stop sharing': 'Nicht mehr teilen',
-  'Share these counts': 'Diese Zahlen teilen',
 
   // screens/review/index.tsx
   'This week isn’t over yet.': 'Diese Woche ist noch nicht vorbei.',
@@ -631,8 +619,8 @@ export const de = {
   Draft: 'Entwurf',
   'Your challenges, check-ins, notes, journal entries, pauses and settings. The app doesn’t add a password or encryption of its own, so anyone who can open your phone can read them.': 'Deine Challenges, Einträge, Notizen, Tagebuchtexte, Pausen und Einstellungen. Die App hat kein eigenes Passwort und keine eigene Verschlüsselung. Wer dein Handy öffnen kann, kann also alles lesen.',
   'Calls, messages and your calendar': 'Anrufe, Nachrichten und dein Kalender',
-  '“Call” and “Text” only open the apps of your phone. This app never sees your contacts, and doesn’t learn who you choose. An outing goes to your calendar as a file that you hand over yourself.':
-    '»Anrufen« und »Schreiben« öffnen nur die Apps deines Handys. Diese App sieht deine Kontakte nie und erfährt nicht, wen du auswählst. Eine Unternehmung kommt als Datei in deinen Kalender, die du selbst weitergibst.',
+  '“Call” and “Text” only open the apps of your phone. This app never sees your contacts, and doesn’t learn who you choose. An outing goes to your calendar as a file that you hand over yourself. “Open in Google Calendar” sends its text, date and time to Google, and only when you tap it.':
+    '»Anrufen« und »Schreiben« öffnen nur die Apps deines Handys. Diese App sieht deine Kontakte nie und erfährt nicht, wen du auswählst. Eine Unternehmung kommt als Datei in deinen Kalender, die du selbst weitergibst. »In Google Kalender öffnen« schickt Text, Datum und Uhrzeit an Google, und nur, wenn du darauf tippst.',
   'Your phone locks a copy of your data with your backup password and sends it straight to your own Google Drive. It holds all your information: your challenges, check-ins, notes, journal, pauses and settings, so it can say something about your health or beliefs. Google stores the file but can’t open it. Google does see your account, your internet address, and the size and time of each backup, and its own privacy policy applies.':
     'Dein Handy verschlüsselt eine Kopie deiner Daten mit deinem Backup-Passwort und sendet sie direkt an dein eigenes Google Drive. Sie enthält alle deine Angaben: deine Challenges, Einträge, Notizen, dein Tagebuch, Pausen und Einstellungen und kann darum etwas über deine Gesundheit oder deinen Glauben sagen. Google speichert die Datei, kann sie aber nicht öffnen. Google sieht dein Konto, deine Internet-Adresse und Größe und Zeitpunkt jedes Backups. Dafür gilt die Datenschutzerklärung von Google.',
   'This text still needs a legal review.': 'Dieser Text muss noch rechtlich geprüft werden.',
@@ -641,14 +629,17 @@ export const de = {
   'Backup files you save': 'Backup-Dateien, die du speicherst',
   'A backup file holds all of that, apart from the settings that belong to this phone only, such as theme and reminders. It is encrypted with your backup password. The app keeps a key made from the password on this phone, so that you don’t have to type it each time, but not the password. Files from before 29 December 2026 aren’t encrypted.': 'Eine Backup-Datei enthält all das, außer den Einstellungen, die nur zu diesem Handy gehören, wie Design und Erinnerungen. Sie ist mit deinem Backup-Passwort verschlüsselt. Die App speichert auf diesem Handy einen Schlüssel, der aus dem Passwort entsteht, damit du es nicht jedes Mal eingeben musst. Das Passwort selbst speichert sie nicht. Dateien aus der Zeit vor dem 29. Dezember 2026 sind nicht verschlüsselt.',
   'Reminders, only if you turn them on': 'Erinnerungen, nur wenn du sie einschaltest',
-  'The reminder server stores these things, and nothing you wrote:': 'Der Server für Erinnerungen speichert diese Dinge und nichts, was du geschrieben hast:',
+  'The reminder server keeps one entry for your phone, and nothing you wrote. These things are encrypted in its database:': 'Der Server für Erinnerungen hat einen Eintrag für dein Handy und nichts, was du geschrieben hast. Diese Dinge sind in seiner Datenbank verschlüsselt:',
   'your phone’s push address': 'die Push-Adresse deines Handys',
   'up to four reminder times': 'bis zu vier Uhrzeiten für Erinnerungen',
   'your time zone': 'deine Zeitzone',
   'a “quiet until” date and time, when there is one': 'ein Datum mit Uhrzeit für »still bis«, wenn es eins gibt',
-  'when it will next send, and when the app last reached it': 'wann er das nächste Mal sendet und wann die App ihn zuletzt erreicht hat',
-  'on how many days in a row the push service refused a reminder, and the last of those days': 'an wie vielen Tagen hintereinander der Push-Dienst eine Erinnerung abgelehnt hat und den letzten dieser Tage',
-  'a random number for the entry, and a fingerprint of the key that lets your phone change it': 'eine zufällige Nummer für den Eintrag und einen Fingerabdruck des Schlüssels, mit dem dein Handy ihn ändern kann',
+  'The key is not in the database, so nobody can read them with the database alone. The server itself has the key, because it has to know where and when to send.': 'Der Schlüssel liegt nicht in der Datenbank. Mit der Datenbank allein kann sie also niemand lesen. Der Server selbst hat den Schlüssel, weil er wissen muss, wohin und wann er sendet.',
+  'These things are not encrypted, because the server has to search for them:': 'Diese Dinge sind nicht verschlüsselt, weil der Server danach suchen muss:',
+  'when it will next send': 'wann er das nächste Mal sendet',
+  'the day on which the app last reached it': 'an welchem Tag die App ihn zuletzt erreicht hat',
+  'on how many days in a row the push service refused a reminder': 'an wie vielen Tagen hintereinander der Push-Dienst eine Erinnerung abgelehnt hat',
+  'a random number for the entry, a fingerprint of the push address, and one of the key that lets your phone change the entry': 'eine zufällige Nummer für den Eintrag, einen Fingerabdruck der Push-Adresse und einen des Schlüssels, mit dem dein Handy den Eintrag ändern kann',
   '“Quiet until” is set when your day is done, during a pause and before your first card starts. The server gets the date and time, never the reason. Without a connection the change is sent later, so a reminder can still arrive.': '»Still bis« wird gesetzt, wenn dein Tag erledigt ist, in einer Pause und bevor deine erste Karte startet. Der Server bekommt Datum und Uhrzeit, nie den Grund. Ohne Verbindung wird die Änderung später gesendet, darum kann noch eine Erinnerung ankommen.',
   'During a health pause with no end, or with an end more than {days} days away, the server holds no entry at all, and the app makes a new one when you open it after that.': 'In einer Gesundheitspause ohne Ende oder mit einem Ende in mehr als {days} Tagen hat der Server gar keinen Eintrag. Die App legt einen neuen an, wenn du sie danach öffnest.',
   'A reminder is an empty message through your browser maker’s push service, and your phone writes the words. The server never gets a challenge name.': 'Eine Erinnerung ist eine leere Nachricht über den Push-Dienst deines Browser-Herstellers, und dein Handy schreibt den Text. Der Server bekommt nie den Namen einer Challenge.',
@@ -658,8 +649,6 @@ export const de = {
     'Die App sieht nur die Datei, die sie selbst anlegt, sonst nichts in deinem Drive. Die Erlaubnis von Google dafür liegt auf diesem Handy. Unser Server hilft bei der Anmeldung, weil Google ein Geheimnis verlangt, das nicht in der App stehen darf. Während du die App benutzt, geht die Erlaubnis etwa einmal pro Stunde über unseren Server. Er speichert sie nicht und bekommt nie die Datei oder deinen Namen bei Google.',
   'Turning the backup off removes the permission from this phone. The file stays in your Drive until you delete it there, also after “Erase everything”, and Google may keep older versions for a time. You can take back the permission in your Google Account.':
     'Wenn du das Backup ausschaltest, wird die Erlaubnis von diesem Handy entfernt. Die Datei bleibt in deinem Drive, bis du sie dort löschst, auch nach »Alles löschen«, und Google behält ältere Versionen vielleicht noch eine Zeit lang. Die Erlaubnis kannst du in deinem Google-Konto zurücknehmen.',
-  'Usage counts, only if you agree': 'Nutzungszahlen, nur wenn du zustimmst',
-  'Plain daily totals, such as how often a card is swapped. The server stores the day, the name of the count and the number. No ID, no names and nothing you wrote. A card of your own is counted only as “own”. A card with a safety check about alcohol or fasting is never counted as hidden or swapped. The totals are kept, because nothing in them points to you.': 'Einfache Tagessummen, zum Beispiel wie oft eine Karte getauscht wird. Der Server speichert den Tag, den Namen der Zählung und die Zahl. Keine Kennung, keine Namen und nichts, was du geschrieben hast. Eine eigene Karte zählt nur als »eigene«. Eine Karte mit einer Sicherheitsfrage zu Alkohol oder Fasten wird nie als ausgeblendet oder getauscht gezählt. Die Summen bleiben gespeichert, weil nichts darin auf dich hinweist.',
   'Error reports': 'Fehlerberichte',
   'Our server reports its own faults to Sentry, in the EU. The app does so only if you turn on “Send error reports”, and through our server, so your phone never contacts Sentry.': 'Unser Server meldet seine eigenen Fehler an Sentry, in der EU. Die App tut das nur, wenn du »Fehlerberichte senden« einschaltest, und über unseren Server. Dein Handy hat also nie Kontakt zu Sentry.',
   'A report holds the kind of error, the place in the code, the app version and the browser. It never holds the error message, an address with an ID, a card, a text, a name or an IP address.': 'Ein Bericht enthält die Art des Fehlers, die Stelle im Code, die Version der App und den Browser. Er enthält nie die Fehlermeldung, eine Adresse mit Kennung, eine Karte, einen Text, einen Namen oder eine IP-Adresse.',

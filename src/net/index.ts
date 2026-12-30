@@ -1,15 +1,12 @@
 /**
- * Clients for reminders, the backup to Google Drive and usage counts. Everything works with no server:
+ * Clients for reminders and the backup to Google Drive. Everything works with no server:
  * a request that fails is tried again when the app is next opened or comes online.
  */
 import { useCallback } from 'react'
 import { useNav } from '../nav'
-import { observeCommands, watchStored } from '../store'
+import { watchStored } from '../store'
 import { saveToDrive } from './drive'
 import { syncReminders, takeOffer } from './reminders'
-import { countUsage, flushUsage, record } from './usage'
-
-export { countSwap, leaveUncounted } from './usage'
 
 const SAVE_DELAY_MS = 4000
 
@@ -31,9 +28,7 @@ export function startNet(): () => void {
     if (document.visibilityState !== 'visible') return
     quietly(saveToDrive())
     quietly(syncReminders())
-    quietly(flushUsage())
   }
-  observeCommands((before, after) => quietly(record(countUsage(before, after))))
   const unwatch = watchStored(() => {
     clearTimeout(timer)
     timer = setTimeout(() => quietly(saveToDrive()), SAVE_DELAY_MS)
@@ -45,7 +40,6 @@ export function startNet(): () => void {
   return () => {
     clearTimeout(timer)
     unwatch()
-    observeCommands(undefined)
     document.removeEventListener('visibilitychange', onFront)
     removeEventListener('online', onFront)
   }

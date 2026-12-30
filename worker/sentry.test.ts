@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import worker from './index'
 import type { Env } from './http'
+import { sealer } from './seal'
 import { scrubEvent } from './sentry'
 import { call, ctx, NO_LIMITS, ORIGIN } from './test-env'
 
@@ -38,14 +39,16 @@ const events = () => sent.flatMap((s) => s.body.split('\n').map((l) => JSON.pars
 it('sends push services no trace headers', async () => {
   const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign'])) as CryptoKeyPair
   const { d } = (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey
-  const row = { id: 'a', endpoint: 'https://fcm.googleapis.com/fcm/send/a', times: '["08:00"]', time_zone: 'UTC', next_send: 0, retry_slot: null }
+  const endpoint = 'https://fcm.googleapis.com/fcm/send/a'
   const statement = { bind: () => statement, all: async () => ({ results: [row] }), run: async () => ({ meta: { changes: 1 } }) }
   const vapid = {
     VAPID_PUBLIC_KEY: Buffer.from((await crypto.subtle.exportKey('raw', pair.publicKey)) as ArrayBuffer).toString('base64url'),
-    VAPID_PRIVATE_KEY: d, VAPID_SUBJECT: 'mailto:ops@example.com',
+    VAPID_PRIVATE_KEY: d!, VAPID_SUBJECT: 'mailto:ops@example.com',
   }
+  const sealed = await (await sealer(vapid)).seal('a', { endpoint, times: ['08:00'], timeZone: 'UTC' })
+  const row = { id: 'a', sealed, next_send: 0, retry_slot: null, failed_days: 0 }
   await worker.scheduled({ scheduledTime: 0, cron: '* * * * *' } as ScheduledController, env({ DB: { prepare: () => statement } as never, ...vapid }), ctx)
-  const [push] = sent.filter((s) => s.url === row.endpoint)
+  const [push] = sent.filter((s) => s.url === endpoint)
   expect([...push.headers.keys()].sort()).toEqual(['authorization', 'ttl', 'urgency'])
 })
 
@@ -79,7 +82,7 @@ it('reports a fault of the cron job', async () => {
 
 it('does not report expected answers', async () => {
   expect((await call(env(), 'GET', '/api/nothing')).status).toBe(404)
-  expect((await call(env(), 'POST', '/api/usage', { body: 'no json' })).status).toBe(400)
+  expect((await call(env({ VAPID_PUBLIC_KEY: 'a', VAPID_PRIVATE_KEY: 'b', VAPID_SUBJECT: 'c' }), 'POST', '/api/reminders', { body: 'no json' })).status).toBe(400)
   await new Promise((done) => setTimeout(done, 100))
   expect(sent).toEqual([])
 })

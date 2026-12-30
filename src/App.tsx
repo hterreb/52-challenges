@@ -6,7 +6,7 @@ import { isTodayOpen, onReminderTap, setIconBadge, useUpdate } from './pwa'
 import { BoonsSheet } from './screens/boons'
 import { CardSheet, CardsScreen } from './screens/cards'
 import { ChooseScreen, ChooseSheet, OwnSheet, SwapSheet, WaitingScreen, WeekSheet } from './screens/choose'
-import { DriveSheet, RemindersSheet, UsageSheet } from './screens/connect'
+import { DriveSheet, RemindersSheet } from './screens/connect'
 import { GoodWeekSheet, ReviewSheet } from './screens/review'
 import { CrashGuard, PrivacySheet, SettingsScreen, StorageProblemScreen, SupportSheet } from './screens/settings'
 import { PlanSheet, SetupFlow } from './screens/setup'
@@ -65,8 +65,6 @@ function OpenedSheet({ name, param }: OpenSheet) {
       return <RemindersSheet offer={param === 'offer'} />
     case 'drive':
       return <DriveSheet />
-    case 'usage':
-      return <UsageSheet />
     case 'run':
       return <RunSheet runId={param} />
     case 'review':

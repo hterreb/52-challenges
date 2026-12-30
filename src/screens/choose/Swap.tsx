@@ -4,7 +4,6 @@ import { engine } from '../../domain/engine'
 import { safetyChecks } from '../../domain/safety'
 import type { CardSetup, Refusal, SafetyKind } from '../../domain/types'
 import { useNav } from '../../nav'
-import { leaveUncounted } from '../../net'
 import { dispatch } from '../../store'
 import { Sheet } from '../../ui'
 import { AmountStep } from './Amount'
@@ -63,8 +62,6 @@ export function SwapSheet({ runId }: { runId: string }) {
     const some = () => {
       setAdvice(true)
       if (!check.blocks) return
-      // Before the save, so that the hide is never counted (D44).
-      leaveUncounted(challenge.id)
       void dispatch({ type: 'hideChallenge', challengeId: challenge.id }).catch(() => {})
     }
     const shared = { kind: kind!, country, busy, problem: problem && <Refused reason={problem} country={country} />, onPass: pass, onOther: back }

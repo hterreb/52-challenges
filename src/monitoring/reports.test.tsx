@@ -49,7 +49,7 @@ it('loads and sends nothing before consent', async () => {
   expect(sent).toEqual([])
 })
 
-it('shows the switch, off, next to the usage counts; it is not part of a backup', async () => {
+it('shows the switch, off, in Settings; it is not part of a backup', async () => {
   const user = userEvent.setup()
   await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
   render(<App />)

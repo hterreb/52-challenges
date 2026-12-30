@@ -38,7 +38,7 @@ beforeEach(async () => {
   setClock()
   Object.assign(server.env, VAPID)
   server.online = true
-  await server.DB.prepare('DELETE FROM reminders').run()
+  await server.DB.prepare('DELETE FROM entries').run()
   await eraseEverything()
   Object.assign(push, { support: 'supported', permission: 'granted', endpoint: undefined })
   vi.stubGlobal('Notification', {
@@ -50,13 +50,7 @@ beforeEach(async () => {
   server.seen.length = 0
 })
 
-const rows = async () =>
-  (await server.DB.prepare('SELECT endpoint, times, time_zone, quiet_until FROM reminders').all()).results as {
-    endpoint: string
-    times: string
-    time_zone: string
-    quiet_until: string | null
-  }[]
+const rows = () => server.entries()
 const reminders = async () => (await loadDevice()).reminders
 
 async function running(time = '08:00') {
@@ -85,9 +79,8 @@ describe('reminders', () => {
   it('registers the times and time zone and nothing else, and follows a changed cue', async () => {
     const runId = await running()
     expect(await turnRemindersOn()).toBe('ok')
-    expect(await rows()).toEqual([
-      { endpoint: push.endpoint, times: '["08:00"]', time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone, quiet_until: null },
-    ])
+    expect(await rows()).toMatchObject([{ endpoint: push.endpoint, times: ['08:00'], timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }])
+    expect((await rows())[0]).not.toHaveProperty('quietUntil')
     expect(JSON.stringify(server.seen)).not.toMatch(/walk|breakfast/i)
 
     server.seen.length = 0
@@ -98,7 +91,7 @@ describe('reminders', () => {
     await dispatch({ type: 'changeCue', runId, cue: { text: 'After lunch', time: '13:00' } })
     await syncReminders()
     expect(server.seen.map((s) => s.method)).toEqual(['PUT'])
-    expect((await rows())[0].times).toBe('["13:00"]')
+    expect((await rows())[0].times).toEqual(['13:00'])
   })
 
   it('has no entry on the server during a health pause without an end, and a new one after it', async () => {
@@ -119,7 +112,7 @@ describe('reminders', () => {
 
     await dispatch({ type: 'endPause' })
     await syncReminders()
-    expect(await rows()).toMatchObject([{ endpoint: push.endpoint, times: '["08:00"]', quiet_until: null }])
+    expect(await rows()).toMatchObject([{ endpoint: push.endpoint, times: ['08:00'] }])
   })
 
   it('removes the entry later when the pause began offline', async () => {
@@ -148,7 +141,7 @@ describe('reminders', () => {
     // From here on, the date could be that of a holiday.
     setClock(addDays(today, 6))
     await syncReminders()
-    expect(await rows()).toMatchObject([{ quiet_until: backOn }])
+    expect(await rows()).toMatchObject([{ quietUntil: backOn }])
   })
 
   it('asks for quiet until the day back from a holiday', async () => {
@@ -157,7 +150,7 @@ describe('reminders', () => {
     const today = localDate(now())
     await dispatch({ type: 'startPause', kind: 'holiday', from: today, backOn: addDays(today, 7) })
     await syncReminders()
-    expect((await rows())[0].quiet_until).toBe(addDays(today, 7))
+    expect((await rows())[0].quietUntil).toBe(addDays(today, 7))
   })
 
   it('is quiet until tomorrow once every running card is checked in, and takes that back', async () => {
@@ -166,10 +159,10 @@ describe('reminders', () => {
     const today = localDate(now())
     await dispatch({ type: 'checkIn', runId, date: today })
     await syncReminders()
-    expect((await rows())[0].quiet_until).toBe(addDays(today, 1))
+    expect((await rows())[0].quietUntil).toBe(addDays(today, 1))
     await dispatch({ type: 'undoCheckIn', runId, date: today })
     await syncReminders()
-    expect((await rows())[0].quiet_until).toBeNull()
+    expect((await rows())[0].quietUntil).toBeUndefined()
   })
 
   it('takes the quiet date back later when the phone was offline, also if only the answer was lost', async () => {
@@ -181,7 +174,7 @@ describe('reminders', () => {
     await syncReminders()
     server.online = true
     await syncReminders()
-    expect((await rows())[0].quiet_until).toBe(addDays(today, 1))
+    expect((await rows())[0].quietUntil).toBe(addDays(today, 1))
 
     server.online = false
     await dispatch({ type: 'undoCheckIn', runId, date: today })
@@ -190,7 +183,7 @@ describe('reminders', () => {
     server.seen.length = 0
     await syncReminders()
     expect(server.seen.map((s) => s.method)).toEqual(['PUT'])
-    expect((await rows())[0].quiet_until).toBeNull()
+    expect((await rows())[0].quietUntil).toBeUndefined()
   })
 
   it('works out the quiet date from every card, pause and start', async () => {
@@ -296,7 +289,7 @@ describe('reminders', () => {
     it('sends four times at most, and the morning only for these cards', async () => {
       await withoutSugar()
       await turnRemindersOn()
-      expect(await rows()).toMatchObject([{ times: '["08:00","20:00"]' }])
+      expect(await rows()).toMatchObject([{ times: ['08:00', '20:00'] }])
       const state = await loadState()
       const [run] = state.runs
       const other = (id: string, time: string) => ({ ...run, id, challengeId: 'lib:walk', cue: { text: 'x', time } })
@@ -370,7 +363,7 @@ describe('reminders', () => {
   it('registers again when the server has forgotten the entry', async () => {
     const runId = await running()
     await turnRemindersOn()
-    await server.DB.prepare('DELETE FROM reminders').run()
+    await server.DB.prepare('DELETE FROM entries').run()
     await dispatch({ type: 'changeCue', runId, cue: { text: 'x', time: '09:00' } })
     await syncReminders()
     expect(await rows()).toHaveLength(1)

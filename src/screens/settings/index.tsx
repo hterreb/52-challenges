@@ -146,7 +146,6 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
 
       <section className="ui-stackv" aria-label={t('Reminders and sharing')}>
         <Row name="reminders" label={t('Reminders')} state={device.reminders.on ? t('On') : t('Off')} />
-        <Row name="usage" label={t('Usage counts')} state={device.usageConsent ? t('On') : t('Off')} />
         <ErrorReports on={device.errorReports} onProblem={setProblem} />
       </section>
 

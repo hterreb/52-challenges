@@ -4,7 +4,6 @@ import { engine } from '../../domain/engine'
 import { safetyChecks } from '../../domain/safety'
 import type { CardView, Challenge, Command, LocalDate, PlannedCard, Refusal, Restore, SafetyKind } from '../../domain/types'
 import { useNav } from '../../nav'
-import { countSwap, leaveUncounted } from '../../net'
 import { dispatch, loadState, now } from '../../store'
 import { Button, Card, Notice, Sheet } from '../../ui'
 import { AmountStep } from './Amount'
@@ -144,15 +143,10 @@ function Check({ plan, week, view, onView, onSwapped }: {
     })
   }
   const swap = () =>
-    void attempt([{ type: 'swapWeek', week }], () => {
-      void countSwap(challenge.id).catch(() => {})
-      return onSwapped()
-    })
+    void attempt([{ type: 'swapWeek', week }], onSwapped)
   const some = () => {
     onView({ ...view, advice: true })
     if (!check.blocks) return
-    // Before the save, so that the hide is never counted (D44).
-    leaveUncounted(challenge.id)
     void attempt([{ type: 'hideChallenge', challengeId: challenge.id }], () => {})
   }
   const shared = { kind: kind!, country, busy, problem: problem && <Refused reason={problem} country={country} />, onPass: keep }
@@ -213,7 +207,6 @@ function Overview({ plan, week, planned, onView, onSwapped }: {
   const swap = async () => {
     if (!(await send({ type: 'swapWeek', week }))) return
     setHidden(undefined)
-    void countSwap(card!.challenge.id).catch(() => {})
     await onSwapped()
   }
   const hide = async () => {

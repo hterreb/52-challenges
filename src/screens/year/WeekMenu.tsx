@@ -2,7 +2,6 @@
 import { useState } from 'react'
 import type { Command, LocalDate } from '../../domain/types'
 import { useNav } from '../../nav'
-import { countSwap } from '../../net'
 import { Button, Sheet } from '../../ui'
 import { send } from '../cards/text'
 import { weekRange } from '../choose/text'
@@ -22,15 +21,11 @@ export function WeekMenu({ week }: { week: LocalDate }) {
   const act = async (command: Command, done: string) => {
     const failed = await send(command)
     setProblem(failed)
-    if (failed) return false
+    if (failed) return
     toast(done)
     close()
-    return true
   }
-  const remove = async () => {
-    const { id, title } = challenge!
-    if (await act({ type: 'swapWeek', week, remove: true }, t('{title} is out of week {week}.', { title: tr(title), week: no }))) void countSwap(id).catch(() => {})
-  }
+  const remove = () => act({ type: 'swapWeek', week, remove: true }, t('{title} is out of week {week}.', { title: tr(challenge!.title), week: no }))
 
   return (
     <Sheet small title={challenge ? tr(challenge.title) : t('Week {no}', { no })} onClose={close}>

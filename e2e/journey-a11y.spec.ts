@@ -131,7 +131,6 @@ test('the running week, the other tabs and settings are readable for everyone', 
   for (const [row, where] of [
     [/^Support/, 'support'],
     [/^Reminders/, 'reminders'],
-    [/^Usage counts/, 'usage counts'],
     [/^Privacy/, 'privacy'],
   ] as const) {
     await tap(page, row)

@@ -1,8 +1,8 @@
-import { act, render, waitFor } from '@testing-library/react'
+import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { localDate } from '../domain/engine/dates'
 import { NavProvider, useNav } from '../nav'
-import { dispatch, eraseEverything, loadDevice, loadState, now, saveDevice } from '../store'
+import { dispatch, eraseEverything, loadDevice, loadState, now } from '../store'
 import { setClock } from '../test/clock'
 import { setUpOnSunday, startCard } from '../test/plan'
 import { startNet, useAskForReminders } from '.'
@@ -42,19 +42,6 @@ describe('startNet', () => {
     document.dispatchEvent(new Event('visibilitychange'))
     await settle()
     expect(fetched).not.toHaveBeenCalled()
-  })
-
-  it('counts saved commands once the person agrees, and copes with a site that has no server', async () => {
-    await saveDevice({ usageConsent: true })
-    stop = startNet()
-    await dispatch({ type: 'completeSetup', hiddenTopics: [], country: 'GB' })
-    await dispatch({ type: 'hideChallenge', challengeId: 'lib:walk' })
-    await waitFor(async () => expect((await loadDevice()).usage?.queue).toEqual({ 'hidden:lib:walk': 1 }))
-    expect(fetched).not.toHaveBeenCalled()
-    window.dispatchEvent(new Event('online'))
-    await waitFor(() => expect(fetched).toHaveBeenCalledTimes(1))
-    await settle()
-    expect(fetched).toHaveBeenCalledTimes(1)
   })
 })
 

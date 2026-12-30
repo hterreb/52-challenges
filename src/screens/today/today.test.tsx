@@ -3,19 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../App'
 import { NavProvider } from '../../nav'
 import { KeptChecks } from '.'
-import { addToCalendar } from './calendar'
+import { addToCalendar, googleLink } from './calendar'
 import type { CardSetup, Command, TodayView } from '../../domain/types'
 import { engine } from '../../domain/engine'
 import { localDate } from '../../domain/engine/dates'
-import { countUsage } from '../../net/usage'
 import { reminderTimes } from '../../net/reminders'
 import { reminderText } from '../../pwa/reminder'
 import { dispatch, eraseEverything, loadState, now } from '../../store'
 import { setUpOnSunday, startCard } from '../../test/plan'
 
 const reminders = vi.hoisted(() => vi.fn())
-const uncounted = vi.hoisted(() => vi.fn())
-vi.mock('../../net', async (original) => ({ ...(await original<object>()), useAskForReminders: () => reminders, leaveUncounted: uncounted }))
+vi.mock('../../net', async (original) => ({ ...(await original<object>()), useAskForReminders: () => reminders }))
 
 /** Monday 4 January 2027 is day 1. */
 const at = (day: number, time = '20:00') => {
@@ -305,6 +303,9 @@ describe('“Plan an outing” (D91)', () => {
     await press('Add to calendar')
     const sheet = within(await screen.findByRole('dialog', { name: 'Add to calendar' }))
     expect(sheet.getByLabelText<HTMLInputElement>('What').value).toBe('Cinema')
+    expect(sheet.getByRole<HTMLAnchorElement>('link', { name: 'Open in Google Calendar' }).href).toBe(
+      googleLink({ what: 'Cinema', date: '2027-01-16', time: '19:30' }),
+    )
     const before = await loadState()
     fireEvent.change(sheet.getByLabelText('Time (optional)'), { target: { value: '20:00' } })
     fireEvent.click(sheet.getByRole('button', { name: 'Add to calendar' }))
@@ -329,6 +330,7 @@ describe('“Plan an outing” (D91)', () => {
     const sheet = within(await screen.findByRole('dialog', { name: 'Add to calendar' }))
     const add = sheet.getByRole<HTMLButtonElement>('button', { name: 'Add to calendar' })
     expect(add.disabled).toBe(true)
+    expect(sheet.queryByRole('link')).toBeNull()
     fireEvent.change(sheet.getByLabelText('What'), { target: { value: 'Zoo' } })
     fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '2027-01-09' } })
     expect(add.disabled).toBe(false)
@@ -673,7 +675,7 @@ describe('the stack', () => {
 })
 
 describe('card details (D40)', () => {
-  it('asks for the detail before the first check-in, and no reminder or count ever holds it', async () => {
+  it('asks for the detail before the first check-in, and no reminder ever holds it', async () => {
     await take('lib:pray')
     render(<App />)
     const field = await screen.findByLabelText('Which prayer')
@@ -681,7 +683,6 @@ describe('card details (D40)', () => {
     await says('Which prayer, or what time? Only you see it.')
     none('Done for today')
     none('Not today')
-    const before = await loadState()
     fireEvent.change(field, { target: { value: 'Compline' } })
     await press('Save')
     await press('Done for today')
@@ -692,7 +693,7 @@ describe('card details (D40)', () => {
     at(2)
     const today = engine.todayView(after, new Date())
     expect(
-      JSON.stringify([reminderText(today, true), reminderTimes(after, now()), countUsage(before, after)]),
+      JSON.stringify([reminderText(today, true), reminderTimes(after, now())]),
     ).not.toContain('Compline')
   })
 })
@@ -873,7 +874,6 @@ describe('the safety question after a pause', () => {
     expect(runs.find((r) => r.id === fast)!.state).toBe('finished')
     // Nothing was checked in, so another card takes the week (D52).
     expect(runs.filter((r) => r.state === 'active')).toHaveLength(1)
-    expect(uncounted).toHaveBeenCalledWith('lib:overnight-fast')
     await says('Please don’t fast. A doctor can tell you what is safe for you.')
     await press('Back to today')
   })

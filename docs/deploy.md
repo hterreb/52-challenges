@@ -97,12 +97,12 @@ To test it on the computer, add `http://localhost:4173/` as a second redirect ad
 
 ## What the server stores
 
-No name, no challenge and no copy of anyone’s data is stored here (D91).
+No name, no challenge and no copy of anyone’s data is stored here (D91). What points to a phone is encrypted, with a key made from `VAPID_PRIVATE_KEY` (`worker/seal.ts`, D92). With another push key, nobody can open the old entries. The server then deletes each one after three days, and the app makes a new one when it is next open.
 
 | Data | Content | Deleted |
 | --- | --- | --- |
-| Reminders | Push address, times, time zone, “quiet until” date, next send time, time of the last contact with the app, failed days in a row and the last of them, hash of the secret | When the person turns reminders off, when the push service says the address is gone (404 or 410) or refuses it on three days in a row, or after 14 months without contact |
-| Usage counts | One number for each day (UTC) and counter | Not deleted. It holds no personal data |
+| Reminders, encrypted | Push address, times, time zone, “quiet until” date | When the person turns reminders off, when the push service says the address is gone (404 or 410) or refuses it on three days in a row, or after 14 months without contact |
+| Reminders, not encrypted | Next send time, day of the last contact with the app, number of failed days in a row, fingerprint of the push address (made with the key), hash of the secret | With the entry |
 | Error reports (kept by Sentry, not by our server) | Kind of error, place in the code, app version, browser, and for the server the method and API area. No message, ID, card, text, name or IP address | By Sentry after its retention time |
 
 D1 keeps its own restore history (Time Travel) for up to 30 days. Deleted rows stay in it for that time.

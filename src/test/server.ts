@@ -13,7 +13,7 @@ interface Seen {
 }
 
 export async function fakeServer(vars: Record<string, string> = {}) {
-  const { testEnv, call, NO_LIMITS } = await import(/* @vite-ignore */ WORKER_TEST_ENV)
+  const { testEnv, call, entries, NO_LIMITS } = await import(/* @vite-ignore */ WORKER_TEST_ENV)
   const { proxy, DB } = await testEnv()
   const env = { DB, ...NO_LIMITS, ...vars }
   const seen: Seen[] = []
@@ -22,6 +22,8 @@ export async function fakeServer(vars: Record<string, string> = {}) {
     DB,
     seen,
     online: true,
+    /** The reminder entries, opened. */
+    entries: () => entries(env) as Promise<Record<string, unknown>[]>,
     /** Runs once before the next request with this method, to stage a race. */
     before: undefined as undefined | { method: string; run: () => Promise<unknown> },
     stop: () => proxy.dispose() as Promise<void>,

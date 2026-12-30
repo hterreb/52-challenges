@@ -175,11 +175,11 @@ Released on 29 December 2026, in English and in German. **[D80, D91]**
 | # | Feature | It works when |
 | --- | --- | --- |
 | 16 | **Call and Text** on cards about people | A tap opens the phone or the messages app. The app asks for no name and no number |
-| 17 | **Outing steps:** one part of the plan a day | The last step makes a calendar file, for any calendar |
+| 17 | **Outing steps:** one part of the plan a day | The last step makes a calendar file for any calendar, or opens Google Calendar with the outing filled in **[D92]** |
 
 ### Later
 
-A shared week with a friend, languages other than English and German **[D79]**, and app store versions that can read screen time and sleep data.
+A shared week with a friend, languages other than English and German **[D79]**, and a real app for iPhone and Android, after everything else **[D92]**. It makes its reminders on the phone, so the server needs no database, and it can read screen time and sleep data.
 
 ## Safety
 
@@ -202,7 +202,7 @@ Why these:
 
 Two more rules:
 
-- If a check says a challenge isn’t suitable, the app offers another card. It saves only that the challenge is hidden, never the answer. This is left out of the usage counts **[D44]**.
+- If a check says a challenge isn’t suitable, the app offers another card. It saves only that the challenge is hidden, never the answer.
 - If someone writes their own challenge about fasting, calories, weight, alcohol or smoking, the same check appears.
 
 ## Privacy
@@ -213,8 +213,7 @@ Everything stays on the phone by default, with no account and no trackers. Partn
 | --- | --- |
 | Challenges, check-ins, notes and journal entries | On the phone, and in the encrypted backup files you save **[D84]** |
 | The same encrypted backup file | In your own Google Drive, only if you turn that on and agree. The app shows this only where the Google client is set up **[D87]** |
-| Reminder times, push address, time zone and a “quiet until” date and time | On the reminder server, with no challenge name and no reason for the quiet time **[D41, D44, D58]** |
-| Usage counts | Sent only if you agree, with no names or text |
+| Reminder times, push address, time zone and a “quiet until” date and time | On the reminder server, encrypted, with no challenge name and no reason for the quiet time. Only the next send time and a few technical values are not encrypted **[D41, D44, D58, D92]** |
 | Error reports of the app | Sent to Sentry (EU region) only if you turn on “Send error reports”, off by default, through our own server **[D56]** |
 | Error reports of the server | Always sent to Sentry (EU region) **[D56]** |
 
@@ -242,7 +241,7 @@ Two limits apply to every phone:
 
 ## Measures
 
-There is no baseline yet, so set targets after the first test group. Track:
+The app counts nothing **[D92]**, so ask the people in the test group. There is no baseline yet, so set targets after the first group.
 
 | Question | Measure |
 | --- | --- |
@@ -250,7 +249,7 @@ There is no baseline yet, so set targets after the first test group. Track:
 | Do boons do their job? | Share who check in the day after a miss, with and without a boon |
 | Do people extend? | Share who continue after week one, and who reach steady |
 | Do habits form? | Share who reach kept |
-| Is the library right? | The challenges hidden or swapped most often |
+| Is the library right? | The challenges that people say they hid or swapped |
 
 ## Release steps
 

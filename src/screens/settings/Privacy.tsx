@@ -37,7 +37,7 @@ export function PrivacySheet() {
 
       <h3>{t('Calls, messages and your calendar')}</h3>
       <p>
-        {t('“Call” and “Text” only open the apps of your phone. This app never sees your contacts, and doesn’t learn who you choose. An outing goes to your calendar as a file that you hand over yourself.')}
+        {t('“Call” and “Text” only open the apps of your phone. This app never sees your contacts, and doesn’t learn who you choose. An outing goes to your calendar as a file that you hand over yourself. “Open in Google Calendar” sends its text, date and time to Google, and only when you tap it.')}
       </p>
 
       <h3>{t('Backup files you save')}</h3>
@@ -46,15 +46,22 @@ export function PrivacySheet() {
       </p>
 
       <h3>{t('Reminders, only if you turn them on')}</h3>
-      <p>{t('The reminder server stores these things, and nothing you wrote:')}</p>
+      <p>{t('The reminder server keeps one entry for your phone, and nothing you wrote. These things are encrypted in its database:')}</p>
       <ul>
         <li>{t('your phone’s push address')}</li>
         <li>{t('up to four reminder times')}</li>
         <li>{t('your time zone')}</li>
         <li>{t('a “quiet until” date and time, when there is one')}</li>
-        <li>{t('when it will next send, and when the app last reached it')}</li>
-        <li>{t('on how many days in a row the push service refused a reminder, and the last of those days')}</li>
-        <li>{t('a random number for the entry, and a fingerprint of the key that lets your phone change it')}</li>
+      </ul>
+      <p>
+        {t('The key is not in the database, so nobody can read them with the database alone. The server itself has the key, because it has to know where and when to send.')}
+      </p>
+      <p>{t('These things are not encrypted, because the server has to search for them:')}</p>
+      <ul>
+        <li>{t('when it will next send')}</li>
+        <li>{t('the day on which the app last reached it')}</li>
+        <li>{t('on how many days in a row the push service refused a reminder')}</li>
+        <li>{t('a random number for the entry, a fingerprint of the push address, and one of the key that lets your phone change the entry')}</li>
       </ul>
       <p>
         {t('“Quiet until” is set when your day is done, during a pause and before your first card starts. The server gets the date and time, never the reason. Without a connection the change is sent later, so a reminder can still arrive.')}
@@ -70,11 +77,6 @@ export function PrivacySheet() {
       </p>
 
       {canUseDrive() && <DrivePrivacy />}
-
-      <h3>{t('Usage counts, only if you agree')}</h3>
-      <p>
-        {t('Plain daily totals, such as how often a card is swapped. The server stores the day, the name of the count and the number. No ID, no names and nothing you wrote. A card of your own is counted only as “own”. A card with a safety check about alcohol or fasting is never counted as hidden or swapped. The totals are kept, because nothing in them points to you.')}
-      </p>
 
       <h3>{t('Error reports')}</h3>
       <p>

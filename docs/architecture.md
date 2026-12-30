@@ -7,7 +7,7 @@
 
 - Vite, React and TypeScript (strict), npm, Node 24. No router and no state library.
 - Dexie (IndexedDB) for all data on the device. `vite-plugin-pwa` with `injectManifest`, because the service worker handles push.
-- One Cloudflare Worker (`worker/`) with D1 and a cron trigger. It serves the static files and four small APIs: reminders, usage counts, error reports and the sign-in for the Google Drive backup. It stores no copy of anyone’s data (D91).
+- One Cloudflare Worker (`worker/`) with D1 and a cron trigger. It serves the static files and three small APIs: reminders, error reports and the sign-in for the Google Drive backup. The database holds only the reminder entries, encrypted (D92).
 - Plain CSS with custom properties. Fonts are self-hosted.
 - Vitest for logic, Playwright with axe for the app.
 
@@ -36,10 +36,10 @@ screen <- view model        <- engine.todayView(state, now) ...   <- state   <- 
 | `src/store/` | Dexie, `dispatch`, hooks, backup | Exports from `src/store/index.ts` |
 | `src/ui/` | Tokens, fonts, card, buttons and other shared components | No data access |
 | `src/screens/<name>/` | One folder per screen group | Uses `src/ui` and `src/store` |
-| `src/net/` | Clients for reminders, the backup to Google Drive and usage counts | Works with the server missing |
+| `src/net/` | Clients for reminders and the backup to Google Drive | Works with the server missing |
 | `src/pwa/` | Service worker, install state, icon badge | |
 | `src/monitoring/` | Error reports of the app, see below | The SDK is only in `sentry.ts`, loaded with `import()` |
-| `worker/` | The Cloudflare Worker and D1 migrations | Shares only `src/net/contract.ts` (which reads the library and safety data), the date helpers and `src/monitoring/scrub.ts` |
+| `worker/` | The Cloudflare Worker and D1 migrations | Shares only `src/net/contract.ts`, `src/net/crypto.ts`, the date helpers and `src/monitoring/scrub.ts` |
 | `e2e/` | Playwright tests | |
 
 `src/App.tsx` chooses the screen from `TodayView.mode` and the open tab. Detail screens open as full-screen sheets.

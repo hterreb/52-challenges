@@ -1,5 +1,4 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MAX_USAGE_ENTRIES, USAGE_COUNTERS, USAGE_KEYS } from '../src/net/contract'
 import { network, type Env } from './http'
 import { call, NO_LIMITS, testEnv } from './test-env'
 
@@ -8,108 +7,35 @@ let env: Env
 
 beforeAll(async () => {
   test = await testEnv()
-  env = { DB: test.DB, ...NO_LIMITS }
+  // Only there or not there: no test here gets as far as using them.
+  env = { DB: test.DB, ...NO_LIMITS, VAPID_PUBLIC_KEY: 'a', VAPID_PRIVATE_KEY: 'b', VAPID_SUBJECT: 'c' }
 })
 afterAll(() => test.proxy.dispose())
-beforeEach(async () => {
+beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-01-10T08:00:00Z') })
-  await env.DB.prepare('DELETE FROM usage').run()
 })
 afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('usage counts', () => {
-  const send = (counts: unknown) => call(env, 'POST', '/api/usage', { body: { counts } })
-  const stored = async () => (await env.DB.prepare('SELECT * FROM usage ORDER BY day, key').all()).results
-
-  it('adds to one row for each day and key, and keeps nothing else', async () => {
-    const counts = [
-      { key: 'week1.done', n: 1 },
-      { key: 'swapped:lib:sugary-drinks', n: 2 },
-      { key: 'hidden:own', n: 1 },
-    ]
-    expect((await call(env, 'POST', '/api/usage', { body: { counts }, headers: { 'cf-connecting-ip': '192.0.2.1', 'user-agent': 'X' } })).status).toBe(200)
-    await send([{ key: 'week1.done', n: 1 }])
-    vi.setSystemTime(Date.parse('2027-01-11T00:00:00Z'))
-    await send([{ key: 'week1.done', n: 1 }])
-    expect(await stored()).toEqual([
-      { day: '2027-01-10', key: 'hidden:own', count: 1 },
-      { day: '2027-01-10', key: 'swapped:lib:sugary-drinks', count: 2 },
-      { day: '2027-01-10', key: 'week1.done', count: 2 },
-      { day: '2027-01-11', key: 'week1.done', count: 1 },
-    ])
-  })
-
-  it('writes at most as many rows as there are counters', async () => {
-    const counts = [...USAGE_KEYS].slice(0, MAX_USAGE_ENTRIES).map((key) => ({ key, n: 1 }))
-    let written = 0
-    const prepare = (sql: string) => ({
-      bind: (...values: unknown[]) => ({
-        run: async () => (written = (await env.DB.prepare(sql).bind(...values).run()).meta.rows_written),
-      }),
-    })
-    // The first batch of a day writes most, because each new row has an index entry too.
-    expect((await call({ ...env, DB: { prepare } as unknown as D1Database }, 'POST', '/api/usage', { body: { counts } })).status).toBe(200)
-    expect(written).toBeGreaterThanOrEqual(MAX_USAGE_ENTRIES)
-    expect(written).toBeLessThanOrEqual(USAGE_KEYS.size)
-  })
-
-  it('accepts every counter of the contract', async () => {
-    expect((await send(USAGE_COUNTERS.map((key) => ({ key, n: 1 })))).status).toBe(200)
-  })
-
-  it('takes a count for every library card that can be counted', async () => {
-    const keys = [...USAGE_KEYS].filter((key) => key.includes(':'))
-    expect(keys).toContain('hidden:lib:walk')
-    expect(keys).toContain('swapped:lib:smoking')
-    for (let i = 0; i < keys.length; i += 50) {
-      expect((await send(keys.slice(i, i + 50).map((key) => ({ key, n: 1 })))).status).toBe(200)
-    }
-  })
-
-  it.each([
-    ['an unknown key', [{ key: 'name', n: 1 }]],
-    ['an own challenge by ID', [{ key: 'hidden:own:1234', n: 1 }]],
-    ['free text', [{ key: 'hidden:lib:My secret', n: 1 }]],
-    ['a challenge that is not in the library', [{ key: 'hidden:lib:my-secret', n: 1 }]],
-    ['a hidden card with a safety check', [{ key: 'hidden:lib:alcohol', n: 1 }]],
-    ['a swapped card with a safety check', [{ key: 'swapped:lib:overnight-fast', n: 1 }]],
-    ['a large number', [{ key: 'week1.done', n: 11 }]],
-    ['a negative number', [{ key: 'week1.done', n: -1 }]],
-    ['a fraction', [{ key: 'week1.done', n: 1.5 }]],
-    ['a repeated key', [{ key: 'week1.done', n: 1 }, { key: 'week1.done', n: 1 }]],
-    ['another field', [{ key: 'week1.done', n: 1, id: 'abc' }]],
-    ['too many entries', [...USAGE_KEYS].slice(0, 51).map((key) => ({ key, n: 1 }))],
-    ['nothing', []],
-  ])('refuses %s', async (_, counts) => {
-    expect((await send(counts)).status).toBe(400)
-    expect(await stored()).toEqual([])
-  })
-})
-
 describe('every API', () => {
-  const count = { counts: [{ key: 'week1.done', n: 1 }] }
-
   it('takes writes only from the app’s own origin', async () => {
     for (const origin of ['https://other.example', 'null', null]) {
-      expect((await call(env, 'POST', '/api/usage', { body: count, origin })).status).toBe(403)
+      expect((await call(env, 'POST', '/api/reminders', { body: {}, origin })).status).toBe(403)
       expect((await call(env, 'DELETE', '/api/reminders/some-id', { token: 'x', origin })).status).toBe(403)
     }
   })
 
   it('takes only JSON of a limited size', async () => {
-    expect((await call(env, 'POST', '/api/usage', { body: count, headers: { 'content-type': 'text/plain' } })).status).toBe(400)
-    expect((await call(env, 'POST', '/api/usage', { body: '{' })).status).toBe(400)
-    expect((await call(env, 'POST', '/api/usage', { body: ' '.repeat(5000) })).status).toBe(413)
-    expect((await call(env, 'POST', '/api/reminders', { body: ' '.repeat(5000) })).status).not.toBe(200)
+    expect((await call(env, 'POST', '/api/reminders', { body: {}, headers: { 'content-type': 'text/plain' } })).status).toBe(400)
+    expect((await call(env, 'POST', '/api/reminders', { body: '{' })).status).toBe(400)
+    expect((await call(env, 'POST', '/api/reminders', { body: ' '.repeat(5000) })).status).toBe(413)
   })
 
   it('answers unknown paths and methods with a JSON 404 and no CORS', async () => {
     for (const [method, path] of [
       ['GET', '/api'],
       ['GET', '/api/nothing'],
-      ['GET', '/api/usage'],
       ['GET', '/api/reminders'],
       ['POST', '/api/push-key'],
       ['POST', '/api/reminders/'],
@@ -117,7 +43,9 @@ describe('every API', () => {
       // An app from before D91 still asks for its copy.
       ['GET', `/api/sync/${'i'.repeat(32)}`],
       ['PUT', `/api/sync/${'i'.repeat(32)}`],
-      ['OPTIONS', '/api/usage'],
+      // And one from before D92 may still send its counts.
+      ['POST', '/api/usage'],
+      ['OPTIONS', '/api/reminders'],
     ]) {
       const answer = await call(env, method, path)
       expect(answer.status, `${method} ${path}`).toBe(404)
@@ -136,7 +64,7 @@ describe('every API', () => {
 
   it.each([
     ['reads', 60, 'GET', '/api/push-key'],
-    ['writes', 10, 'POST', '/api/usage'],
+    ['writes', 10, 'POST', '/api/reminders'],
     ['error reports', 5, 'POST', '/api/errors'],
   ])('limits %s to %i a minute for each client, through the platform binding', async (_, limit, method, path) => {
     const limited = { ...env, ...test.platformLimits }
@@ -154,7 +82,7 @@ describe('every API', () => {
 
   it('never holds back deleting because of too many writes', async () => {
     const full = { ...env, WRITE_LIMIT: { limit: async () => ({ success: false }) } }
-    expect((await call(full, 'POST', '/api/usage', { body: count })).status).toBe(429)
+    expect((await call(full, 'POST', '/api/reminders', { body: {} })).status).toBe(429)
     // Nothing is stored under this ID, and the answer says so.
     expect((await call(full, 'DELETE', '/api/reminders/some-id', { token: 'x' })).status).toBe(404)
   })
@@ -171,7 +99,7 @@ describe('every API', () => {
   it('answers a fault without details', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     const broken = { ...env, DB: undefined as unknown as D1Database }
-    const answer = await call(broken, 'POST', '/api/usage', { body: count })
+    const answer = await call(broken, 'DELETE', '/api/reminders/some-id', { token: 'x' })
     expect(answer.status).toBe(500)
     expect(answer.body).toEqual({ error: 'server_error' })
     expect(logged).toHaveBeenCalledWith('request failed', 'TypeError')

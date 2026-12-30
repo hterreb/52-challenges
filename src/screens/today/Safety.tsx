@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { safetyChecks } from '../../domain/safety'
 import type { Command, SafetyAsk, SafetyKind, TodayView } from '../../domain/types'
 import { useNav } from '../../nav'
-import { leaveUncounted } from '../../net'
 import { useAppState, useToday } from '../../store'
 import { Button, Notice, Sheet } from '../../ui'
 import { SafetyAdvice, SafetyQuestion } from '../choose/Safety'
@@ -84,11 +83,7 @@ function Questions({ ask, advice, onAdvice, onDone }: {
     if (!outcome.ok) toast(outcome.message)
     return outcome.ok
   }
-  const answer = (suitable: boolean) => {
-    // Before the save, so that the hide is never counted (D44).
-    if (!suitable) leaveUncounted(challenge.id)
-    return run({ type: 'answerSafety', runId: ask.runId, suitable })
-  }
+  const answer = (suitable: boolean) => run({ type: 'answerSafety', runId: ask.runId, suitable })
   const pass = async () => {
     onAdvice(undefined)
     if (step + 1 < kinds.length) setStep(step + 1)

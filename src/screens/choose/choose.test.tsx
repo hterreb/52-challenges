@@ -6,8 +6,7 @@ import { NavProvider, useNav } from '../../nav'
 import { App } from '../../App'
 import { library } from '../../domain/library'
 import { safetyChecks } from '../../domain/safety'
-import { countUsage } from '../../net/usage'
-import { dispatch, eraseEverything, loadState, observeCommands, saveDevice } from '../../store'
+import { dispatch, eraseEverything, loadState } from '../../store'
 import { MONDAY, setClock } from '../../test/clock'
 import { setUpOnSunday, startCard } from '../../test/plan'
 import { ChooseSheet, OwnSheet, WeekSheet } from '.'
@@ -463,10 +462,7 @@ describe('safety checks for a planned card (D24)', () => {
     await isPlanned({ challengeId: 'lib:smoking', cleared: true })
   })
 
-  it('asks when an own amount brings in alcohol, and does not count the card that the check puts away (D44)', async () => {
-    await saveDevice({ usageConsent: true })
-    const counted: string[] = []
-    observeCommands((before, after) => counted.push(...countUsage(before, after).map((c) => c.key)))
+  it('asks when an own amount brings in alcohol, and puts the card away', async () => {
     await amountFor('lib:tidy')
     fireEvent.click(screen.getByRole('radio', { name: /Your own amount/ }))
     fireEvent.change(screen.getByLabelText('Your amount'), { target: { value: 'No wine' } })
@@ -474,11 +470,8 @@ describe('safety checks for a planned card (D24)', () => {
     await isPlanned({ challengeId: 'lib:tidy', level: 'own' })
     await askFromToday()
     await heading(/^Next week: .*\. Going without alcohol$/, 3)
-    counted.length = 0
     await tap(safetyChecks.alcohol.answers!.some)
     await waitFor(async () => expect((await loadState()).settings.hiddenChallenges).toEqual(['lib:tidy']))
-    expect(counted).toEqual([])
-    observeCommands(undefined)
   })
 })
 

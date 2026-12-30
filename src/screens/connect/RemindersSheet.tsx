@@ -137,7 +137,7 @@ export function RemindersSheet({ offer }: { offer?: boolean }) {
         !blocked && <Button onClick={turnOn}>{t('Turn reminders on')}</Button>
       )}
       <p className="ui-quiet">
-        {t('Nothing comes once the day is done or during a pause. The server is told only the times, your time zone, where to send the reminder and a date and time to stay quiet until. Your phone writes the words.')}
+        {t('Nothing comes once the day is done or during a pause. The server is told only the times, your time zone, where to send the reminder and a date and time to stay quiet until, and keeps them encrypted. Your phone writes the words.')}
       </p>
       <Button variant="quiet" onClick={() => open('privacy')}>
         {t('Read the privacy text')}

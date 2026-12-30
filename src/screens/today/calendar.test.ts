@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { outingIcs } from './calendar'
+import { googleLink, outingIcs } from './calendar'
 
 const now = new Date(Date.UTC(2027, 0, 2, 8, 5, 9, 123))
 const outing = { id: 'outing:abc', what: 'Cinema', date: '2027-01-09', time: '19:30' }
@@ -43,5 +43,22 @@ describe('outingIcs', () => {
     expect(lines.filter((l) => l.startsWith(' ')).length).toBeGreaterThan(2)
     expect(text).not.toContain('\ufffd')
     expect(text.replace(/\r\n /g, '')).toContain(`SUMMARY:${what}\r\n`)
+  })
+})
+
+describe('googleLink', () => {
+  const of = (change: object) => Object.fromEntries(new URL(googleLink({ ...outing, ...change })).searchParams)
+
+  it('fills in one hour in local time, also across midnight', () => {
+    expect(of({})).toEqual({ action: 'TEMPLATE', text: 'Cinema', dates: '20270109T193000/20270109T203000' })
+    expect(of({ time: '23:30' }).dates).toBe('20270109T233000/20270110T003000')
+  })
+
+  it('fills in a whole day without a time, across a year end', () => {
+    expect(of({ date: '2027-12-31', time: undefined }).dates).toBe('20271231/20280101')
+  })
+
+  it('keeps the text in its own field', () => {
+    expect(of({ what: 'Tea & cake&dates=x #1' })).toMatchObject({ text: 'Tea & cake&dates=x #1', dates: '20270109T193000/20270109T203000' })
   })
 })

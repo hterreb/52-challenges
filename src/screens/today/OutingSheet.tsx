@@ -3,7 +3,7 @@ import type { OutingPlan } from '../../domain/types'
 import { useNav } from '../../nav'
 import { now, useToday } from '../../store'
 import { Button, Field, Sheet } from '../../ui'
-import { addToCalendar } from './calendar'
+import { addToCalendar, googleLink } from './calendar'
 import { t } from '../../i18n'
 import './today.css'
 
@@ -33,6 +33,7 @@ function Form({ runId, plan }: { runId: string; plan: OutingPlan }) {
   const [date, setDate] = useState<string>(plan.date ?? '')
   const [time, setTime] = useState<string>(plan.time ?? '')
   const [message, setMessage] = useState('')
+  const ready = !!what.trim() && !!date
   const add = async () => setMessage(await addToCalendar({ id: `${runId}:${date}`, what: what.trim(), date, time: time || undefined }, now()))
   return (
     <>
@@ -41,9 +42,17 @@ function Form({ runId, plan }: { runId: string; plan: OutingPlan }) {
       {/* The app's toast would sit behind this full-screen sheet, so the news is told here. */}
       <p role="status">{message}</p>
       <div className="ui-grow" />
-      <Button disabled={!what.trim() || !date} onClick={() => void add()}>
+      <Button disabled={!ready} onClick={() => void add()}>
         {t('Add to calendar')}
       </Button>
+      {ready && (
+        <>
+          <a className="ui-button ui-button--outline" href={googleLink({ what: what.trim(), date, time: time || undefined })} target="_blank" rel="noopener noreferrer">
+            {t('Open in Google Calendar')}
+          </a>
+          <p className="ui-hint">{t('This link sends what, date and time to Google.')}</p>
+        </>
+      )}
     </>
   )
 }

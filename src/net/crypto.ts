@@ -1,4 +1,4 @@
-/** Small helpers for the locked backup (D84) and the sign-in at Google (D87). */
+/** Small helpers for the locked backup (D84), the sign-in at Google (D87) and the reminder entries on the server (D92). */
 
 export const utf8 = (text: string) => new TextEncoder().encode(text)
 

@@ -387,9 +387,9 @@ it('has a clear screen for full and for blocked storage', () => {
 
 it('keeps no people, no outings and no copy on a server: Settings offers none, and the privacy text says why (D91)', async () => {
   await openSettings()
-  for (const name of [/^Reminders/, /^Usage counts/, /^Support/]) screen.getByRole('button', { name })
-  for (const name of [/^People/, /^Outings/, /sync/i]) expect(screen.queryByRole('button', { name })).toBeNull()
+  for (const name of [/^Reminders/, /^Support/]) screen.getByRole('button', { name })
+  for (const name of [/^People/, /^Outings/, /sync/i, /usage/i]) expect(screen.queryByRole('button', { name })).toBeNull()
   await click('Privacy')
   await screen.findByText(/This app never sees your contacts/)
-  expect(screen.queryByText(/sync/i)).toBeNull()
+  expect(screen.queryByText(/sync|usage/i)).toBeNull()
 })

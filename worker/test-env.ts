@@ -2,6 +2,8 @@
 import { getPlatformProxy } from 'wrangler'
 import worker from './index'
 import type { Env } from './http'
+import { vapidOf } from './push'
+import { sealer } from './seal'
 
 export const ORIGIN = 'https://app.example'
 
@@ -46,4 +48,12 @@ export async function call(env: Env, method: string, path: string, options: Opti
   })
   const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0], env, ctx)
   return { status: response.status, body: (await response.json()) as any, headers: response.headers }
+}
+
+/** The reminder entries, opened. */
+export async function entries(env: Env): Promise<Record<string, any>[]> {
+  const { results } = await env.DB.prepare('SELECT * FROM entries').all<Record<string, any>>()
+  if (!results.length) return []
+  const { open } = await sealer(vapidOf(env)!)
+  return Promise.all(results.map(async ({ sealed, ...row }) => ({ ...row, ...(await open<object>(row.id, sealed)) })))
 }

@@ -4,7 +4,7 @@ import type { Env } from './http'
 import { isPushAddress } from './push'
 import { MAX_QUIET_DAYS } from '../src/net/contract'
 import { BATCH_SIZE, MAX_FAILED_DAYS, sendDue } from './reminders'
-import { call, ctx, NO_LIMITS, testEnv } from './test-env'
+import { call, ctx, entries, NO_LIMITS, testEnv } from './test-env'
 
 let proxy: Awaited<ReturnType<typeof testEnv>>['proxy']
 let env: Env
@@ -16,7 +16,8 @@ const push = vi.fn(async (_url: string, _init: RequestInit) => new Response(null
 const at = (iso: string) => Date.parse(iso)
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/abc'
 const entry = (endpoint = ENDPOINT, times = ['12:30']) => ({ subscription: { endpoint }, times, timeZone: 'UTC' })
-const rows = async () => (await env.DB.prepare('SELECT * FROM reminders').all<Record<string, unknown>>()).results
+const rows = () => entries(env)
+const stored = async () => (await env.DB.prepare('SELECT * FROM entries').all<Record<string, unknown>>()).results
 const register = async (body: unknown = entry()) =>
   (await call(env, 'POST', '/api/reminders', { body })).body as { id: string; secret: string }
 const cron = (iso: string) =>
@@ -43,7 +44,7 @@ beforeEach(async () => {
   push.mockClear()
   status = 201
   responseHeaders = {}
-  await env.DB.prepare('DELETE FROM reminders').run()
+  await env.DB.prepare('DELETE FROM entries').run()
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -66,17 +67,46 @@ describe('push key', () => {
 })
 
 describe('registration', () => {
-  it('stores only the address, the times, the zone, the next send time and a hash of the secret', async () => {
+  it('encrypts the address, the times, the zone and the quiet time, and keeps little else (D92)', async () => {
     const answer = await call(env, 'POST', '/api/reminders', {
-      body: { ...entry(), subscription: { endpoint: ENDPOINT, expirationTime: null, keys: { p256dh: 'x', auth: 'y' } } },
+      body: {
+        ...entry(), timeZone: 'Europe/London', quietUntil: '2027-01-12',
+        subscription: { endpoint: ENDPOINT, expirationTime: null, keys: { p256dh: 'x', auth: 'y' } },
+      },
     })
     expect(answer.status).toBe(201)
-    const [row] = await rows()
-    expect(Object.keys(row).sort()).toEqual(
-      ['endpoint', 'failed_days', 'failed_on', 'id', 'next_send', 'quiet_until', 'retry_slot', 'secret_hash', 'time_zone', 'times', 'used_at'].sort(),
-    )
-    expect(row.next_send).toBe(at('2027-01-10T12:30:00Z'))
-    expect(JSON.stringify(row)).not.toContain(answer.body.secret)
+    const [row] = await stored()
+    expect(Object.keys(row).sort()).toEqual(['address', 'failed_days', 'id', 'next_send', 'retry_slot', 'sealed', 'secret_hash', 'used_day'])
+    expect(row.next_send).toBe(at('2027-01-12T12:30:00Z'))
+    expect(row.used_day).toBe(at('2027-01-10T00:00:00Z'))
+    for (const text of [ENDPOINT, 'googleapis', '12:30', 'London', '2027-01-12', answer.body.secret]) {
+      for (const seen of [text, btoa(text), Buffer.from(text).toString('base64url')]) expect(JSON.stringify(row)).not.toContain(seen)
+    }
+    expect((await rows())[0]).toMatchObject({ endpoint: ENDPOINT, times: ['12:30'], timeZone: 'Europe/London', quietUntil: '2027-01-12' })
+  })
+
+  it('sends nothing for an entry that it cannot open, tries again for three days, and then drops it', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await register()
+    const right = env
+    env = { ...env, VAPID_PRIVATE_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url') }
+    await cron('2027-01-10T12:30:00Z')
+    await cron('2027-01-10T12:31:00Z')
+    expect(logged).toHaveBeenCalledTimes(1)
+    expect(await stored()).toMatchObject([{ failed_days: 1, next_send: at('2027-01-11T12:30:00Z') }])
+    // The key was a mistake and is right again.
+    env = right
+    await cron('2027-01-11T12:30:00Z')
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(await stored()).toMatchObject([{ failed_days: 0 }])
+
+    // The seal of one entry does not open another one.
+    await env.DB.prepare("UPDATE entries SET id = 'other'").run()
+    for (const day of ['12', '13']) await cron(`2027-01-${day}T12:30:00Z`)
+    expect(await stored()).toHaveLength(1)
+    await cron('2027-01-14T12:30:00Z')
+    expect(await stored()).toEqual([])
+    expect(push).toHaveBeenCalledTimes(1)
   })
 
   it.each([
@@ -127,7 +157,7 @@ describe('registration', () => {
       expect(answer.status).toBe(404)
       expect(answer.body).toEqual({ error: 'not_found' })
     }
-    expect((await rows())[0].times).toBe('["12:30"]')
+    expect((await rows())[0].times).toEqual(['12:30'])
   })
 })
 
@@ -135,7 +165,7 @@ describe('quiet until', () => {
   it('takes a date up to the limit', async () => {
     const latest = new Date(at('2027-01-10T00:00:00Z') + MAX_QUIET_DAYS * 86_400_000).toISOString().slice(0, 10)
     expect((await call(env, 'POST', '/api/reminders', { body: { ...entry(), quietUntil: latest } })).status).toBe(201)
-    expect((await rows())[0].quiet_until).toBe(latest)
+    expect((await rows())[0].quietUntil).toBe(latest)
   })
 
   it('sends nothing before the date and starts again by itself', async () => {
@@ -150,7 +180,7 @@ describe('quiet until', () => {
 
   it('can leave out the morning of its day (D58)', async () => {
     await call(env, 'POST', '/api/reminders', { body: { ...entry(), times: ['08:00', '20:00'], quietUntil: '2027-01-11T08:01' } })
-    expect(await rows()).toMatchObject([{ quiet_until: '2027-01-11T08:01', next_send: at('2027-01-11T20:00:00Z') }])
+    expect(await rows()).toMatchObject([{ quietUntil: '2027-01-11T08:01', next_send: at('2027-01-11T20:00:00Z') }])
     await cron('2027-01-11T20:00:00Z')
     // Nobody opened the app, so the next morning asks about that evening.
     expect(await rows()).toMatchObject([{ next_send: at('2027-01-12T08:00:00Z') }])
@@ -161,7 +191,8 @@ describe('quiet until', () => {
     await call(env, 'PUT', `/api/reminders/${id}`, { token: secret, body: { ...entry(), quietUntil: '2027-01-11' } })
     expect((await rows())[0].next_send).toBe(at('2027-01-11T12:30:00Z'))
     await call(env, 'PUT', `/api/reminders/${id}`, { token: secret, body: entry() })
-    expect(await rows()).toMatchObject([{ quiet_until: null, next_send: at('2027-01-10T12:30:00Z') }])
+    expect(await rows()).toMatchObject([{ next_send: at('2027-01-10T12:30:00Z') }])
+    expect((await rows())[0]).not.toHaveProperty('quietUntil')
   })
 })
 
@@ -307,7 +338,9 @@ describe('sending', () => {
     for (const day of ['10', '11']) for (const time of ['08:30', '12:30', '18:30']) await cron(`2027-01-${day}T${time}:00Z`)
     expect(push).toHaveBeenCalledTimes(6)
     expect(await rows()).toMatchObject([{ failed_days: MAX_FAILED_DAYS - 1 }])
-    await cron('2027-01-12T08:30:00Z')
+    for (const time of ['08:30', '12:30']) await cron(`2027-01-12T${time}:00Z`)
+    expect(await rows()).toHaveLength(1)
+    await cron('2027-01-12T18:30:00Z')
     expect(await rows()).toEqual([])
   })
 
@@ -326,7 +359,7 @@ describe('sending', () => {
     for (const day of ['10', '11']) await cron(`2027-01-${day}T12:30:00Z`)
     status = 201
     await cron('2027-01-12T12:30:00Z')
-    expect(await rows()).toMatchObject([{ failed_days: 0, failed_on: null }])
+    expect(await rows()).toMatchObject([{ failed_days: 0 }])
     status = 403
     for (const day of ['13', '14']) await cron(`2027-01-${day}T12:30:00Z`)
     expect(await rows()).toHaveLength(1)

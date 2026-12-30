@@ -113,7 +113,7 @@ export interface CardSetup {
   /** Set when level is 'own'. */
   ownAmount?: OwnAmount
   cue?: Cue
-  /** A limit, a time or a prayer (D40). Private: never in a reminder, a usage count or a notification. */
+  /** A limit, a time or a prayer (D40). Private: never in a reminder or a notification. */
   detail?: string
 }
 
@@ -298,11 +298,8 @@ export interface DeviceSettings {
     server?: { id: string; secret: string; sent: string; at: Instant }
     problem?: 'notSetUp' | 'unreachable'
   }
-  usageConsent?: boolean
   /** “Send error reports” (D56). */
   errorReports?: boolean
-  /** Counts not yet sent, and the once-only counters this phone has counted (D13). */
-  usage?: { queue: Record<string, number>; once: string[] }
   installSkipped?: boolean
   lastBackupAt?: Instant
   /** Locks the backup files of this phone (D84). */

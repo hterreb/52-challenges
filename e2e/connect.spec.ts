@@ -53,14 +53,6 @@ test.beforeEach(async ({ page }) => {
   await seed(page)
 })
 
-test('usage counts: off until agreed', async ({ page }) => {
-  await open(page, 'usage')
-  await expect(page.getByText('Counts are off.', { exact: false })).toBeVisible()
-  await check(page, 'usage')
-  await page.getByRole('button', { name: 'Share these counts' }).click()
-  await expect(page.getByRole('button', { name: 'Stop sharing' })).toBeVisible()
-})
-
 test('reminders: times from the cards, names kept off the lock screen', async ({ page }) => {
   await open(page, 'reminders')
   await expect(page.getByLabel('Time for Go for a walk')).toHaveValue('08:00')

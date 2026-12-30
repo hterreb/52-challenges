@@ -3,10 +3,6 @@
  * All bodies are JSON. Writes must come from the app's own origin with
  * `content-type: application/json`. Secrets go in `authorization: Bearer <secret>`.
  */
-import { library } from '../domain/library'
-import { safetyChecks } from '../domain/safety/checks'
-import type { SafetyKind } from '../domain/types'
-
 export type ApiError =
   | 'not_found' | 'bad_request' | 'forbidden' | 'too_large' | 'rate_limited'
   | 'not_set_up' | 'server_error'
@@ -19,7 +15,7 @@ export interface OkResponse {
   ok: true
 }
 
-/* ---------- Reminders (D12, D41) ---------- */
+/* ---------- Reminders (D12, D41, D92) ---------- */
 
 /** One for each card, and one for the next morning (D58). */
 export const MAX_REMINDER_TIMES = 4
@@ -84,52 +80,4 @@ export interface DriveAccess {
   seconds: number
   /** Only after `sign-in`. */
   permission?: string
-}
-
-/* ---------- Usage counts (D13) ---------- */
-
-/**
- * The counters behind the “Measures” section of the spec. Send only with consent.
- * A share of people is the second counter divided by the first, so each
- * “once” counter is sent only once from one phone.
- */
-export const USAGE_COUNTERS = [
-  /** Once: the first week was reviewed. The base for the shares below. */
-  'week1.done',
-  /** Once: that first week was a good week. */
-  'week1.good',
-  /** Once: a second week started. */
-  'week2.started',
-  /** Once: a challenge became steady. */
-  'steady.first',
-  /** Once: a challenge was kept. */
-  'kept.first',
-  /** Each missed day that a boon covered, and how many were followed by a check-in the next day. */
-  'miss.covered',
-  'miss.covered.next',
-  /** The same for a missed day without a boon. */
-  'miss.open',
-  'miss.open.next',
-] as const
-
-/** A library challenge ID, or 'own' for any challenge the person wrote. */
-export type UsageSubject = `lib:${string}` | 'own'
-
-export type UsageKey = (typeof USAGE_COUNTERS)[number] | `hidden:${UsageSubject}` | `swapped:${UsageSubject}`
-
-/** A card with a safety check that can put it away is never counted, or the count would give away an answer (D44). */
-export const isCounted = (challenge: { safety?: SafetyKind }) => !(challenge.safety && safetyChecks[challenge.safety].blocks)
-
-/** Every counter that can exist. The Worker takes no other. */
-export const USAGE_KEYS: ReadonlySet<string> = new Set([
-  ...USAGE_COUNTERS,
-  ...[...library.filter(isCounted).map((c) => c.id), 'own'].flatMap((subject) => [`hidden:${subject}`, `swapped:${subject}`]),
-])
-
-export const MAX_USAGE_ENTRIES = 50
-export const MAX_USAGE_N = 10
-
-/** `POST /api/usage`. Each key at most once; `n` is 1 to 10. */
-export interface UsageRequest {
-  counts: { key: UsageKey; n: number }[]
 }

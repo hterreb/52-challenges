@@ -23,6 +23,8 @@
 .td-row .ui-button {
   flex: 1 1 8rem;
   width: auto;
+}
+a.ui-button {
   text-decoration: none;
 }
 .td-written {

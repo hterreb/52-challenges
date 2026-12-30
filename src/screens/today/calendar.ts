@@ -58,6 +58,18 @@ export function outingIcs({ id, what, date, time }: Outing, now: Date): string {
     .join('\r\n')
 }
 
+/**
+ * The same outing as a form in Google Calendar, already filled in (D92): its app for Android may open no calendar files. Google
+ * has no documentation for this address.
+ */
+export function googleLink({ what, date, time }: Omit<Outing, 'id'>): string {
+  // Counted as if it were UTC, and sent without a zone: 19:00 stays 19:00 here too.
+  const start = Date.parse(`${date}T${time ?? '00:00'}Z`)
+  const stamp = (at: number) => new Date(at).toISOString().replace(/[-:]/g, '').slice(0, time ? 15 : 8)
+  const dates = `${stamp(start)}/${stamp(start + (time ? 1 : 24) * 3_600_000)}`
+  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: what, dates })}`
+}
+
 /** Offers the file through the share sheet, or else as a download. Returns what to tell the person. */
 export async function addToCalendar(outing: Outing, now: Date): Promise<string> {
   const file = new File([outingIcs(outing, now)], `outing-${outing.date}.ics`, { type: 'text/calendar' })

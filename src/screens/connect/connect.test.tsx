@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { RemindersSheet, UsageSheet } from '.'
+import { RemindersSheet } from '.'
 import { NavProvider } from '../../nav'
 import { eraseEverything, loadDevice, loadState } from '../../store'
 import { setClock } from '../../test/clock'
@@ -25,19 +25,6 @@ beforeEach(async () => {
 afterEach(() => vi.useRealTimers())
 
 const show = (sheet: React.ReactNode) => render(<NavProvider>{sheet}</NavProvider>)
-
-describe('usage sheet', () => {
-  it('is off until agreed, lists what is counted, and can be stopped', async () => {
-    const user = userEvent.setup()
-    show(<UsageSheet />)
-    expect(await screen.findByText(/Counts are off/)).toBeTruthy()
-    expect(screen.getAllByRole('listitem')).toHaveLength(5)
-    await user.click(screen.getByRole('button', { name: 'Share these counts' }))
-    await user.click(await screen.findByRole('button', { name: 'Stop sharing' }))
-    await waitFor(async () => expect((await loadDevice()).usageConsent).toBe(false))
-    expect(fetched).not.toHaveBeenCalled()
-  })
-})
 
 describe('reminders sheet', () => {
   const running = async () => {

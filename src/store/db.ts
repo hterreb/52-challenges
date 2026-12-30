@@ -35,6 +35,14 @@ db.version(5)
   .stores({ people: null, outings: null })
   .upgrade((tx) => tx.table('device').toCollection().modify((device) => void delete device.sync))
 
+// The usage counts are gone (D92).
+db.version(6).upgrade((tx) =>
+  tx.table('device').toCollection().modify((device) => {
+    delete device.usage
+    delete device.usageConsent
+  }),
+)
+
 /** Everything, tombstones included. For a backup. */
 export function loadStored(): Promise<AppState> {
   return db.transaction('r', TABLES, async () => {

@@ -63,26 +63,15 @@ function keepStorage() {
   navigator.storage?.persist?.().catch(() => {})
 }
 
-type CommandObserver = (before: AppState, after: AppState) => void
-let observer: CommandObserver | undefined
-
-/** For the usage counts: called after each saved command. A restore is not reported. */
-export function observeCommands(next: CommandObserver | undefined) {
-  observer = next
-}
-
 /** Load, reduce and write in one transaction, so that two taps or two tabs cannot spend the same boon. */
 export async function dispatch(command: Command): Promise<ReduceResult> {
-  let before: AppState | undefined
   const result = await save(() =>
     store.db.transaction('rw', store.TABLES, async () => {
-      before = await store.loadRecords()
-      const result = engine.reduce(before, command, now())
+      const result = engine.reduce(await store.loadRecords(), command, now())
       if (result.ok) await store.writeChanges(result.changes)
       return result
     }),
   )
-  if (result.ok && observer) observer(before!, engine.apply(before!, result.changes))
   if (result.ok && command.type === 'completeSetup') keepStorage()
   return result
 }

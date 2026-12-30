@@ -137,7 +137,7 @@ test('without consent nothing is sent: only the app’s own files are read', asy
   await tap(page, 'Hide this card')
   await tap(page, 'Close')
   await settings(page)
-  for (const sheet of [/^Support/, /^Reminders/, /^Usage counts/, /^Google Drive backup/, /^Privacy/]) {
+  for (const sheet of [/^Support/, /^Reminders/, /^Google Drive backup/, /^Privacy/]) {
     await page.getByRole('main').getByRole('button', { name: sheet }).click()
     await expect(page.getByRole('dialog').last().getByRole('heading').first()).toBeVisible()
     await page.getByRole('dialog').last().getByRole('button', { name: 'Close' }).click()
