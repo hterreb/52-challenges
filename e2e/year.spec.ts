@@ -145,7 +145,7 @@ test('year, a card, settings and a backup round trip', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('a finger held on a coming week opens its menu, and lifting it taps nothing (D90)', async ({ page }) => {
+test('a finger held on a coming week opens its menu, selects no text and taps nothing when it lifts (D90)', async ({ page }) => {
   await seed(page)
   await page.getByRole('button', { name: 'Year', exact: true }).click()
   const week = page.getByRole('button', { name: /^Week 20: / })
@@ -156,14 +156,16 @@ test('a finger held on a coming week opens its menu, and lifting it taps nothing
   const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
   const menu = page.getByRole('dialog')
-  await expect(menu.getByRole('button', { name: 'Remove it from this week' })).toBeVisible()
+  await expect(menu.getByRole('button', { name: 'Recommend a random card' })).toBeVisible()
+  // A phone would select the text of the menu that is now under the finger. This browser never does, so check the style.
+  expect(await menu.evaluate((e) => [e, ...e.querySelectorAll('*')].filter((x) => getComputedStyle(x).userSelect !== 'none').length)).toBe(0)
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await page.waitForTimeout(400)
   await expect(menu).toHaveCount(1)
   await expect(week).toHaveAttribute('aria-label', before!)
   await shot(page, 'week-menu')
 
-  await menu.getByRole('button', { name: 'Remove it from this week' }).click()
+  await menu.getByRole('button', { name: 'Recommend a random card' }).click()
   await expect(menu).toHaveCount(0)
   await expect(week).not.toHaveAttribute('aria-label', before!)
 

@@ -967,6 +967,9 @@ button.ui-strip-info {
   margin: auto;
   border-radius: var(--radius-card);
   background: var(--card);
+  /* A long press can open it under the finger, and the browser would then select its text. */
+  user-select: none;
+  -webkit-user-select: none;
 }
 .ui-sheet--small::backdrop {
   background: #0B1026B3;

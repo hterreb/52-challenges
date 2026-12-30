@@ -1013,12 +1013,12 @@ export const de = {
   'Week after': 'Woche danach',
   'Coming cards': 'Kommende Karten',
   'Show more weeks': 'Mehr Wochen anzeigen',
-  'Press and hold a coming week to keep, change or remove its card.': 'Halte eine kommende Woche gedrückt, um ihre Karte zu behalten, zu ändern oder zu entfernen.',
+  'Press and hold a coming week to keep or change its card, or to get a random one.': 'Halte eine kommende Woche gedrückt, um ihre Karte zu behalten, zu ändern oder eine zufällige zu bekommen.',
 
   // screens/year/WeekMenu.tsx
   'Week {week} · {dates}': 'Woche {week} · {dates}',
   'Change it': 'Ändern',
-  'Remove it from this week': 'Aus dieser Woche entfernen',
+  'Recommend a random card': 'Zufällige Karte vorschlagen',
   'Another recommended card takes its place.': 'Eine andere empfohlene Karte kommt an ihre Stelle.',
   '{title} is out of week {week}.': '{title} ist nicht mehr in Woche {week}.',
 

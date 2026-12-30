@@ -1,4 +1,4 @@
-/** What a long press on a week opens: keep, change or remove its card (D90). */
+/** What a long press on a week opens: keep or change its card, or get a random one (D90). */
 import { useState } from 'react'
 import type { Command, LocalDate } from '../../domain/types'
 import { useNav } from '../../nav'
@@ -41,7 +41,7 @@ export function WeekMenu({ week }: { week: LocalDate }) {
         {challenge && (
           <>
             <Button variant="outline" onClick={() => void remove()}>
-              {t('Remove it from this week')}
+              {t('Recommend a random card')}
             </Button>
             <p className="ui-quiet">{t('Another recommended card takes its place.')}</p>
           </>

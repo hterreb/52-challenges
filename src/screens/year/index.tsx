@@ -150,7 +150,7 @@ export function YearScreen() {
         }}
       />
       <p className="ui-quiet">{weeksLeft(view)}</p>
-      {view.coming.length > 0 && <p className="ui-quiet">{t('Press and hold a coming week to keep, change or remove its card.')}</p>}
+      {view.coming.length > 0 && <p className="ui-quiet">{t('Press and hold a coming week to keep or change its card, or to get a random one.')}</p>}
       <div {...hold}>
         <YearGrid cells={view.cells} cellLabel={cellText} selected={index} onSelect={setSelected} />
       </div>

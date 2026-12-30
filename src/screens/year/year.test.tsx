@@ -105,7 +105,7 @@ it('keeps, changes or removes a coming card with a long press (D90)', async () =
   await hold(await week(5))
   const menu = within(await screen.findByRole('dialog', { name: fifth }))
   expect(menu.queryByRole('button', { name: 'Keep this card' })).toBeNull()
-  await user.click(menu.getByRole('button', { name: 'Remove it from this week' }))
+  await user.click(menu.getByRole('button', { name: 'Recommend a random card' }))
   await screen.findByRole('region', { name: 'Week 5: Recommended' })
   expect(await title(5)).not.toBe(fifth)
   await screen.findByText(`${fifth} is out of week 5.`)
