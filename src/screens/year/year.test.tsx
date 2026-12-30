@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
+import { library } from '../../domain/library'
 import { dispatch, eraseEverything, loadState } from '../../store'
 import { MONDAY, setClock } from '../../test/clock'
 import { setUpOnSunday, startCard } from '../../test/plan'
@@ -88,6 +89,8 @@ const hold = async (element: HTMLElement) => {
   await user.pointer({ keys: '[TouchA>]', target: element })
   await new Promise((done) => setTimeout(done, 600))
   await user.pointer({ keys: '[/TouchA]', target: element })
+  // Just after the finger has gone, the app takes no second long press.
+  await new Promise((done) => setTimeout(done, 120))
 }
 
 it('keeps, changes or removes a coming card with a long press (D90)', async () => {
@@ -156,13 +159,41 @@ it('plans next year at any time, and says which year a week is in (D63)', async 
   render(<App />)
   await user.click(await screen.findByRole('button', { name: 'Year' }))
   await user.click(await screen.findByRole('radio', { name: '2028' }))
-  await user.click(await screen.findByRole('button', { name: /^Week 3: Recommended, / }))
+  // It is empty until eight weeks before it starts, and says so (D93).
+  await user.click(await screen.findByRole('button', { name: /^Week 3: Nothing planned, / }))
   screen.getByText('52 weeks to plan.')
-  await user.click(screen.getByRole('button', { name: 'Change this week' }))
-  await user.click(await screen.findByRole('button', { name: 'Choose a card' }))
+  screen.getByText(/^Your recommendations for 2028 come on 8 November 2027, eight weeks before it starts\./)
+  expect(screen.queryByRole('button', { name: /: Recommended, / })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Choose a card' }))
+  await user.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Choose a card' }))
   await user.click(await within(screen.getByRole('dialog')).findByRole('button', { name: /Meditate/ }))
   await user.click(await screen.findByRole('button', { name: 'Put it in week 3 of 2028' }))
   await screen.findByRole('button', { name: /^Week 3: Planned by you, Meditate, / })
+})
+
+it('says how many weeks have no card because of the topics, in the year and in Settings, and lets the person fill them (D93)', async () => {
+  const left = library.filter((c) => !c.topics.length).length
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Year' }))
+  await screen.findByRole('button', { name: /^Week 52: Recommended, / })
+  expect(screen.queryByText(/have no card$/)).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Settings' }))
+  for (const name of ['Alcohol', 'Smoking and vaping', 'Fasting', 'Food', 'Workouts', 'Prayer', 'Money', 'Phones and screens', 'Calls and outings']) {
+    await user.click(await screen.findByRole('checkbox', { name }))
+    await vi.waitFor(() => expect(screen.getByRole<HTMLInputElement>('checkbox', { name }).checked).toBe(false))
+  }
+  // “Go for a walk” runs in week 1, and it is one of the cards that are left.
+  const text = `${52 - left} weeks of 2027 have no card`
+  await screen.findByText(text)
+  await user.click(screen.getByRole('button', { name: 'Year' }))
+  await screen.findByText(text)
+  const empty = await screen.findByRole('button', { name: /^Week 52: Nothing planned, / })
+  fireEvent.contextMenu(empty)
+  await user.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Choose a card' }))
+  await user.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Choose a card' }))
+  await user.click(await within(screen.getByRole('dialog')).findByRole('button', { name: /Meditate/ }))
+  await user.click(await screen.findByRole('button', { name: 'Put it in week 52' }))
+  await screen.findByRole('button', { name: /^Week 52: Planned by you, Meditate, / })
 })
 
 it('opens on next year once this one has no week left to plan (D63)', async () => {

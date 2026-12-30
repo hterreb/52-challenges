@@ -5,10 +5,11 @@ import type { AppState, DeviceSettings, Topic } from '../../domain/types'
 import { canReportErrors, setErrorReports } from '../../monitoring'
 import { useNav, type SheetName } from '../../nav'
 import { canUseDrive } from '../../net/drive'
-import { saveDevice, useAppState, useDevice } from '../../store'
+import { saveDevice, useAppState, useDevice, useYear } from '../../store'
 import { CheckRow, ChipGroup, Field, Screen, ToggleRow } from '../../ui'
 import { HiddenCards } from '../cards/HiddenCards'
 import { NOT_SAVED, send } from '../cards/text'
+import { EmptyWeeks } from '../choose/EmptyWeeks'
 import { Backup } from './Backup'
 import { countryName } from './country'
 import { ENTRY_LEFT, Erase } from './Erase'
@@ -76,6 +77,7 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
   const [problem, setProblem] = useState<string>()
   const [time, setTime] = useState<string>()
   const { country, hiddenTopics, eveningTime, startOn } = state.settings
+  const year = useYear()
 
   const update = (patch: { country?: string; hiddenTopics?: Topic[]; eveningTime?: string }) =>
     void send({ type: 'updateSettings', patch }).then(setProblem)
@@ -100,6 +102,7 @@ function Body({ state, device }: { state: AppState; device: DeviceSettings }) {
             }
           />
         ))}
+        <div role="status">{startOn && year && <EmptyWeeks view={year} inSettings />}</div>
       </section>
 
       <HiddenCards state={state} />

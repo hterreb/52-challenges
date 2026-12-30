@@ -1,4 +1,4 @@
-/** The year plan: D22 to D26, D28, D34, D37, D49, D52, D54, D55 and D73. */
+/** The year plan: D22 to D26, D28, D34, D37, D49, D52, D54, D55, D73 and D93. */
 import { describe, expect, it } from 'vitest'
 import { library } from '../library'
 import { screenOwn } from '../safety'
@@ -57,19 +57,53 @@ describe('planning the year (D23, D24)', () => {
     }
   })
 
-  it('uses every card before one comes twice, and no card is far ahead of another', () => {
-    const { coming } = setUp(1)
-    const pool = library.map((c) => c.id)
-    const times = pool.map((id) => coming.filter((c) => c.challenge.id === id).length)
-    expect(Math.max(...times) - Math.min(...times)).toBeLessThanOrEqual(1)
+  const ALL: Challenge['topics'] = ['alcohol', 'smoking', 'fasting', 'food', 'workouts', 'prayer', 'money', 'phones', 'social']
+  const step = (state: AppState, command: Command, now: Date) => {
+    const result = real.reduce(state, command, now)
+    if (!result.ok) throw new Error(result.reason)
+    return real.apply(state, result.changes)
+  }
+
+  it('brings no card twice in a year, leaves the last weeks empty instead, and fills them when a topic comes back (D93)', () => {
+    const left = library.filter((c) => !c.topics.length).length
+    expect(left).toBeLessThan(51)
+    for (let seed = 1; seed <= 20; seed++) {
+      const { state, now, coming } = setUp(seed, ALL)
+      expect(coming.map((c) => c.week), `seed ${seed}`).toEqual(Array.from({ length: left }, (_, i) => week(i + 2)))
+      expect(new Set(coming.map((c) => c.challenge.id)).size, `seed ${seed}`).toBe(left)
+      expect(coming.some((c) => c.chosen || c.challenge.topics.length), `seed ${seed}`).toBe(false)
+      expect(real.yearView(state, now).emptyWeeks).toBe(51 - left)
+
+      const more = real.yearView(step(state, { type: 'updateSettings', patch: { hiddenTopics: ['food'] } }, now), now)
+      expect(more.emptyWeeks).toBe(0)
+      expect(more.coming.slice(0, left).map((c) => c.challenge.id)).toEqual(coming.map((c) => c.challenge.id))
+    }
   })
 
-  it('keeps the same card out of the next three weeks, even with every topic hidden', () => {
-    const topics: Challenge['topics'] = ['alcohol', 'smoking', 'fasting', 'food', 'workouts', 'prayer', 'money', 'phones', 'social']
-    for (let seed = 1; seed <= 20; seed++) {
-      const ids = setUp(seed, topics).coming.map((c) => c.challenge.id)
-      expect(ids.filter((id, i) => ids.slice(i + 1, i + 4).includes(id)), `seed ${seed}`).toEqual([])
+  it('swaps with the last recommended week when no other card is left (D93)', () => {
+    const { state, now, coming } = setUp(1, ALL)
+    const [mine, last] = [coming[3]!, coming.at(-1)!]
+    const after = real.yearView(step(state, { type: 'swapWeek', week: mine.week }, now), now).coming
+    expect(after).toHaveLength(coming.length)
+    const cardIn = (monday: string) => after.find((c) => c.week === monday)!.challenge.id
+    expect([cardIn(mine.week), cardIn(last.week)]).toEqual([last.challenge.id, mine.challenge.id])
+  })
+
+  it('gives a week whose safety check had no answer the card of the last week, not an empty week (D93)', () => {
+    // Cards with a safety check stay in, but there are fewer cards than weeks.
+    const { state, coming } = setUp(1, ['food', 'phones', 'social', 'prayer', 'money'])
+    expect(coming.length).toBeLessThan(51)
+    const asked = coming.find((c) => c.needsCheck)!
+    const other = coming.filter((c) => !c.needsCheck).at(-1)!
+    let s = state
+    // Every card before it runs for its week and goes.
+    for (let monday = week(3); monday <= asked.week; monday = addDays(monday, 7)) {
+      const review = real.todayView(s, at(monday)).review!
+      const decisions = review.items.map((i) => ({ runId: i.card.runId, next: 'finish' as const }))
+      s = step(s, { type: 'reviewWeek', weeks: review.weeks, decisions }, at(monday))
     }
+    expect(real.todayView(s, at(asked.week)).cards.map((c) => c.challenge.id)).toEqual([other.challenge.id])
+    expect(real.yearView(s, at(asked.week)).coming.map((c) => c.challenge.id)).not.toContain(other.challenge.id)
   })
 
   it('keeps the suits even over any four weeks, as far as the cards allow', () => {
@@ -247,9 +281,6 @@ describe('changing the plan (D23)', () => {
     expect(swapped).toMatchObject({ needsCheck: true, chosen: false })
     sim.ok({ type: 'keepWeek', week: week(6) })
     expect(planned(sim).get(week(6))).toMatchObject({ needsCheck: true, chosen: true })
-    // Next year is only a preview until a week of it is kept (D63).
-    sim.ok({ type: 'keepWeek', week: week(60) })
-    expect(sim.state.plan.filter((w) => w.id > week(52)).map((w) => [w.id, w.chosen])).toEqual([[week(60), true]])
     sim.no({ type: 'keepWeek', week: week(1) }, 'weekStarted')
     sim.no({ type: 'keepWeek', week: week(105) }, 'invalidDates')
   })
@@ -1003,37 +1034,85 @@ describe('the next calendar year (D63)', () => {
     expect(sim.view().next).toMatchObject({ week: week(52) })
     ran.push(...live(sim, 52, 52))
     expect(ran).toHaveLength(52)
-    // No week of 2027 is left to plan, so 2028 comes first.
-    expect(sim.year()).toMatchObject({ year: 2028, years: [2027, 2028], position: undefined, weeksLeft: 52 })
+    // No week of 2027 is left to plan, so 2028 comes first. The year after it is there, and empty (D93).
+    expect(sim.year()).toMatchObject({ year: 2028, years: [2027, 2028, 2029], position: undefined, weeksLeft: 52, emptyWeeks: 0 })
+    expect(sim.year(2029)).toMatchObject({ coming: [], emptyWeeks: 0, readyOn: week(97) })
     expect(sim.year().coming.map((c) => c.week)).toEqual(Array.from({ length: 52 }, (_, i) => week(53 + i)))
     expect(sim.view().next).toMatchObject({ week: week(53), what: 'makesRoom' })
-    // In each year, no card comes twice while others are left.
-    const pool = bigEngine.allChallenges(sim.state).filter((c) => !c.safety).map((c) => c.id)
-    for (const cards of [ran, sim.year().coming.map((c) => c.challenge.id)]) {
-      const times = pool.map((id) => cards.filter((x) => x === id).length)
-      expect(Math.max(...times) - Math.min(...times)).toBeLessThanOrEqual(1)
-    }
+    // In each year, no card comes twice.
+    for (const cards of [ran, sim.year().coming.map((c) => c.challenge.id)]) expect(new Set(cards).size).toBe(52)
     expect(live(sim, 53, 60)).toHaveLength(8)
     expect(sim.year()).toMatchObject({ year: 2028, years: [2027, 2028, 2029], position: 8, weeksLeft: 44 })
   })
 
-  it('has a recommendation for every week long before, and keeps what the person changes', () => {
+  it('is empty until eight weeks before it starts, but the person can plan it (D93)', () => {
     const { sim } = started()
-    const before = sim.year(2028).coming
-    expect(before.map((c) => c.week)).toEqual(Array.from({ length: 52 }, (_, i) => week(53 + i)))
-    expect(before.every((c) => c.canChange && !c.chosen)).toBe(true)
-    const other = before.find((c) => c.week === week(70))!.challenge.id
-
+    expect(sim.year(2028)).toMatchObject({ coming: [], emptyWeeks: 0, readyOn: week(45) })
+    expect(sim.year(2028).cells.every((c) => c.state === 'open' && !c.challenge)).toBe(true)
+    sim.no({ type: 'keepWeek', week: week(60) }, 'invalidDates')
     plan(sim, 60, 'make')
+    live(sim, 2, 44)
+    expect(sim.year(2028).coming.map((c) => [c.week, c.challenge.id, c.chosen])).toEqual([[week(60), lib('make'), true]])
+
+    live(sim, 45, 45)
+    const { coming, readyOn } = sim.year(2028)
+    expect(readyOn).toBeUndefined()
+    expect(coming.map((c) => c.week)).toEqual(Array.from({ length: 52 }, (_, i) => week(53 + i)))
+    expect(coming.filter((c) => c.chosen).map((c) => c.week)).toEqual([week(60)])
+    const other = coming.find((c) => c.week === week(70))!.challenge.id
+
+    sim.ok({ type: 'keepWeek', week: week(55) })
     sim.ok({ type: 'swapWeek', week: week(70) })
     sim.ok({ type: 'exchangeWeeks', weeks: [week(60), week(61)] })
     const cards = new Map(sim.year(2028).coming.map((c) => [c.week, c]))
     expect(cards.size).toBe(52)
     expect(cards.get(week(61))).toMatchObject({ challenge: { id: lib('make') }, chosen: true })
     expect(cards.get(week(70))!.challenge.id).not.toBe(other)
-    // Only these weeks are written down, so the plan of this year stays free to change.
-    expect(sim.state.plan.filter((w) => w.id >= week(53)).map((w) => w.id).sort()).toEqual([week(60), week(61), week(70)])
-    expect(sim.year(2027).coming).toHaveLength(51)
+    // Only these weeks are written down, so the plan of this year stays free to change (D63).
+    const written = sim.state.plan.filter((w) => w.id >= week(53) && !w.deleted)
+    expect(written.map((w) => w.id).sort()).toEqual([week(55), week(60), week(61), week(70)])
+  })
+
+  it('builds on the weeks before: first new cards, then those that went well, and last those not finished or taken out (D93)', () => {
+    const sim = new Sim({ random: true })
+    const [well, badly] = [new Set<string>(), new Set<string>()]
+    for (let n = 1; n <= 45; n++) {
+      sim.on(week(n))
+      const { review } = sim.view()
+      if (review) sim.review(Object.fromEntries(review.items.map((i) => [i.card.runId, { next: 'finish' as const }])))
+      if (n % 10 === 0) {
+        badly.add(running(sim)[0]!)
+        sim.ok({ type: 'swapWeek', week: week(n) })
+      }
+      const [card] = sim.view().cards
+      if (card!.amount.asks) sim.ok({ type: 'changeDetail', runId: card!.runId, detail: 'mine' })
+      if (n % 2) sim.live(card!.runId)
+      if (n < 45) (n % 2 ? well : badly).add(card!.challenge.id)
+    }
+    const last = new Set(sim.year(2027).coming.map((c) => c.challenge.id))
+    const classOf = (id: string) => (well.has(id) || last.has(id) || running(sim).includes(id) ? 1 : badly.has(id) ? 2 : 0)
+    const { coming } = sim.year(2028)
+    expect(coming).toHaveLength(52)
+    const saved = savedIds(sim)
+    for (const suit of ['body', 'without', 'mind', 'people']) {
+      const classes = coming.filter((c) => c.challenge.suit === suit && !saved.includes(c.challenge.id)).map((c) => classOf(c.challenge.id))
+      expect(classes, suit).toEqual([...classes].sort())
+      expect(classes, suit).toContain(0)
+      expect(classes, suit).toContain(1)
+    }
+  })
+
+  it('starts in the week in which the app is opened, if no card was left for the end of the year before (D93)', () => {
+    const sim = new Sim({ random: true })
+    sim.ok({ type: 'updateSettings', patch: { hiddenTopics: ['social'] } })
+    sim.ok({ type: 'saveOwn', challenge: { suit: 'mind', name: 'Guitar', title: 'Guitar', checkType: 'tap', topics: [], food: false, workout: false, evening: false, boonCover: true, standard: { text: 'x', activeDays: 7 }, light: { text: 'y', activeDays: 7 } } })
+    const guitar = sim.state.own[0]!.id
+    expect(live(sim, 2, 3)).toEqual([guitar])
+    expect(sim.year(2027)).toMatchObject({ coming: [], emptyWeeks: 49 })
+    sim.on(week(55))
+    if (sim.view().review) sim.review()
+    expect(running(sim)).toEqual([guitar])
+    expect(sim.view().cards[0]!.runId).toBe(`run:${week(55)}:${guitar}`)
   })
 })
 

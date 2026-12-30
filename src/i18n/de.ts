@@ -210,6 +210,12 @@ export const de = {
   'After what?': 'Wonach?',
   'Reminder time (optional)': 'Uhrzeit für die Erinnerung (freiwillig)',
 
+  // screens/choose/EmptyWeeks.tsx
+  'One week of {year} has no card': 'Eine Woche in {year} hat keine Karte',
+  '{n} weeks of {year} have no card': '{n} Wochen in {year} haben keine Karte',
+  'Each card comes only once a year, and not enough are left for every week.': 'Jede Karte kommt nur einmal im Jahr, und es sind nicht genug für alle Wochen übrig.',
+  'Bring back topics or hidden cards in Settings, or choose a card for these weeks yourself.': 'Hol Themen oder ausgeblendete Karten in den Einstellungen zurück oder wähl für diese Wochen selbst eine Karte.',
+
   // screens/choose/Library.tsx
   'We’ll ask a question first': 'Wir stellen vorher eine Frage',
   Suit: 'Farbe',
@@ -992,6 +998,7 @@ export const de = {
   'This is the last week of {year}.': 'Das ist die letzte Woche von {year}.',
   '{n} weeks to plan.': '{n} Wochen zu planen.',
   '{year} is over.': '{year} ist vorbei.',
+  'Your recommendations for {year} come on {date}, eight weeks before it starts. They build on how your weeks went until then. You can already choose cards yourself.': 'Deine Vorschläge für {year} kommen am {date}, acht Wochen vor dem Start. Sie richten sich danach, wie deine Wochen bis dahin gelaufen sind. Du kannst aber schon jetzt selbst Karten wählen.',
   'Kept as a habit: {titles}': 'Als Gewohnheit behalten: {titles}',
   'Week {n}: {words}': 'Woche {n}: {words}',
   'A holiday pause.': 'Eine Urlaubspause.',

@@ -662,6 +662,10 @@ export interface YearView {
   details: YearDetail[]
   /** The cards to come in the shown year, oldest first (D23). */
   coming: PlannedCard[]
+  /** Weeks to come without a card, because no other card is left for this year (D93). */
+  emptyWeeks: number
+  /** Set while a year has no recommendations yet: the Monday they come (D93). */
+  readyOn?: LocalDate
   /** “Saved for later”. Hidden cards are left out. */
   saved: { challenge: Challenge; level: Level; amount: Amount; cue?: Cue; detail?: string }[]
   /** The number of the running week, if it is in this year. */
@@ -670,7 +674,7 @@ export interface YearView {
   weeksLeft: number
   /** The calendar year. A week belongs to the year of its Thursday. */
   year: number
-  /** The years there are to look at, up to the next one. */
+  /** The years there are to look at, up to the one after the year that is planned now. */
   years: number[]
   challenges: { runId: string; challenge: Challenge; corner: number | 'K'; stage: Stage; goodWeeks: number; state: Run['state'] }[]
   badges: Badge[]

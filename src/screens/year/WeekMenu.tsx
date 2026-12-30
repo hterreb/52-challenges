@@ -36,7 +36,7 @@ export function WeekMenu({ week }: { week: LocalDate }) {
           <Button onClick={() => void act({ type: 'keepWeek', week }, keptLine(planned.challenge.title, no))}>{t('Keep this card')}</Button>
         )}
         <Button variant="outline" onClick={() => replace('week', week)}>
-          {t('Change it')}
+          {challenge ? t('Change it') : t('Choose a card')}
         </Button>
         {challenge && (
           <>

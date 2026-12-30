@@ -5,6 +5,7 @@ import { useNav } from '../../nav'
 import { useYear } from '../../store'
 import { Button, CardIcon, ChipGroup, Notice, Screen, SUIT_NAMES, useHold, WeekChip, WeekPips, weekWords, YearGrid } from '../../ui'
 import { amountText, send } from '../cards/text'
+import { EmptyWeeks } from '../choose/EmptyWeeks'
 import { Rows } from '../choose/rows'
 import { longDate as weekDate, shortDate, weekRange } from '../choose/text'
 import { usePlan, type Plan } from '../choose/usePlan'
@@ -92,7 +93,7 @@ function WeekDetail({ index, cell, detail, planned, plan }: WeekProps) {
       {planned?.canChange && !planned.chosen && <Button onClick={() => void keep(planned)}>{t('Keep this card')}</Button>}
       {isChangeable(monday, plan) && (
         <Button variant="outline" onClick={() => open('week', monday)}>
-          {t('Change this week')}
+          {planned || detail?.cards.length ? t('Change this week') : t('Choose a card')}
         </Button>
       )}
     </section>
@@ -150,6 +151,12 @@ export function YearScreen() {
         }}
       />
       <p className="ui-quiet">{weeksLeft(view)}</p>
+      {view.readyOn && (
+        <p className="ui-quiet">
+          {t('Your recommendations for {year} come on {date}, eight weeks before it starts. They build on how your weeks went until then. You can already choose cards yourself.', { year: view.year, date: longDate(view.readyOn) })}
+        </p>
+      )}
+      <EmptyWeeks view={view} />
       {view.coming.length > 0 && <p className="ui-quiet">{t('Press and hold a coming week to keep or change its card, or to get a random one.')}</p>}
       <div {...hold}>
         <YearGrid cells={view.cells} cellLabel={cellText} selected={index} onSelect={setSelected} />

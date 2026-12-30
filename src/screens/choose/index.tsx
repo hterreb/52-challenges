@@ -113,18 +113,13 @@ export function ChooseSheet({ challengeId, initialCue }: { challengeId?: string;
     )
   }
   if (!target) {
-    const changeable = plan.coming.filter((w) => w.canChange)
-    // With nothing planned, next week is still there to take.
-    const weeks = changeable.some((w) => w.week === plan.today.newCardStartsOn)
-      ? changeable
-      : [{ week: plan.today.newCardStartsOn, challenge: undefined }, ...changeable]
     return sheet(
       t('Plan {title}', { title: tr(challenge.title) }),
       'week',
       <>
         <p>{t('Which week?')}</p>
         <Rows
-          rows={weeks.map((w) => ({
+          rows={plan.weeks.map((w) => ({
             id: w.week,
             card: w.challenge ?? challenge,
             title: t('Week {week} · {date}', { week: plan.weekNo(w.week), date: shortDate(w.week) }),

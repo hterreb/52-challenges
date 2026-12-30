@@ -53,14 +53,12 @@ export const fixtureScreen = (c: Pick<Challenge, 'name' | 'title' | 'standard' |
 
 export const engine = createEngine({ library: fixtureLibrary, screenOwn: fixtureScreen })
 
-/** With 60 plain cards more, so that no card has to come twice in a year. */
-export const bigEngine = createEngine({
-  library: [
-    ...fixtureLibrary,
-    ...Array.from({ length: 60 }, (_, i) => make(`card${i}`, { suit: (['body', 'without', 'mind', 'people'] as const)[i % 4] })),
-  ],
-  screenOwn: fixtureScreen,
-})
+/** With 60 plain cards more, so that there is one for every week of a year. */
+export const bigLibrary: Challenge[] = [
+  ...fixtureLibrary,
+  ...Array.from({ length: 60 }, (_, i) => make(`card${i}`, { suit: (['body', 'without', 'mind', 'people'] as const)[i % 4] })),
+]
+export const bigEngine = createEngine({ library: bigLibrary, screenOwn: fixtureScreen })
 
 /** Monday 4 January 2027. */
 export const START = '2027-01-04'

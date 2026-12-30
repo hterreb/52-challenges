@@ -205,3 +205,34 @@ test('a step of a sheet starts at its top, and the message leaves the answers fr
     expect(apart, name).toBe(true)
   }
 })
+
+test('weeks without a card are named, and the year after next year waits empty (D93)', async ({ page }) => {
+  await seed(page)
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const topics = page.getByRole('region', { name: 'Topics' }).getByRole('checkbox')
+  await expect(topics).toHaveCount(9)
+  for (const topic of await topics.all()) {
+    await topic.click()
+    await expect(topic).not.toBeChecked()
+  }
+  const notice = page.getByText(/^\d+ weeks of 2027 have no card$/)
+  await expect(notice).toBeVisible()
+  await notice.scrollIntoViewIfNeeded()
+  await axe(page)
+  await fits(page)
+  await shot(page, 'empty-settings')
+
+  await page.getByRole('button', { name: 'Year', exact: true }).click()
+  await expect(notice).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Week 53|^Week 52: Nothing planned/ })).toBeVisible()
+  await axe(page)
+  await fits(page)
+  await shot(page, 'empty-weeks')
+
+  await page.getByRole('radio', { name: '2028' }).check({ force: true })
+  await expect(page.getByText(/^Your recommendations for 2028 come on 8 November 2027/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /: Recommended/ })).toHaveCount(0)
+  await axe(page)
+  await fits(page)
+  await shot(page, 'empty-year')
+})

@@ -272,8 +272,8 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
       const beside = joins ? plan.runsOn(id).filter((r) => r !== run) : []
       // Once every other card was swapped away, they come round again.
       let not = [...skipped, challengeId]
-      if (!plan.pick(id, { not, beside })) not = [challengeId]
-      const card = plan.pick(id, { not, beside })
+      let card = plan.pick(id, { not, beside, after: thisWeek })
+      if (!card) card = plan.pick(id, { not: (not = [challengeId]), beside, after: thisWeek })
       need(card, 'noOtherCard')
       if (run) leaveWeek(run)
       // The person asked for another card, so this one counts as chosen (D74). Not one with a safety check: chance picked it,

@@ -1,13 +1,17 @@
 /**
- * The year plan: one card for each week (D23 to D26, D54, D55, D63).
+ * The year plan: one card for each week, as far as the cards go (D23 to D26, D54, D55, D63, D93).
  * `settle` works out what time did to the plan since the last command. Reading uses its result without writing it, and
- * the next command writes it down. It never depends on when or how often the app was opened.
+ * the next command writes it down. It never depends on when or how often the app was opened, with one exception: if no
+ * card was left for the end of a year, the new year starts in the week in which the app is opened.
  */
 import type {
   CardSetup, Challenge, Change, LocalDate, MakesRoom, NextWeek, PlannedCard, PlanWeek, Restore, Run, SavedCard, Synced,
 } from '../types'
-import { addDays, dayStart, firstMonday, later, weekDays, yearOf } from './dates'
-import { WEEK_DAYS, inStack, live, type Model } from './model'
+import { addDays, dayStart, firstMonday, later, once, weekDays, yearOf } from './dates'
+import { WEEK_DAYS, inStack, isGood, live, type Model } from './model'
+
+/** How long before its first Monday a year gets its recommendations: eight weeks (D93). */
+const AHEAD = 8 * WEEK_DAYS
 
 export const runIdOf = (monday: LocalDate, challengeId: string) => `run:${monday}:${challengeId}`
 
@@ -92,31 +96,52 @@ export function openPlan(m: Model, at = 0) {
       .map((w) => (w?.outcome === 'madeRoom' ? undefined : w?.challengeId))
 
   /**
-   * A random card for a week (D24): suits even over any four weeks, saved cards first, none twice in a calendar year
-   * while others are left. `holes`: how many weeks of that year are being filled, this one included. A card may only come
-   * again early, to keep the suits even, while there is room for all the others too.
+   * What the year before says about a card (D93), from its weeks before the last eight. 0: it was not there. 1: it went
+   * well, or it is one of the last eight weeks. 2: it was not finished, or the person took it out of a week.
    */
-  const pick = (week: LocalDate, { not = [], beside = [], holes = 1 }: { not?: string[]; beside?: Run[]; holes?: number } = {}) => {
-    const count = uses(yearOf(week))
-    const rank = (c: Challenge) => (saved.has(c.id) ? -1 : count(c.id))
+  const yearBefore = once((year: number) => {
+    const isPast = (id: LocalDate) => yearOf(id) === year - 1 && id < addDays(firstMonday(year), -AHEAD)
+    const rows = m.rows.filter((rw) => isPast(rw.weekId))
+    const out = new Set(live(m.state.plan).filter((w) => isPast(w.id)).flatMap((w) => w.skipped ?? []))
+    const had = uses(year - 1)
+    return once((id: string) => {
+      const results = rows.filter((rw) => m.runOf(rw).challengeId === id).map((rw) => rw.result ?? m.resultOf(rw))
+      if (results.some((r) => isGood(r) || r === 'paused')) return 1
+      return results.length || out.has(id) ? 2 : Math.min(1, had(id))
+    })
+  })
+
+  /**
+   * A random card for a week (D24): suits even over any four weeks, saved cards first, and none that had or has a week in
+   * this calendar year (D93). `holes`: how many weeks of that year are being filled, this one included. `after`: if no
+   * card is left, the last recommended week of the year after this day gives its card away, and is empty then.
+   */
+  const pick = (week: LocalDate, { not = [], beside = [], holes = 1, after }: { not?: string[]; beside?: Run[]; holes?: number; after?: LocalDate } = {}) => {
+    const [count, past] = [uses(yearOf(week)), yearBefore(yearOf(week))]
     // A card with a safety check needs time for its question, and the app asks only once: from the list, the person takes it (D73).
     const canAsk = (c: Challenge) => week > thisWeek && !beside.length && !saved.has(c.id)
-    const pool = [...lucky].filter(
-      (c) => !not.includes(c.id) && m.fits(c, beside) && (canAsk(c) || !m.safetyKinds(savedSetup(c.id)).length),
-    )
-    const least = Math.min(...pool.map(rank))
+    const can = (c: Challenge) => !not.includes(c.id) && m.fits(c, beside) && (canAsk(c) || !m.safetyKinds(savedSetup(c.id)).length)
+    const pool = [...lucky].filter((c) => !count(c.id) && can(c))
+    if (!pool.length && after) {
+      const last = coming().reverse().find((w) => w.id > after && w.id !== week && yearOf(w.id) === yearOf(week) && !w.chosen && !w.joins && isLucky(w) && can(byId.get(w.challengeId)!))
+      if (last) clear(last.id)
+      return last && setupOf(last)
+    }
     const near = around(week)
-    const first = pool.filter((c) => rank(c) === least)
-    const most = holes > first.length || first.every((c) => near.includes(c.id)) ? least + 1 : least
+    const waiting = pool.filter((c) => saved.has(c.id))
+    const first = waiting.length ? waiting : pool
+    // Another card may only come before a saved one, to keep the suits even, while there is room for all the saved ones too.
+    const all = holes > first.length || first.every((c) => near.includes(c.id))
     const suits = near.map((id) => id && m.challengeOf(id)?.suit)
     const crowd = (c: Challenge) => suits.filter((suit) => suit === c.suit).length
     // The suits have different numbers of cards (D71). One with few cards left waits a little longer, to last the whole year.
     const left = (c: Challenge) => first.filter((x) => x.suit === c.suit).length || 0.5
     const turn = new Map(pool.map((c) => [c.suit, (crowd(c) + 0.2) / left(c)]))
     const order = (c: Challenge) => hash(`${settings.planSeed}:${week}:${c.id}`)
-    const [best] = pool
-      .filter((c) => rank(c) <= most)
-      .sort((a, b) => +near.includes(a.id) - +near.includes(b.id) || turn.get(a.suit)! - turn.get(b.suit)! || rank(a) - rank(b) || order(a) - order(b))
+    const [best] = (all ? pool : first)
+      .sort((a, b) =>
+        +near.includes(a.id) - +near.includes(b.id) || turn.get(a.suit)! - turn.get(b.suit)! || +saved.has(b.id) - +saved.has(a.id) ||
+        past(a.id) - past(b.id) || order(a) - order(b))
     return best && savedSetup(best.id)
   }
 
@@ -130,7 +155,10 @@ export function openPlan(m: Model, at = 0) {
     saved.set(w.challengeId, { ...setupOf(w), id: w.challengeId, updatedAt: at })
   }
 
-  /** Fills every open week from this Monday on. The plan of a week that has nothing wrong stays as it is. */
+  /**
+   * Fills the open weeks from this Monday on. If the cards run out, the last weeks stay empty (D93). The plan of a week
+   * that has nothing wrong stays as it is.
+   */
   const tidy = (from: LocalDate, end = endFrom(from)) => {
     const skipped = new Map(coming().map((w) => [w.id, w.skipped]))
     for (const w of coming().filter((x) => !usable(x))) {
@@ -138,11 +166,16 @@ export function openPlan(m: Model, at = 0) {
       // Chance may not pick it any more, but the person did not remove it.
       if (wanted.some((c) => c.id === w.challengeId)) save(w)
     }
+    // No card comes twice in a year, also after the person moved cards around. The latest week loses it.
+    for (const w of coming().reverse()) {
+      if (w.id >= from && !w.chosen && !w.joins && uses(yearOf(w.id))(w.challengeId) > 1) clear(w.id)
+    }
     const holes: LocalDate[] = []
     for (let id = from; id < end; id = addDays(id, WEEK_DAYS)) if (!weeks.has(id)) holes.push(id)
     holes.forEach((id, i) => {
       const not = skipped.get(id)
-      const card = pick(id, { not, holes: holes.slice(i).filter((other) => yearOf(other) === yearOf(id)).length })
+      const left = holes.slice(i).filter((other) => yearOf(other) === yearOf(id)).length
+      const card = pick(id, { not, holes: left, after: id }) ?? pick(id, { holes: left, after: id })
       if (card) put(id, { ...card, skipped: not })
       if (card) saved.delete(card.challengeId)
     })
@@ -151,42 +184,19 @@ export function openPlan(m: Model, at = 0) {
     for (const id of saved.keys()) {
       if (isRunning(id) || coming().some((w) => w.challengeId === id) || !m.all.some((c) => c.id === id)) saved.delete(id)
     }
-
-    // No card comes twice in a year while others are left, or close to itself, also after the person moved cards around.
-    // The card with the most uses changes first, and of its weeks the latest one.
-    const again = () => {
-      const cards = [...lucky].filter((c) => !saved.has(c.id))
-      const years = new Map([...new Set(coming().map((w) => yearOf(w.id)))].map((year) => {
-        const count = uses(year)
-        return [year, { count, left: Math.min(...cards.map((c) => count(c.id))) }]
-      }))
-      const inYear = (w: PlanWeek) => years.get(yearOf(w.id))!
-      const often = (w: PlanWeek) => inYear(w).count(w.challengeId)
-      for (const w of coming().reverse().sort((a, b) => often(b) - often(a))) {
-        const near = around(w.id)
-        const isClose = near.includes(w.challengeId)
-        const { count, left } = inYear(w)
-        if (w.id < from || w.chosen || w.joins || often(w) < left + (isClose ? 1 : 2)) continue
-        const card = pick(w.id, { not: [w.challengeId, ...(w.skipped ?? [])] })
-        if (!card) continue
-        const fewer = count(w.challengeId) - count(card.challengeId)
-        if (!saved.has(card.challengeId) && fewer < (isClose && !near.includes(card.challengeId) ? 1 : 2)) continue
-        put(w.id, { ...card, skipped: w.skipped })
-        return saved.delete(card.challengeId) || true
-      }
-    }
-    while (again());
   }
 
+  /** The first Monday of the year after the one that is planned now. */
+  const nextYear = endFrom(later(settings.startOn ?? thisWeek, thisWeek))
   /**
    * This plan and next year as it would be filled today (D63). Next year is a preview: only the weeks the person changes
-   * are written down. If all of them were, a card of this year could never be saved for later.
+   * are written down. If all of them were, a card of this year could never be saved for later. It is empty until eight
+   * weeks before it starts (D93).
    */
   const withNextYear = () => {
     const before = [weeks, saved] as const
     ;[weeks, saved] = [new Map(weeks), new Map(saved)]
-    const next = yearOf(thisWeek) + 1
-    tidy(later(settings.startOn!, firstMonday(next)), firstMonday(next + 1))
+    if (thisWeek >= addDays(nextYear, -AHEAD)) tidy(nextYear)
     const all = weeks
     ;[weeks, saved] = before
     return all
@@ -263,8 +273,9 @@ export function openPlan(m: Model, at = 0) {
       return start(w, w.id)
     }
     const gaveWay = usable(w) && !w.outcome ? giveWay(w) : w.gaveWay
-    const card = pick(w.id, { not: [w.challengeId, ...(w.skipped ?? [])] })
-    if (!card) return put(w.id, { ...w, outcome: 'madeRoom', gaveWay })
+    const card = pick(w.id, { not: [w.challengeId, ...(w.skipped ?? [])], after: w.id })
+    // Nothing is left for this week. It says so only once.
+    if (!card) return w.outcome === 'madeRoom' ? undefined : put(w.id, { ...w, outcome: 'madeRoom', gaveWay })
     put(w.id, { ...card, skipped: w.skipped, outcome: 'started', gaveWay })
     start(card, w.id)
   }
@@ -420,7 +431,10 @@ export function openPlan(m: Model, at = 0) {
 
   return {
     week: (monday: LocalDate) => weeks.get(monday) ?? (monday > thisWeek ? withNextYear().get(monday) : undefined),
-    covers: (monday: LocalDate) => monday >= settings.startOn! && monday < firstMonday(yearOf(thisWeek) + 2),
+    covers: (monday: LocalDate) => monday >= settings.startOn! && monday < endFrom(nextYear),
+    nextYear,
+    /** From this Monday on, next year has recommendations. */
+    nextYearFrom: addDays(nextYear, -AHEAD),
     withNextYear,
     put, clear, coming, savedSetup, pick, take, takeOver, join, mustAnswer, settle, changes,
     openMonday, runsOn, next, asking, madeRoom, view, savedCards, restore,

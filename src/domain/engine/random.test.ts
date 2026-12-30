@@ -3,9 +3,9 @@
  * The rules that must always hold are checked after each step.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { AppState, Command, ReviewDecision } from '../types'
+import type { AppState, Challenge, Command, ReviewDecision } from '../types'
 import { addDays, daysBetween, firstMonday, localDate, mondayOf, yearOf } from './dates'
-import { at, engine, fixtureLibrary, fixtureScreen, START } from './fixtures'
+import { at, bigEngine, bigLibrary, engine as smallEngine, fixtureLibrary, fixtureScreen, START } from './fixtures'
 import { live, read } from './model'
 
 /** mulberry32: the same seed gives the same run. */
@@ -26,7 +26,9 @@ const freeze = <T>(value: T): T => {
   return value
 }
 
-function simulate(seed: number) {
+/** With the small library, the cards run out during the year (D93). With the big one, they do not. */
+function simulate(seed: number, library: Challenge[]) {
+  const engine = library === bigLibrary ? bigEngine : smallEngine
   const roll = random(seed)
   const pick = <T>(list: T[]): T => list[Math.floor(roll() * list.length)]
   const chance = (p: number) => roll() < p
@@ -116,7 +118,7 @@ function simulate(seed: number) {
       () => ({ type: 'keptCheck', runId: view.keptDue[0]?.runId ?? runId, stillDoing: chance(0.5) }),
       () => ({ type: 'keptCheck', runId: view.keptDue[0]?.runId ?? runId, stillDoing: chance(0.5) }),
       () => (chance(0.3) ? { type: 'stopRun', runId: someRun } : { type: 'changeCue', runId: someRun }),
-      () => ({ type: 'hideChallenge', challengeId: pick(fixtureLibrary).id }),
+      () => ({ type: 'hideChallenge', challengeId: pick(library).id }),
       () => ({ type: 'unhideChallenge', challengeId: pick([...state.settings.hiddenChallenges]) ?? 'lib:walk' }),
       () => ({
         type: 'saveOwn',
@@ -182,7 +184,7 @@ function simulate(seed: number) {
       if (JSON.stringify(other) !== JSON.stringify(view)) expect(other).toEqual(view)
     }
     same(views(shuffle(state), now))
-    const m = read(state, fixtureLibrary, fixtureScreen, now)
+    const m = read(state, library, fixtureScreen, now)
     const missing = m.runs.flatMap((r) => m.missingRows(r.id)).map((record) => ({ table: 'runWeeks' as const, record }))
     if (missing.length) same(views(engine.apply(state, missing), now))
     // No check-in is ever left out. After a swap, the new card has the days of the old one (D62).
@@ -232,19 +234,43 @@ function simulate(seed: number) {
     return { earned: earned.map((b) => b.id).sort(), badges: live(state.badges).map((b) => b.id).sort(), good }
   }
 
-  /** Every week to come has a card, and chance picked none with a check, hidden, or on a hidden topic (D24). */
+  /**
+   * A week to come is empty only if no other card is left for its year, and chance brings none twice in a year (D93),
+   * none that is hidden, and none on a hidden topic (D24).
+   */
   function planIsWhole(s: AppState, now: Date) {
     const { hiddenTopics, hiddenChallenges, startOn } = s.settings
     if (!startOn) return
     const thisWeek = mondayOf(localDate(now))
-    const m = read(s, fixtureLibrary, fixtureScreen, now)
+    const m = read(s, library, fixtureScreen, now)
     const open = live(s.plan).filter((w) => !w.outcome).sort((a, b) => a.id.localeCompare(b.id))
     const weeks = new Set(live(s.plan).map((w) => w.id))
+    const all = live(s.plan)
+    const used = (year: number) => [
+      ...new Set([
+        ...m.rows.filter((rw) => yearOf(rw.weekId) === year).map((rw) => m.runOf(rw).id),
+        ...m.runs.filter((r) => r.takesOver && yearOf(r.startedOn) === year).map((r) => r.takesOver!),
+        ...all.filter((w) => yearOf(w.id) === year && w.outcome === 'started').map((w) => `run:${w.id}:${w.challengeId}`),
+      ]),
+    ].map((id) => m.runs.find((r) => r.id === id)?.challengeId ?? id.slice(id.indexOf(':', 4) + 1))
+    const isHabit = (c: Challenge) => m.runs.some((r) => r.state === 'kept' && r.challengeId === c.id && !m.replaced(r))
+    /** What chance could still bring in this year. A saved card with a check waits for the person (D73). */
+    const left = (year: number) => {
+      const gone = new Set([...used(year), ...open.filter((w) => yearOf(w.id) === year).map((w) => w.challengeId)])
+      return m.all.filter((c) =>
+        !gone.has(c.id) && !hiddenChallenges.includes(c.id) && !c.topics.some((t) => hiddenTopics.includes(t)) && !isHabit(c) && m.fits(c, []) &&
+        !live(s.saved).some((x) => x.challengeId === c.id && m.safetyKinds(x).length)).map((c) => c.id)
+    }
     if (weeks.size) {
       // To the end of the year that next week belongs to. In the year after it, only what the person changed (D63).
       const first = addDays(thisWeek, 7)
       const next = firstMonday(yearOf(first) + 1)
-      for (let id = first < startOn ? startOn : first; id < next; id = addDays(id, 7)) expect(weeks.has(id), id).toBe(true)
+      for (let id = first < startOn ? startOn : first; id < next; id = addDays(id, 7)) {
+        if (weeks.has(id)) continue
+        expect(left(yearOf(id)), id).toEqual([])
+        // The empty weeks are the last ones, but for the cards the person put there.
+        expect(open.filter((w) => w.id > id && yearOf(w.id) === yearOf(id) && !w.chosen && !w.joins).map((w) => w.id), id).toEqual([])
+      }
       expect(open.every((w) => w.id < firstMonday(yearOf(thisWeek) + 2))).toBe(true)
     }
     for (const w of open) {
@@ -252,6 +278,9 @@ function simulate(seed: number) {
       expect(hiddenChallenges, w.id).not.toContain(c.id)
       if (w.chosen) continue
       expect(c.topics.some((t) => hiddenTopics.includes(t)), w.id).toBe(false)
+      if (w.joins) continue
+      const [year, others] = [yearOf(w.id), open.filter((x) => x !== w && yearOf(x.id) === yearOf(w.id)).map((x) => x.challengeId)]
+      expect([...used(year), ...others], `${w.id} twice`).not.toContain(c.id)
     }
     // Chance starts no card with a safety check that had no answer (D73). An own card that is over can be made into another one.
     const runs = new Set(m.runs.filter((r) => m.stateOf(r) !== 'finished').map((r) => r.id))
@@ -342,8 +371,8 @@ describe('random use over fourteen months', () => {
   })
 
   const total: Record<string, number> = {}
-  it.each([1, 2, 3])('keeps every rule true, seed %i', (seed) => {
-    const { steps, done } = simulate(seed)
+  it.each([[1, fixtureLibrary], [2, bigLibrary], [3, fixtureLibrary]])('keeps every rule true, seed %i', (seed, library) => {
+    const { steps, done } = simulate(seed, library)
     expect(steps).toBeGreaterThan(400)
     for (const [type, count] of Object.entries(done)) total[type] = (total[type] ?? 0) + count
   }, 120_000)

@@ -330,8 +330,9 @@ export function todayView(m: Model): TodayView {
 const face = ({ id, suit, title }: Challenge) => ({ id, suit, title })
 
 export function yearView(m: Model, year?: number): YearView {
-  const [first, thisYear] = [Math.min(yearOf(m.firstWeek), yearOf(m.thisWeek)), yearOf(m.thisWeek)]
-  const years = Array.from({ length: thisYear + 2 - first }, (_, i) => first + i)
+  const plan = openPlan(m)
+  const [first, thisYear, nextYear] = [Math.min(yearOf(m.firstWeek), yearOf(m.thisWeek)), yearOf(m.thisWeek), yearOf(plan.nextYear)]
+  const years = Array.from({ length: nextYear + 1 - first }, (_, i) => first + i)
   // Once no week of this year is left to plan, next year comes first (D63).
   const shown = years.find((y) => y === year) ?? yearOf(m.nextMonday)
   // One cell for each calendar week, whatever happened in it (D22).
@@ -377,10 +378,10 @@ export function yearView(m: Model, year?: number): YearView {
       }
     })
 
-  const plan = openPlan(m)
-  const weeks = shown > thisYear && m.settings.startOn ? plan.withNextYear() : undefined
+  const weeks = shown === nextYear && m.settings.startOn ? plan.withNextYear() : undefined
   const coming = plan.coming(weeks).filter((w) => mondays.includes(w.id)).map(plan.view)
   const planned = new Map(coming.map((w) => [w.week, w]))
+  const ready = shown < nextYear || m.thisWeek >= plan.nextYearFrom
   return {
     // A week that no card ran in yet shows the planned one.
     cells: mondays.map((week, i): YearCell => {
@@ -390,6 +391,8 @@ export function yearView(m: Model, year?: number): YearView {
     }),
     details: filled.map((f) => f.detail),
     coming,
+    emptyWeeks: ready ? mondays.filter((id) => id >= m.nextMonday && !planned.has(id)).length : 0,
+    readyOn: ready ? undefined : plan.nextYearFrom,
     saved: plan.savedCards(),
     position: shown === thisYear ? weekNo(m.thisWeek) : undefined,
     weeksLeft: mondays.filter((id) => id > m.thisWeek).length,

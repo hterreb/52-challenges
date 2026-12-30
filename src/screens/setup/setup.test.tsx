@@ -1,6 +1,7 @@
 import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '../../App'
+import { library } from '../../domain/library'
 import { createBackup, dispatch, eraseEverything, loadDevice, loadState, newLock } from '../../store'
 import { setClock } from '../../test/clock'
 
@@ -48,6 +49,20 @@ it('reaches the first card on the fourth screen, with the choices saved', async 
   expect(plan).toHaveLength(52)
   expect(settings).toMatchObject({ adult: true, hiddenTopics: ['alcohol'], startOn: '2027-01-04' })
   expect(settings.country).toBeTruthy()
+})
+
+it('says how many weeks have no card when too many topics are left out (D93)', async () => {
+  setClock()
+  render(<App />)
+  await tap('Yes, I’m 18 or over')
+  await title('What should we leave out?')
+  for (const topic of screen.getAllByRole('checkbox')) fireEvent.click(topic)
+  await tap('Next')
+  await tap('Plan my year')
+  const left = library.filter((c) => !c.topics.length).length
+  await screen.findByText(`${52 - left} weeks of 2027 have no card`, undefined, { timeout: 3000 })
+  expect(screen.queryByText(/^Every week to the end/)).toBeNull()
+  await waitFor(() => expect(document.querySelectorAll('dialog .ch-pick')).toHaveLength(left))
 })
 
 it('starts in the language of the phone, and the first screen can change it (D79)', async () => {

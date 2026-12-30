@@ -5,7 +5,7 @@ const DAY = 86_400_000
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /** The rules ask for the same few hundred days thousands of times, so each is worked out only once. */
-function once<K, V>(work: (key: K) => V): (key: K) => V {
+export function once<K, V>(work: (key: K) => V): (key: K) => V {
   const known = new Map<K, V>()
   return (key) => {
     if (!known.has(key)) known.set(key, work(key))

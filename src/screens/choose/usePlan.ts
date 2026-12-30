@@ -12,14 +12,15 @@ export function usePlan() {
   const today = engine.todayView(state, at)
   const year = engine.yearView(state, at)
   const thisMonday = mondayOf(today.date)
-  const thisYear = yearOf(thisMonday)
-  const coming = [thisYear, thisYear + 1].flatMap((y) => engine.yearView(state, at, y).coming)
+  const views = year.years.filter((y) => y >= yearOf(thisMonday)).map((y) => engine.yearView(state, at, y))
   return {
     state,
     at,
     today,
     year,
-    coming,
+    coming: views.flatMap((v) => v.coming),
+    /** Every week to come, also one without a card (D93). */
+    weeks: views.flatMap((v) => v.cells).filter((c) => c.week > thisMonday),
     thisMonday,
     /** '3', or '3 of 2028' in another year than the one being planned. */
     weekNo: (monday: LocalDate) => (yearOf(monday) === year.year ? `${weekNo(monday)}` : t('{week} of {year}', { week: weekNo(monday), year: yearOf(monday) })),
