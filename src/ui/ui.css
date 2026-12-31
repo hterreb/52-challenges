@@ -42,11 +42,21 @@ body {
   font: 400 var(--text-body) / 1.4 var(--font-text);
   overflow-wrap: break-word;
 }
+html,
+body {
+  height: 100%;
+}
 #root {
-  min-height: 100vh;
-  min-height: 100dvh;
+  /* Not dvh: Chrome on Android can keep the value from the start of the app, and then an empty strip scrolls (D59). */
+  min-height: 100%;
   display: flex;
   flex-direction: column;
+}
+/* iPhones do not have that fault. */
+@supports (-webkit-touch-callout: none) {
+  #root {
+    min-height: 100dvh;
+  }
 }
 h1,
 h2,
@@ -126,11 +136,16 @@ button:disabled {
   border: 2px solid var(--edge);
   border-radius: var(--radius-card);
 }
-/* On most phones a full card is as low as its content, so that Today does not scroll (D59). */
-@media (max-height: 56rem) {
+/* Only where the full card does not fit is it as low as its content, so that Today does not scroll (D59). */
+@media (max-height: 48rem), (max-width: 23.5rem) {
+  .ui-card {
+    --pip: 2.5rem;
+    aspect-ratio: auto;
+  }
+}
+@media (max-height: 45rem) {
   .ui-card {
     --pip: 2.25rem;
-    aspect-ratio: auto;
   }
 }
 .ui-card--compact {

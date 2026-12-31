@@ -243,6 +243,28 @@ test('an outing ends as a calendar file (D91)', async ({ page }) => {
 const withNotch = async (page: Page) =>
   (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34 } })
 
+for (const card of ['lib:walk', undefined]) {
+  test(`the card keeps its full size on a large Android phone, ${card ? 'today' : 'before the first Monday'} (D59)`, async ({ page }) => {
+    // A Galaxy S24 Ultra, installed: the system bars are not part of the page.
+    await page.setViewportSize({ width: 384, height: 782 })
+    await open(page, card ? [card] : [], at(card ? 1 : 0))
+    await expect(page.getByRole('navigation')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const { ratio, over, height } = await page.evaluate(() => {
+      const box = document.querySelector('.ui-card')!.getBoundingClientRect()
+      return {
+        ratio: box.height / box.width,
+        over: document.scrollingElement!.scrollHeight - innerHeight,
+        height: getComputedStyle(document.querySelector('#root')!).minHeight,
+      }
+    })
+    expect(ratio).toBeCloseTo(4 / 3, 1)
+    expect(over).toBeLessThanOrEqual(0)
+    // Chrome on Android kept an old value of 100dvh, 56 px too high. This browser does not, so only the rule can be checked.
+    expect(height).toBe('100%')
+  })
+}
+
 for (const locale of ['en-GB', 'de-DE']) {
   test.describe(locale, () => {
     test.use({ locale })

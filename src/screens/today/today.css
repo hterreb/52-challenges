@@ -90,8 +90,15 @@ a.ui-button {
   display: none;
 }
 /* A spacer with nothing to fill would still add a second gap. */
-.td-tight:not(.td-dense) ~ .ui-grow {
+.td-news ~ .ui-grow {
   margin-top: calc(-1 * var(--space-3));
+}
+.td-dense ~ .ui-grow {
+  margin-top: 0;
+}
+/* The quiet buttons of the last row bring their own room. */
+.ui-body:has(> .ui-stackv:last-child > .td-row:last-child) {
+  padding-bottom: var(--space-2);
 }
 .td-dense .ui-pips {
   --pip: 2rem;
