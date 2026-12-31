@@ -3,6 +3,7 @@
 > summary: The build plan for 52 Chaser: waves of parallel tasks, what each task delivers, and which spec feature it covers.
 > Wave 3b holds the rule changes from the spec audit on 28 December 2026 (D22 to D50 in `decisions.md`).
 > The section “Open” at the end lists the steps between the first deploy and the public launch.
+> The section “Launch” lists how to find the first users, from posts that the owner saved (31 December 2026).
 > Feature numbers are those in `product-requirements.md`. “Later” features are not included (D18).
 
 | Wave | Task | Delivers | Features |
@@ -55,6 +56,16 @@ Built and switched on, on 29 December 2026. The Google project is `chaser-519219
 1. **Test now:** turn the backup on with a real Google account, on an iPhone and on an Android phone, in the installed app. The way back from Google into an installed app is the largest risk. If it opens another browser there, the app says “The sign-in didn’t come back to this app”. Then the sign-in needs a window of its own.
 2. **Owner:** let Google verify the brand, so that the consent screen shows the name and the logo. Google checks the privacy text for this, so finish the legal review first.
 
+## Launch: the first users
+
+From posts that the owner saved for later, checked on 31 December 2026. Items 1 and 3 are work in this repository; items 2, 4 and 5 are for the owner.
+
+1. **Five simulated first users:** before the small group tests on real phones, five subagents each play a different first user: the impatient one, the sceptic who reads the privacy text first, a phone on slow 3G, a non-native speaker, and the breaker who types junk and double-taps everything. Each goes in a real browser from the first screen to the first check-in, one of them in iPhone Safari with the install step. They take a screenshot at every place where they get confused or stuck. Done when every finding is fixed or listed here.
+2. **A page that search engines find:** decide where it goes, before the app on `52.chaser.page` or on chaser.page. It says what the app does, shows the screenshots and the install steps, in English and German. Submit it to Google Search Console and Bing Webmaster Tools, then add pages for the searches that get impressions. Check: HTML that is there without JavaScript, a sitemap, robots.txt, a canonical address, one H1, a title and description of its own, alt texts, WebP images, layout shift under 0.1, loading under 2 seconds. Done when Search Console shows the page as indexed.
+3. **Five screenshots that sell:** one background that runs through all five, the logo first, the best number at the top, large headlines with few words, one phone tilted across two screenshots, a curve that goes up instead of a long list. Add them to the web app manifest (`screenshots`), so that Chrome on Android shows a larger install dialog, and use them on the page from item 2. English and German. Done when the manifest has them.
+4. **The first three short videos:** a 10-second demo that shows the result first (a year with ticks), a slideshow without a face (“5 small habits that …”) with the app on the last slide, and answers to questions that testers asked. Later: answers to critical comments, and trial reels on Instagram. Done when three videos are online.
+5. **The first 100 users, by hand:** the first three come from people you know. Write 100 messages yourself before any tool: under 75 words, one question that is easy to answer, no link in the first message, and follow up two to four times. Use messengers, LinkedIn or introductions, not cold email to businesses (§ 7 UWG). Done when 100 people were asked and their answers are noted.
+
 ## Later: a real app for iPhone and Android (D92)
 
 Start this only when every open step above is done. The web app stays.
@@ -64,3 +75,4 @@ Start this only when every open step above is done. The web app stays.
 3. **Accounts:** the owner needs an Apple developer account and a Google Play developer account. Both cost money.
 4. **Move the data:** people take their cards along with a backup file (D84).
 5. **Then:** when nobody uses the web reminders any more, remove the reminder server and its database.
+6. **Before the first submission to Apple:** read the updated App Review Guidelines (hidden features, creative assets, developer conduct, external payment links). In the EU, Apple shows the name and address of a trader (DSA), so set up a business address first. If the app is shown on TikTok or Instagram, give the link in the bio a page that asks people to open it in their browser, because the in-app browsers block links to the stores.
