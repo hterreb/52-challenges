@@ -50,8 +50,9 @@
     "wrangler": "^4.176.0"
   },
   "overrides": {
+    "glob": "^15.0.5",
+    "ws": "^8.23.2",
     "workbox-build": {
-      "glob": "^14.0.9",
       "minimatch": "^11.0.8"
     }
   }
