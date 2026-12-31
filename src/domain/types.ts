@@ -129,6 +129,8 @@ export interface PlanWeek extends Synced, CardSetup {
   unanswered?: true
   /** It starts beside the running cards, because the person added it (D26). */
   joins?: true
+  /** A random card the person asked for when none was left, so it comes a second time in its year (D93). It takes no other week its card. */
+  again?: true
   /** Cards that were swapped away in this week, so that they do not come straight back. */
   skipped?: string[]
   /** Set once the week is decided. Before that, the card is still to come. */
@@ -338,7 +340,7 @@ export type Command =
   | ({ type: 'planCard'; week: LocalDate; level?: Level } & Omit<CardSetup, 'level'>)
   /**
    * Another random card for a week to come, or for this week until its card has a check-in. It counts as chosen, unless it has a safety check (D73, D74).
-   * With `remove`, the person only took the old card out, so the new one is a recommendation (D90).
+   * With `remove`, the person only took the old card out, so the new one is a recommendation (D90). It also fills an empty week. If no card is left for the year, one comes a second time (D93).
    */
   | { type: 'swapWeek'; week: LocalDate; remove?: true }
   /** The person confirms the recommended card of a week to come, so it counts as chosen (D74). */

@@ -89,6 +89,37 @@ describe('planning the year (D23, D24)', () => {
     expect([cardIn(mine.week), cardIn(last.week)]).toEqual([last.challenge.id, mine.challenge.id])
   })
 
+  it('brings a card a second time if the person asks for a random one and none is left, and takes no other week its card (D93)', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const { state: start, now, coming } = setUp(seed, ALL)
+      const cards = (s: AppState) => real.yearView(s, now).coming.map((c) => [c.week, c.challenge.id])
+      const last = coming.at(-1)!.week
+      const empty = Array.from({ length: real.yearView(start, now).emptyWeeks }, (_, i) => addDays(last, 7 * (i + 1)))
+      const ask = (s: AppState, week: string) => step(s, { type: 'swapWeek', week, remove: true }, now)
+
+      const full = empty.reduce(ask, start)
+      const view = real.yearView(full, now)
+      expect(view.emptyWeeks, `seed ${seed}`).toBe(0)
+      expect(cards(full).slice(0, coming.length)).toEqual(cards(start))
+      const second = view.coming.slice(coming.length)
+      expect(second.some((c) => c.chosen || c.challenge.topics.length), `seed ${seed}`).toBe(false)
+      // None comes a third time while others came only once, and none twice within four weeks.
+      expect(new Set(second.map((c) => c.challenge.id)).size, `seed ${seed}`).toBe(second.length)
+      view.coming.forEach((c, i) => expect(view.coming.slice(i + 1, i + 4).map((x) => x.challenge.id), c.week).not.toContain(c.challenge.id))
+
+      // Another one for the same week, a kept one and a moved one leave the other weeks alone as well.
+      const [a, b] = [empty[0]!, empty[2]!]
+      const other = ask(full, a)
+      expect(cards(other).filter(([week]) => week !== a)).toEqual(cards(full).filter(([week]) => week !== a))
+      expect(cards(other)).not.toEqual(cards(full))
+      expect(cards(step(full, { type: 'keepWeek', week: a }, now))).toEqual(cards(full))
+      const first = coming.find((c) => c.challenge.id === second[0]!.challenge.id)!.week
+      expect(cards(step(full, { type: 'keepWeek', week: first }, now))).toEqual(cards(full))
+      expect(cards(step(full, { type: 'exchangeWeeks', weeks: [a, b] }, now)).slice(0, coming.length)).toEqual(cards(start))
+      expect(real.yearView(step(full, { type: 'exchangeWeeks', weeks: [a, b] }, now), now).emptyWeeks).toBe(0)
+    }
+  })
+
   it('gives a week whose safety check had no answer the card of the last week, not an empty week (D93)', () => {
     // Cards with a safety check stay in, but there are fewer cards than weeks.
     const { state, coming } = setUp(1, ['food', 'phones', 'social', 'prayer', 'money'])
@@ -204,7 +235,7 @@ describe('planning the year (D23, D24)', () => {
   it('says so when no card is left', () => {
     const sim = new Sim()
     expect(sim.view()).toMatchObject({ mode: 'choose', next: { what: 'nothing' }, cards: [] })
-    sim.no({ type: 'swapWeek', week: week(2) }, 'invalidDates')
+    sim.no({ type: 'swapWeek', week: week(2) }, 'noOtherCard')
     plan(sim, 2, 'walk')
     sim.no({ type: 'swapWeek', week: week(2) }, 'noOtherCard')
   })
@@ -1050,6 +1081,9 @@ describe('the next calendar year (D63)', () => {
     expect(sim.year(2028)).toMatchObject({ coming: [], emptyWeeks: 0, readyOn: week(45) })
     expect(sim.year(2028).cells.every((c) => c.state === 'open' && !c.challenge)).toBe(true)
     sim.no({ type: 'keepWeek', week: week(60) }, 'invalidDates')
+    // On request, a week of it gets a recommendation at once.
+    sim.ok({ type: 'swapWeek', week: week(60), remove: true })
+    expect(sim.year(2028).coming.map((c) => [c.week, c.chosen])).toEqual([[week(60), false]])
     plan(sim, 60, 'make')
     live(sim, 2, 44)
     expect(sim.year(2028).coming.map((c) => [c.week, c.challenge.id, c.chosen])).toEqual([[week(60), lib('make'), true]])

@@ -1,7 +1,9 @@
-/** What a long press on a week opens: keep or change its card, or get a random one (D90). */
+/** What a long press on a week opens: keep or change its card, or get a random one (D90), also for an empty week (D93). */
 import { useState } from 'react'
+import { yearOf } from '../../domain/engine/dates'
 import type { Command, LocalDate } from '../../domain/types'
 import { useNav } from '../../nav'
+import { useYear } from '../../store'
 import { Button, Sheet } from '../../ui'
 import { send } from '../cards/text'
 import { weekRange } from '../choose/text'
@@ -12,8 +14,9 @@ import { t, tr } from '../../i18n'
 export function WeekMenu({ week }: { week: LocalDate }) {
   const { close, replace, toast } = useNav()
   const plan = usePlan()
+  const year = useYear(yearOf(week))
   const [problem, setProblem] = useState<string>()
-  if (!plan) return null
+  if (!plan || !year) return null
   const planned = plan.coming.find((w) => w.week === week)
   const challenge = planned?.challenge ?? (week === plan.thisMonday ? plan.today.cards.find((c) => c.canSwap)?.challenge : undefined)
   const no = plan.weekNo(week)
@@ -25,7 +28,8 @@ export function WeekMenu({ week }: { week: LocalDate }) {
     toast(done)
     close()
   }
-  const remove = () => act({ type: 'swapWeek', week, remove: true }, t('{title} is out of week {week}.', { title: tr(challenge!.title), week: no }))
+  const recommend = () =>
+    act({ type: 'swapWeek', week, remove: true }, challenge ? t('{title} is out of week {week}.', { title: tr(challenge.title), week: no }) : t('Week {week} has a recommended card now.', { week: no }))
 
   return (
     <Sheet small title={challenge ? tr(challenge.title) : t('Week {no}', { no })} onClose={close}>
@@ -38,13 +42,13 @@ export function WeekMenu({ week }: { week: LocalDate }) {
         <Button variant="outline" onClick={() => replace('week', week)}>
           {challenge ? t('Change it') : t('Choose a card')}
         </Button>
-        {challenge && (
-          <>
-            <Button variant="outline" onClick={() => void remove()}>
-              {t('Recommend a random card')}
-            </Button>
-            <p className="ui-quiet">{t('Another recommended card takes its place.')}</p>
-          </>
+        <Button variant="outline" onClick={() => void recommend()}>
+          {t('Recommend a random card')}
+        </Button>
+        {challenge ? (
+          <p className="ui-quiet">{t('Another recommended card takes its place.')}</p>
+        ) : (
+          year.emptyWeeks > 0 && <p className="ui-quiet">{t('No new card is left for {year}, so one comes a second time.', { year: year.year })}</p>
         )}
       </div>
     </Sheet>

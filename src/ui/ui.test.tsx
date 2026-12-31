@@ -169,10 +169,10 @@ describe('marks', () => {
     )
     expect(screen.getByRole('img', { name: 'Your year: 2 full, 1 covered, 2 not finished, 1 paused, this is week 3.' })).toBeTruthy()
     expect(screen.getAllByRole('listitem').map((li) => li.lastChild!.textContent)).toEqual([
-      'Full week', 'Week covered', 'Light week', 'Not finished', 'Two or three cards', 'Habit kept', 'Paused', 'Review waiting', 'This week', 'Planned by you', 'Recommended', 'Before you started',
+      'Full week', 'Week covered', 'Light week', 'Not finished', 'Two or three cards', 'Habit kept', 'Paused', 'Review waiting', 'This week', 'Planned by you', 'Recommended', 'Nothing planned',
     ])
     // Each kind of week is drawn in its own way, not only in its own colour (D64).
-    const parts = ['[clip-path]', '.ui-mini-strips', '.ui-mini-ribbon']
+    const parts = ['[clip-path]', '.ui-mini-strips', '.ui-mini-ribbon', '.ui-mini-art']
     const drawn = [...container.querySelectorAll('.ui-yearkey svg')].map((svg) => svg.getAttribute('class')!.replace(/ ui-suit.*/, '') + parts.map((p) => svg.querySelectorAll(p).length))
     expect(new Set(drawn).size).toBe(12)
     // A tick for every finished week, an X for every other one that is over (D70).
@@ -183,6 +183,9 @@ describe('marks', () => {
     expect([...container.querySelectorAll('.ui-year .ui-mini-strips rect')].map((r) => r.getAttribute('class'))).toEqual(['ui-suit-people', 'ui-suit-mind'])
     expect(container.querySelector('.ui-year .ui-mini-ribbon')!.getAttribute('class')).toContain('ui-suit-mind')
     expect(marks('.ui-mini-ribbon')).toEqual([6])
+    // Only the first year of a person has weeks before the start.
+    const { container: first } = render(<YearGrid cells={[{ week: '2026-12-21', state: 'before' }, { week: '2026-12-28', state: 'now', challenge: card }]} />)
+    expect([...first.querySelectorAll('.ui-yearkey li')].slice(-2).map((li) => li.textContent)).toEqual(['Nothing planned', 'Before you started'])
     // The month stands over its first week only.
     expect([...container.querySelectorAll('.ui-year-month')].map((m) => m.textContent)).toEqual(['Jan', '', '', 'Feb', '', '', '', 'Mar'])
   })

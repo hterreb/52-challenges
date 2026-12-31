@@ -265,22 +265,31 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
 
     case 'swapWeek': {
       setUp()
-      const week = plan.week(command.week)
-      need(week, 'invalidDates')
-      const { id, challengeId, joins, skipped = [] } = week
-      const run = changeable(week)
+      const id = command.week
+      const week = plan.week(id)
+      // An empty week gets a card too, if the person asks for one (D93).
+      if (!week) needOpenWeek(id)
+      const { challengeId, joins, skipped = [] } = week ?? {}
+      const run = week && changeable(week)
       const beside = joins ? plan.runsOn(id).filter((r) => r !== run) : []
-      // Once every other card was swapped away, they come round again.
-      let not = [...skipped, challengeId]
-      let card = plan.pick(id, { not, beside, after: thisWeek })
-      if (!card) card = plan.pick(id, { not: (not = [challengeId]), beside, after: thisWeek })
+      const own = challengeId ? [challengeId] : []
+      // The last recommended week gives its card away only for one that can take its place.
+      const after = week && !week.again ? thisWeek : undefined
+      let card: CardSetup | undefined
+      let not: string[] = []
+      let again: true | undefined
+      // Once every other card was swapped away, they come round again. If none is left for the year, one comes a second time.
+      for (again of [undefined, true] as const) {
+        for (not of [[...skipped, ...own], own]) if ((card = plan.pick(id, { not, beside, after, again }))) break
+        if (card) break
+      }
       need(card, 'noOtherCard')
       if (run) leaveWeek(run)
       // The person asked for another card, so this one counts as chosen (D74). Not one with a safety check: chance picked it,
       // so it needs an answer or “Keep this card” first (D73).
       // Nor one that only fills the place of a card the person took out (D90).
       const chosen = (!command.remove && !m.safetyKinds(card).length) || undefined
-      plan.put(id, { ...card, ...(chosen && { chosen }), joins, skipped: not })
+      plan.put(id, { ...card, ...(chosen && { chosen }), joins, skipped: not, again })
       break
     }
 
@@ -301,8 +310,8 @@ function handle(context: Context, m: Model, command: Command, now: Date): Change
       need(a && b && a !== b, 'invalidDates')
       // The person moved the first card. A random card that changes places with it stays random. The question for a
       // planned card is asked again before its new Monday.
-      plan.put(b.id, { ...setupOf(a), chosen: true, joins: b.joins })
-      plan.put(a.id, { ...setupOf(b), chosen: b.chosen, joins: a.joins })
+      plan.put(b.id, { ...setupOf(a), chosen: true, joins: b.joins, again: a.again })
+      plan.put(a.id, { ...setupOf(b), chosen: b.chosen, joins: a.joins, again: b.again })
       break
     }
 

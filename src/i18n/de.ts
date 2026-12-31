@@ -1028,6 +1028,8 @@ export const de = {
   'Recommend a random card': 'Zufällige Karte vorschlagen',
   'Another recommended card takes its place.': 'Eine andere empfohlene Karte kommt an ihre Stelle.',
   '{title} is out of week {week}.': '{title} ist nicht mehr in Woche {week}.',
+  'No new card is left for {year}, so one comes a second time.': 'Für {year} ist keine neue Karte mehr übrig. Deshalb kommt eine zum zweiten Mal.',
+  'Week {week} has a recommended card now.': 'Woche {week} hat jetzt eine empfohlene Karte.',
 
   // screens/year/index.tsx
   'Saved for later ({n})': 'Für später gemerkt ({n})',

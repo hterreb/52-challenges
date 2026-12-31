@@ -23,6 +23,7 @@
 .td-row .ui-button {
   flex: 1 1 8rem;
   width: auto;
+  padding-inline: var(--space-1);
 }
 a.ui-button {
   text-decoration: none;
@@ -87,6 +88,10 @@ a.ui-button {
 }
 .td-tight .ui-card-foot {
   display: none;
+}
+/* A spacer with nothing to fill would still add a second gap. */
+.td-tight:not(.td-dense) ~ .ui-grow {
+  margin-top: calc(-1 * var(--space-3));
 }
 .td-dense .ui-pips {
   --pip: 2rem;

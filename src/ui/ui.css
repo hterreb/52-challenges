@@ -126,6 +126,13 @@ button:disabled {
   border: 2px solid var(--edge);
   border-radius: var(--radius-card);
 }
+/* On most phones a full card is as low as its content, so that Today does not scroll (D59). */
+@media (max-height: 56rem) {
+  .ui-card {
+    --pip: 2.25rem;
+    aspect-ratio: auto;
+  }
+}
 .ui-card--compact {
   --pip: 2.875rem;
   aspect-ratio: 1 / 1;
@@ -238,6 +245,11 @@ button:disabled {
 .ui-card-foot {
   display: flex;
   justify-content: flex-end;
+}
+@media (max-height: 45rem) {
+  .ui-card-foot {
+    display: none;
+  }
 }
 .ui-card-foot .ui-corner {
   transform: rotate(180deg);
@@ -876,7 +888,8 @@ button.ui-strip-info {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: calc(var(--space-4) + env(safe-area-inset-top)) calc(min(var(--space-4), 6vw) + env(safe-area-inset-right)) var(--space-1)
+  /* The room for a notch is space enough, so the two do not add up. */
+  padding: max(var(--space-4), var(--space-1) + env(safe-area-inset-top)) calc(min(var(--space-4), 6vw) + env(safe-area-inset-right)) var(--space-1)
     calc(min(var(--space-4), 6vw) + env(safe-area-inset-left));
 }
 .ui-bar h1,
@@ -909,7 +922,7 @@ button.ui-strip-info {
   hyphens: auto;
   background: var(--card);
   border-top: 2px solid var(--edge);
-  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: 0 env(safe-area-inset-right) max(0px, env(safe-area-inset-bottom) - var(--space-3)) env(safe-area-inset-left);
 }
 .ui-tabs button {
   display: flex;

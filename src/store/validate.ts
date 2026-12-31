@@ -155,6 +155,7 @@ const checks: { [K in Exclude<TableName, 'settings'>]: Check<AppState[K][number]
     moved: yes,
     unanswered: yes,
     joins: yes,
+    again: yes,
     skipped: optional(list(challengeId)),
     outcome: optional(oneOf('started', 'madeRoom')),
     gaveWay: optional(challengeId),

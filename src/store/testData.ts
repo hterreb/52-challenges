@@ -24,7 +24,7 @@ export const fullState = (): AppState => ({
     morning: true, thenDays: 1, eightWeeks: true, removed: true,
   }],
   plan: [{
-    id: '2027-01-11', updatedAt: 5, ...setup, chosen: true, cleared: true, moved: true, unanswered: true, joins: true, skipped: ['lib:x'],
+    id: '2027-01-11', updatedAt: 5, ...setup, chosen: true, cleared: true, moved: true, unanswered: true, joins: true, again: true, skipped: ['lib:x'],
     outcome: 'madeRoom', gaveWay: 'own:1',
   }],
   saved: [{ id: 'own:1', updatedAt: 5, ...setup }],

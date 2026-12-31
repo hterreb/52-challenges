@@ -55,7 +55,6 @@ export function WaitingScreen({ today }: { today: TodayView }) {
       ) : (
         <p>{t('Your pause covers next week, so no card starts then. Your plan goes on after it.')}</p>
       )}
-      <div className="ui-grow" />
       <div className="ui-stackv">
         {!startsOn && (
           <Button variant="quiet" onClick={() => open('boons')}>

@@ -139,7 +139,7 @@ function simulate(seed: number, library: Challenge[]) {
         level: pick([undefined, 'light', 'standard', 'own']), ownAmount: amount,
       }),
       () => ({ type: 'planCard', week: monday(), challengeId: pick(live(state.saved))?.challengeId ?? 'lib:fast' }),
-      () => ({ type: 'swapWeek', week: monday() }),
+      () => ({ type: 'swapWeek', week: monday(), ...(chance(0.5) && { remove: true }) }),
       () => ({ type: 'swapWeek', week: mondayOf(today) }),
       () => ({ type: 'exchangeWeeks', weeks: [monday(), monday()] }),
       () => ({
@@ -269,7 +269,7 @@ function simulate(seed: number, library: Challenge[]) {
         if (weeks.has(id)) continue
         expect(left(yearOf(id)), id).toEqual([])
         // The empty weeks are the last ones, but for the cards the person put there.
-        expect(open.filter((w) => w.id > id && yearOf(w.id) === yearOf(id) && !w.chosen && !w.joins).map((w) => w.id), id).toEqual([])
+        expect(open.filter((w) => w.id > id && yearOf(w.id) === yearOf(id) && !w.chosen && !w.joins && !w.again).map((w) => w.id), id).toEqual([])
       }
       expect(open.every((w) => w.id < firstMonday(yearOf(thisWeek) + 2))).toBe(true)
     }
@@ -278,8 +278,9 @@ function simulate(seed: number, library: Challenge[]) {
       expect(hiddenChallenges, w.id).not.toContain(c.id)
       if (w.chosen) continue
       expect(c.topics.some((t) => hiddenTopics.includes(t)), w.id).toBe(false)
-      if (w.joins) continue
-      const [year, others] = [yearOf(w.id), open.filter((x) => x !== w && yearOf(x.id) === yearOf(w.id)).map((x) => x.challengeId)]
+      // One that comes a second time does so because the person asked for it.
+      if (w.joins || w.again) continue
+      const [year, others] = [yearOf(w.id), open.filter((x) => x !== w && !x.again && yearOf(x.id) === yearOf(w.id)).map((x) => x.challengeId)]
       expect([...used(year), ...others], `${w.id} twice`).not.toContain(c.id)
     }
     // Chance starts no card with a safety check that had no answer (D73). An own card that is over can be made into another one.

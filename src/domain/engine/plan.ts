@@ -73,11 +73,11 @@ export function openPlan(m: Model, at = 0) {
   )
   /**
    * How often each card has run or is planned in this calendar year (D63). One the person chose counts twice, so that
-   * chance leaves it to them (D24).
+   * chance leaves it to them (D24). One that comes again on request counts only with `all`, so the other week keeps its card (D93).
    */
-  const uses = (year: number) => {
+  const uses = (year: number, all = false) => {
     const count = new Map<string | undefined, number>()
-    const planned = [...weeks.values()].filter((w) => yearOf(w.id) === year)
+    const planned = [...weeks.values()].filter((w) => yearOf(w.id) === year && (all || !w.again))
     for (const { challengeId } of [
       ...[...ranIn.values()].filter((r) => r.year === year),
       ...started.filter((r) => yearOf(r.startedOn) === year),
@@ -114,16 +114,20 @@ export function openPlan(m: Model, at = 0) {
   /**
    * A random card for a week (D24): suits even over any four weeks, saved cards first, and none that had or has a week in
    * this calendar year (D93). `holes`: how many weeks of that year are being filled, this one included. `after`: if no
-   * card is left, the last recommended week of the year after this day gives its card away, and is empty then.
+   * card is left, the last recommended week of the year after this day gives its card away, and is empty then. `again`: a
+   * card may come a second time, first one that has the fewest weeks.
    */
-  const pick = (week: LocalDate, { not = [], beside = [], holes = 1, after }: { not?: string[]; beside?: Run[]; holes?: number; after?: LocalDate } = {}) => {
-    const [count, past] = [uses(yearOf(week)), yearBefore(yearOf(week))]
+  const pick = (
+    week: LocalDate,
+    { not = [], beside = [], holes = 1, after, again }: { not?: string[]; beside?: Run[]; holes?: number; after?: LocalDate; again?: boolean } = {},
+  ) => {
+    const [count, times, past] = [uses(yearOf(week)), uses(yearOf(week), true), yearBefore(yearOf(week))]
     // A card with a safety check needs time for its question, and the app asks only once: from the list, the person takes it (D73).
     const canAsk = (c: Challenge) => week > thisWeek && !beside.length && !saved.has(c.id)
     const can = (c: Challenge) => !not.includes(c.id) && m.fits(c, beside) && (canAsk(c) || !m.safetyKinds(savedSetup(c.id)).length)
-    const pool = [...lucky].filter((c) => !count(c.id) && can(c))
+    const pool = [...lucky].filter((c) => (again || !count(c.id)) && can(c))
     if (!pool.length && after) {
-      const last = coming().reverse().find((w) => w.id > after && w.id !== week && yearOf(w.id) === yearOf(week) && !w.chosen && !w.joins && isLucky(w) && can(byId.get(w.challengeId)!))
+      const last = coming().reverse().find((w) => w.id > after && w.id !== week && yearOf(w.id) === yearOf(week) && !w.chosen && !w.joins && !w.again && isLucky(w) && can(byId.get(w.challengeId)!))
       if (last) clear(last.id)
       return last && setupOf(last)
     }
@@ -140,7 +144,7 @@ export function openPlan(m: Model, at = 0) {
     const order = (c: Challenge) => hash(`${settings.planSeed}:${week}:${c.id}`)
     const [best] = (all ? pool : first)
       .sort((a, b) =>
-        +near.includes(a.id) - +near.includes(b.id) || turn.get(a.suit)! - turn.get(b.suit)! || +saved.has(b.id) - +saved.has(a.id) ||
+        +near.includes(a.id) - +near.includes(b.id) || times(a.id) - times(b.id) || turn.get(a.suit)! - turn.get(b.suit)! || +saved.has(b.id) - +saved.has(a.id) ||
         past(a.id) - past(b.id) || order(a) - order(b))
     return best && savedSetup(best.id)
   }
@@ -168,7 +172,7 @@ export function openPlan(m: Model, at = 0) {
     }
     // No card comes twice in a year, also after the person moved cards around. The latest week loses it.
     for (const w of coming().reverse()) {
-      if (w.id >= from && !w.chosen && !w.joins && uses(yearOf(w.id))(w.challengeId) > 1) clear(w.id)
+      if (w.id >= from && !w.chosen && !w.joins && !w.again && uses(yearOf(w.id))(w.challengeId) > 1) clear(w.id)
     }
     const holes: LocalDate[] = []
     for (let id = from; id < end; id = addDays(id, WEEK_DAYS)) if (!weeks.has(id)) holes.push(id)

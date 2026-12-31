@@ -239,18 +239,25 @@ test('an outing ends as a calendar file (D91)', async ({ page }) => {
   await expect(sheet.getByText('Calendar file saved')).toBeVisible()
 })
 
+/** An iPhone keeps room for the notch and the home bar. Without it, a screen that scrolls there passes here. */
+const withNotch = async (page: Page) =>
+  (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34 } })
+
 for (const locale of ['en-GB', 'de-DE']) {
   test.describe(locale, () => {
     test.use({ locale })
     for (const [name, card, day] of [
       ['a plain card', 'lib:walk', 1], ['someone to call', 'lib:friend', 1], ['what to do on an outing', 'lib:book-outing', 1],
       ['when to go', 'lib:book-outing', 2], ['asking someone along', 'lib:book-outing', 4], ['the calendar', 'lib:book-outing', 7],
+      ['a card that starts on Monday', undefined, 0],
     ] as const) {
       test(`Today does not scroll with ${name} (D59, D91)`, async ({ page }) => {
-        await open(page, [card], at(day), doneBefore(day))
+        await withNotch(page)
+        await open(page, card ? [card] : [], at(day), card && doneBefore(day))
         await expect(page.getByRole('navigation')).toBeVisible()
         await page.evaluate(() => document.fonts.ready)
         if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/today-${name.replaceAll(' ', '-')}-${locale}.png` })
+        expect(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.ui-tabs')!).paddingBottom)), 'the home bar').toBeGreaterThan(0)
         const over = await page.evaluate(() => document.scrollingElement!.scrollHeight - innerHeight)
         expect(over).toBeLessThanOrEqual(0)
         if (day === 7 || card === 'lib:friend') await accessible(page)

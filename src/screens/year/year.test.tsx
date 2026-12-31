@@ -169,6 +169,12 @@ it('plans next year at any time, and says which year a week is in (D63)', async 
   await user.click(await within(screen.getByRole('dialog')).findByRole('button', { name: /Meditate/ }))
   await user.click(await screen.findByRole('button', { name: 'Put it in week 3 of 2028' }))
   await screen.findByRole('button', { name: /^Week 3: Planned by you, Meditate, / })
+
+  // A long press on an empty week also brings a random recommendation.
+  await hold(screen.getByRole('button', { name: /^Week 5: Nothing planned, / }))
+  await user.click(within(await screen.findByRole('dialog', { name: 'Week 5 of 2028' })).getByRole('button', { name: 'Recommend a random card' }))
+  await screen.findByText('Week 5 of 2028 has a recommended card now.')
+  await screen.findByRole('button', { name: /^Week 5: Recommended, / })
 })
 
 it('says how many weeks have no card because of the topics, in the year and in Settings, and lets the person fill them (D93)', async () => {
@@ -194,6 +200,13 @@ it('says how many weeks have no card because of the topics, in the year and in S
   await user.click(await within(screen.getByRole('dialog')).findByRole('button', { name: /Meditate/ }))
   await user.click(await screen.findByRole('button', { name: 'Put it in week 52' }))
   await screen.findByRole('button', { name: /^Week 52: Planned by you, Meditate, / })
+
+  // A random card is there on request, but it comes a second time, and the menu says so.
+  fireEvent.contextMenu(screen.getByRole('button', { name: /^Week 51: Nothing planned, / }))
+  const menu = within(await screen.findByRole('dialog', { name: 'Week 51' }))
+  menu.getByText('No new card is left for 2027, so one comes a second time.')
+  await user.click(menu.getByRole('button', { name: 'Recommend a random card' }))
+  await screen.findByRole('button', { name: /^Week 51: Recommended, / })
 })
 
 it('opens on next year once this one has no week left to plan (D63)', async () => {

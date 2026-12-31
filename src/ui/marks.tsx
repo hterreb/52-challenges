@@ -257,6 +257,7 @@ const KEY: (Look & { words?: Text })[] = [
   { state: 'now', challenge: sample('read', 'mind') },
   { state: 'open', chosen: true, challenge: sample('invite', 'people') },
   { state: 'open', challenge: sample('walk', 'body') },
+  { state: 'open' },
   { state: 'before' },
 ]
 
@@ -304,7 +305,8 @@ export function YearGrid({ cells, cellLabel, selected, onSelect }: YearGridProps
         })}
       </div>
       <ul className="ui-yearkey">
-        {KEY.map(({ words, ...c }) => (
+        {/* Weeks before the start are only in the first year. Without them, their empty card reads as a week without a card (D93). */}
+        {KEY.filter((c) => c.state !== 'before' || cells.some((cell) => cell.state === 'before')).map(({ words, ...c }) => (
           <li key={words ?? weekWords(c)}>
             <MiniWeek {...c} />
             {words ? t(words) : weekWords(c)}

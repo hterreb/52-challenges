@@ -228,6 +228,14 @@ test('weeks without a card are named, and the year after next year waits empty (
   await axe(page)
   await fits(page)
   await shot(page, 'empty-weeks')
+  // No new card is left, so the menu of a long press says that one comes a second time.
+  await page.getByRole('button', { name: /^Week 52: Nothing planned/ }).click({ button: 'right' })
+  const menu = page.getByRole('dialog')
+  await expect(menu.getByText('No new card is left for 2027, so one comes a second time.')).toBeVisible()
+  await axe(page)
+  await fits(page)
+  await shot(page, 'empty-weeks-menu')
+  await menu.getByRole('button', { name: 'Close' }).click()
 
   await page.getByRole('radio', { name: '2028' }).check({ force: true })
   await expect(page.getByText(/^Your recommendations for 2028 come on 8 November 2027/)).toBeVisible()
@@ -235,4 +243,8 @@ test('weeks without a card are named, and the year after next year waits empty (
   await axe(page)
   await fits(page)
   await shot(page, 'empty-year')
+  await page.getByRole('button', { name: /^Week 5: Nothing planned/ }).click({ button: 'right' })
+  await shot(page, 'empty-year-menu')
+  await menu.getByRole('button', { name: 'Recommend a random card' }).click()
+  await expect(page.getByRole('button', { name: /^Week 5: Recommended/ })).toBeVisible()
 })
